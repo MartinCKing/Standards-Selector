@@ -36,7 +36,16 @@ PDF_URL='https://share.ansi.org/Shared%20Documents/Standards%20Activities/Americ
 EXCLUDED={'ISO','IEC','AAMI','AAM'}
 RELEVANCE=re.compile(r'medical|clinical|health.?care|pharma|biotech|sterili[sz]|biocompatib|biological evaluation|in vitro diagnos|cell therapy|gene therapy|blood bank|transfusion|cleanroom|surgical|implant|prosthe|dental|laboratory|diagnostic|bioprocess|tissue engineer',re.I)
 def norm(s):return re.sub(r'[^a-z0-9]','',s.lower())
-def pdf_records(raw):
+def load_exclusions():
+    data=json.loads(Path(__file__).with_name('ansi-exclusions.json').read_text(encoding='utf-8'))['excluded_standards']
+    if not isinstance(data,dict) or not all(isinstance(k,str) and k.strip() and isinstance(v,str) and v.strip() for k,v in data.items()):
+        raise ValueError('Invalid exclusion list')
+    return {norm(k):v for k,v in data.items()}
+
+DIRECT=re.compile(r'medical (?:device|equipment|imaging|software|electrical)|clinical (?:laborator|diagnos|trial|chemistry|microbiolog)|health.?care|pharma|biotech|biocompatib|biological evaluation|in vitro diagnos|cell (?:and gene )?therapy|gene therapy|blood bank|transfusion|surgical|dental|bioprocess|tissue engineer|sterili[sz]ation of health',re.I)
+ROGUE=re.compile(r'nuclear (?:power|material|fuel)|paper pulp|pulp and paper|detection dogs|forensic|fire department|drinking.water treatment|jet fans',re.I)
+SUPPORT=re.compile(r'clean.?room|laboratory fume hood|health.?care ventilation',re.I)
+def pdf_records(raw,review=None):
     import fitz
     with fitz.open(stream=raw,filetype='pdf') as doc:
         first=doc[0].get_text()
@@ -55,7 +64,12 @@ def pdf_records(raw):
                     if re.search(r'\b(?:ISO|IEC|AAMI|AAM)\b',d,re.I):continue
                     pub=re.match(r'ANSI/([A-Za-z0-9]+)',d)
                     pub=pub[1].upper() if pub else 'ANSI'
-                    if RELEVANCE.search(t) or pub in {'CLSI','AABB'}:records[norm(d)]=(pub,d,t)
+                    if ROGUE.search(t) or pub in {'TAPPI','ASB','AMCA'} or re.match(r'ANSI/NSF 401\b',d,re.I):
+                        continue
+                    if DIRECT.search(t) or SUPPORT.search(t) or pub in {'CLSI','AABB'}:
+                        records[norm(d)]=(pub,d,t)
+                    elif RELEVANCE.search(t) and review is not None:
+                        review[norm(d)]={'publisher':pub,'designation':d,'title':t,'reason':'Contextual relevance requires review'}
         if total<5000 or len(records)<50:raise ValueError(f'Incomplete PDF extraction: {total}, {len(records)}')
         return date,records,total
 
@@ -98,7 +112,7 @@ def download_pdf(audit):
         return raw
     raise ValueError('Official PDF download failed after three attempts; no repository fallback available')
 
-def extract(audit,old,other,state,force):
+def extract(audit,old,other,state,force,review):
     raw=download_pdf(audit)
     import fitz
     with fitz.open(stream=raw,filetype='pdf') as doc:
@@ -111,7 +125,7 @@ def extract(audit,old,other,state,force):
     if date<state.get('date','') or (not force and date==state.get('date','')):
         audit['skipped']=True
         return {},set(),state
-    date,records,total=pdf_records(raw)
+    date,records,total=pdf_records(raw,review)
     audit.update(pdf_records=total,candidates=len(records))
     other_ids={norm(r[0]) for r in other if r[0]}
     current={}
@@ -137,7 +151,7 @@ def merge(old,current,historical):
             result[k]=tuple(r[1:]);retained+=1
     for k,r in current.items():
         if k not in result:result[k]=r
-    return result,{'explicit_historical_removed':removed,'duplicate_legacy_rows':duplicates,'unseen_legacy_retained':retained}
+    return result,{'permanent_exclusions_removed':removed,'duplicate_legacy_rows':duplicates,'unseen_legacy_retained':retained}
 
 def payload(db):
     stamp=db.execute("SELECT value FROM metadata WHERE key='exported_utc'").fetchone()[0]
@@ -165,7 +179,7 @@ def prepare(dbpath,out,old,rows,historical):
             k=key(r[2])
             if k not in rows or k in used:
                 db.execute('DELETE FROM standards WHERE id=? AND source=?',(r[0],SOURCE))
-                report['removed']+=1;changes.append({'change':'removed','reason':'explicit inactive status' if k in historical else 'duplicate designation','before':list(r[1:])})
+                report['removed']+=1;changes.append({'change':'removed','reason':historical.get(k,'duplicate designation'),'before':list(r[1:])})
             else:
                 used.add(k);row=rows[k]
                 if tuple(r[1:])==row:report['unchanged']+=1
@@ -198,7 +212,7 @@ def main():
     if a.verify_only:verify(a.output);return
     out=a.output;out.mkdir(parents=True,exist_ok=True)
     if a.db.resolve()==(out/'public.sqlite3').resolve():raise ValueError('Output must be separate')
-    identity=hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
+    identity=hashlib.sha256(Path(__file__).read_bytes()+Path(__file__).with_name('ansi-exclusions.json').read_bytes()).hexdigest()
     s={'name':NAME,'source':SOURCE,'catalogue':PDF_URL,'existing':0,'found':0}
     report={'eligible':False,'changed':0,'adapter_id':identity,'sources':[s]}
     try:
@@ -208,16 +222,24 @@ def main():
         
         s['existing']=len(old)
         state=json.loads(a.state.read_text()) if a.state.exists() else {}
-        current,historical,newstate=extract(s,old,other,state,a.force)
+        exclusions=load_exclusions()
+        review={}
+        current,_,newstate=extract(s,old,other,state,a.force or state.get('policy')!=identity,review)
+        current={k:v for k,v in current.items() if k not in exclusions}
+        historical={k:'Permanent relevance exclusion: '+v for k,v in exclusions.items()}
+        s['excluded_existing']=sum(key(r[2]) in exclusions for r in old)
+        s['review_candidates']=len(set(review)-set(exclusions))
+        (out/'review-candidates.json').write_text(json.dumps([v for k,v in review.items() if k not in exclusions],ensure_ascii=False,indent=2))
         rows,stats=merge(old,current,historical);s.update(stats,found=len(rows))
-        if s.get('skipped'):
+        if s.get('skipped') and not s['excluded_existing']:
             import shutil
             shutil.copy2(a.db,out/'public.sqlite3')
             with closing(sqlite3.connect(a.db)) as db:
                 (out/'search-index.json.gz').write_bytes(gzip.compress(json.dumps(payload(db),ensure_ascii=False,separators=(',',':')).encode(),mtime=0))
             changed,counts=0,{}
         else:changed,counts=prepare(a.db,out,old,rows,historical)
-        s.update(counts,status='no update required' if s.get('skipped') else 'validated; incremental scope')
+        if not s.get('skipped'):newstate['policy']=identity
+        s.update(counts,status='no update required' if s.get('skipped') and not changed else 'validated; incremental scope')
         report.update(eligible=True,changed=changed or int(newstate!=state))
         (out/'ansi-state.json').write_text(json.dumps(newstate,sort_keys=True))
         (out/'approval.json').write_text(json.dumps({'source':SOURCE,'adapter_id':identity},sort_keys=True)+'\n',encoding='utf-8')
