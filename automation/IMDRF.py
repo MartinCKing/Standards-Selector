@@ -4,6 +4,7 @@ import argparse,gzip,json,re,sqlite3,time,urllib.request
 from collections import Counter
 from contextlib import closing
 from datetime import datetime,timezone
+from email.utils import parsedate_to_datetime
 from pathlib import Path
 from urllib.parse import urljoin,urlsplit,urlunsplit,unquote,quote,parse_qs,urlencode
 
@@ -17,6 +18,13 @@ DB,INDEX='public.sqlite3','search-index.json.gz'
 COLS='acronym,designation,title,abstract,link,source'
 CATEGORIES={'Technical document','Information document','Outcome statement','Procedural document'}
 MIN_PAGES=100
+REQUEST_INTERVAL=1.5   # minimum seconds between completed request and next request
+MAX_REQUEST_INTERVAL=5.0
+DETAIL_RETRY_DELAYS=(5,15)
+MAX_DETAIL_FAILURES=3
+_last_request_finished=None
+_request_interval=REQUEST_INTERVAL
+_healthy_requests=0
 FORMATS=['pdf','xlsx','xls','xlsm','csv','json','xml','docx','doc','pptx','ppt','txt','zip','rtf','ods','odt','xltx','pptm']
 
 
@@ -34,21 +42,54 @@ def canonical(raw,base=URL):
     return urlunsplit(('https','www.imdrf.org',path,p.query,''))
 
 
+def slow_down(reason):
+    global _request_interval,_healthy_requests
+    _healthy_requests=0
+    _request_interval=min(MAX_REQUEST_INTERVAL,max(3.0,_request_interval*1.5))
+    print(f'IMDRF adaptive throttle: {_request_interval:.1f}s between requests ({reason})',flush=True)
+
+
+def healthy():
+    global _request_interval,_healthy_requests
+    _healthy_requests+=1
+    if _healthy_requests>=20:
+        _healthy_requests=0
+        _request_interval=max(REQUEST_INTERVAL,_request_interval-.5)
+
+
 def fetch(url,accept='text/html'):
+    global _last_request_finished
     for attempt in range(3):
         try:
+            if _last_request_finished is not None:
+                delay=_request_interval-(time.monotonic()-_last_request_finished)
+                if delay>0:time.sleep(delay)
             req=urllib.request.Request(url,headers={'User-Agent':'Mozilla/5.0 StandardsSelector IMDRF catalogue updater','Accept':accept,'Cache-Control':'no-cache'})
-            with urllib.request.urlopen(req,timeout=60) as r:
-                canonical(r.geturl()); data=r.read(15_000_001)
-                if len(data)>15_000_000: raise ValueError('IMDRF HTML too large')
-                return data
+            try:
+                with urllib.request.urlopen(req,timeout=60) as r:
+                    canonical(r.geturl()); data=r.read(15_000_001)
+                    if len(data)>15_000_000: raise ValueError('IMDRF HTML too large')
+                    healthy();return data
+            finally:_last_request_finished=time.monotonic()
         except HTTPError as exc:
             if exc.code in (401,403): raise ValueError(f'IMDRF access denied ({exc.code}) for {url}') from exc
+            if exc.code in (429,500,502,503,504):slow_down(f'HTTP {exc.code}')
             if attempt==2 or exc.code not in (429,500,502,503,504): raise
-            time.sleep(2**attempt)
+            wait=10*(2**attempt)
+            retry_after=exc.headers.get('Retry-After','') if exc.headers else ''
+            if retry_after:
+                try:wait=max(wait,int(retry_after))
+                except ValueError:
+                    try:wait=max(wait,(parsedate_to_datetime(retry_after)-datetime.now(timezone.utc)).total_seconds())
+                    except (ValueError,TypeError):pass
+            # If the server requests a long cooldown, stop rather than overload it.
+            if wait>120:raise RuntimeError(f'IMDRF requested a long cooldown ({wait:.0f} seconds); no publication') from exc
+            print(f'IMDRF HTTP {exc.code}; waiting {wait:.0f}s before retry',flush=True)
+            time.sleep(wait)
         except (OSError,TimeoutError):
+            slow_down('network error')
             if attempt==2: raise
-            time.sleep(2**attempt)
+            time.sleep(5*(2**attempt))
 
 
 def parse_index(data, category_filter=None):
@@ -205,9 +246,26 @@ def release_info(collection):
     return code,published
 
 
+def detail_article(doc,listed_title,category):
+    article=first(doc.xpath('//main//article['+cls('node--view-mode-full')+']'))
+    if article is not None:return article
+    # Some older documents may use a different article class. Accept only an
+    # unambiguous main/article with matching title and document-specific markers.
+    candidates=doc.xpath('//main//article') or doc.xpath('//main')
+    matches=[]
+    for candidate in candidates:
+        titles=candidate.xpath('.//h1')
+        if len(titles)!=1 or text(titles[0]).casefold()!=listed_title.casefold():continue
+        doc_type=text(first(nodes(candidate,'field--name-type')))
+        if doc_type and doc_type!=category:continue
+        if not (nodes(candidate,'file-collection') or nodes(candidate,'field--name-field-doc-code')):continue
+        matches.append(candidate)
+    return matches[0] if len(matches)==1 else None
+
+
 def parse_detail(data,card):
     url,listed_title,category,listed_date=card;doc=lh.fromstring(data)
-    article=first(doc.xpath('//main//article['+cls('node--view-mode-full')+']'))
+    article=detail_article(doc,listed_title,category)
     if article is None: raise ValueError('Missing IMDRF document article: '+url)
     title=text(first(article.xpath('.//h1')))
     if not title or title.casefold()!=listed_title.casefold(): raise ValueError('IMDRF detail title mismatch: '+url)
@@ -247,21 +305,41 @@ def parse_detail(data,card):
     return current,dict(archive_collections=archive_count,excluded_collections=skip,_noncurrent_links=sorted(noncurrent-current_links),_noncurrent_pages=[],_current_links=sorted(current_links))
 
 
+def read_detail(card):
+    for attempt in range(len(DETAIL_RETRY_DELAYS)+1):
+        try:return parse_detail(fetch(card[0]),card)
+        except HTTPError:
+            # HTTP retries handled by fetch(); do not repeat rejected requests here.
+            raise
+        except (ValueError,OSError,etree.LxmlError) as exc:
+            if 'access denied' in str(exc) or attempt==len(DETAIL_RETRY_DELAYS):raise
+            slow_down('incomplete document response')
+            delay=DETAIL_RETRY_DELAYS[attempt]
+            print(f'IMDRF detail retry {attempt+1}/{len(DETAIL_RETRY_DELAYS)} after {delay}s: {card[0]}: {exc}',flush=True)
+            time.sleep(delay)
+
+
 def extract():
-    cards,pages,counts=discover();items={};stats=Counter();noncurrent=set();noncurrent_pages=set();current_links=set()
+    cards,pages,counts=discover();items={};stats=Counter();noncurrent=set();noncurrent_pages=set();current_links=set();failed=[]
     for i,card in enumerate(cards,1):
-        rows,local=parse_detail(fetch(card[0]),card)
+        try:rows,local=read_detail(card)
+        except (ValueError,OSError,etree.LxmlError) as exc:
+            if isinstance(exc,HTTPError) and exc.code in (429,503):raise
+            failed.append({'url':card[0],'category':card[2],'error':str(exc)})
+            print(f'::warning::IMDRF document {i}/{len(cards)} unavailable after retries; historical records retained: {card[0]}: {exc}',flush=True)
+            if len(failed)>min(MAX_DETAIL_FAILURES,max(1,int(len(cards)*.03))):
+                raise ValueError('Too many unavailable IMDRF detail pages; no publication') from exc
+            continue
         noncurrent.update(local.pop('_noncurrent_links',[]));noncurrent_pages.update(local.pop('_noncurrent_pages',[]));current_links.update(local.pop('_current_links',[]));stats.update(local)
         if rows:stats['current_pages']+=1
         for row in rows:
             if row[4] in items:stats['duplicate_links']+=1
             else:items[row[4]]=row
         print(f'IMDRF document {i}/{len(cards)}: {len(rows)} current entries; {len(items)} unique links',flush=True)
-        if i<len(cards):time.sleep(.25)
     if stats['current_pages']<max(MIN_PAGES,len(cards)*.9) or len(items)<MIN_PAGES:
         raise ValueError('Too few current IMDRF pages; no publication')
     found=dict(Counter(r[2] for r in cards))
-    return items,dict(stats,library_pages=len(cards),advertised_pages=sum(counts.values()),missing_pages=sum(counts.values())-len(cards),catalogue_complete=found==counts,index_pages=pages,category_counts=counts,observed_category_counts=found,records=len(items),_noncurrent_links=sorted(noncurrent-current_links-set(items)),_noncurrent_pages=sorted(noncurrent_pages))
+    return items,dict(stats,library_pages=len(cards),advertised_pages=sum(counts.values()),missing_pages=sum(counts.values())-len(cards),detail_pages_verified=len(cards)-len(failed),detail_failures=len(failed),failed_detail_pages=failed,unverified_pages_total=sum(counts.values())-len(cards)+len(failed),catalogue_complete=found==counts and not failed,index_pages=pages,category_counts=counts,observed_category_counts=found,records=len(items),_noncurrent_links=sorted(noncurrent-current_links-set(items)),_noncurrent_pages=sorted(noncurrent_pages))
 
 
 def ro(p):return sqlite3.connect(p.resolve().as_uri()+'?mode=ro',uri=True)
