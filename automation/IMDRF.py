@@ -5,7 +5,7 @@ from collections import Counter
 from contextlib import closing
 from datetime import datetime,timezone
 from pathlib import Path
-from urllib.parse import urljoin,urlsplit,urlunsplit,unquote,quote,parse_qs
+from urllib.parse import urljoin,urlsplit,urlunsplit,unquote,quote,parse_qs,urlencode
 
 from lxml import html as lh
 
@@ -45,7 +45,7 @@ def fetch(url):
             time.sleep(2**attempt)
 
 
-def parse_index(data):
+def parse_index(data, category_filter=None):
     doc=lh.fromstring(data)
     if text(first(doc.xpath('//h1')))!='IMDRF documents': raise ValueError('IMDRF library heading missing')
     counts={}
@@ -53,7 +53,8 @@ def parse_index(data):
         label=text(first(nodes(a,'facet-item__value'))); num=int(a.get('data-drupal-facet-item-count'))
         if label in counts: raise ValueError('Duplicate IMDRF type count')
         counts[label]=num
-    if set(counts)!=CATEGORIES or sum(counts.values())<MIN_PAGES: raise ValueError('Unexpected IMDRF category counts: '+str(counts))
+    if category_filter is None and (set(counts)!=CATEGORIES or sum(counts.values())<MIN_PAGES):
+        raise ValueError('Unexpected IMDRF category counts: '+str(counts))
     cards=[]
     for article in doc.xpath('//main//article['+cls('node--view-mode-teaser-small')+']'):
         a=first(article.xpath('.//h3//a[@href]'))
@@ -62,30 +63,84 @@ def parse_index(data):
         category=text(first(nodes(article,'field--name-type')));published=text(first(article.xpath('.//time')))
         if not re.fullmatch(r'/documents/[^/]+',urlsplit(url).path) or urlsplit(url).query or category not in CATEGORIES or not title:
             raise ValueError('Invalid IMDRF library card: '+url)
+        if category_filter is not None and category!=category_filter:
+            raise ValueError('IMDRF filtered catalogue returned unexpected category: '+url)
         cards.append((url,title,category,published))
     next_links=doc.xpath('//nav[@aria-labelledby="pagination-heading"]//a[@rel="next"]/@href')
     if len(next_links)>1: raise ValueError('Ambiguous next page')
     next_url=canonical(next_links[0]) if next_links else ''
-    if next_url and (urlsplit(next_url).path!=urlsplit(URL).path or set(parse_qs(urlsplit(next_url).query))!={'page'}): raise ValueError('Unexpected IMDRF pagination')
+    if next_url:
+        query=parse_qs(urlsplit(next_url).query)
+        expected_filter={'f[0]':['type:'+category_filter.lower().replace(' ','_')]} if category_filter else {}
+        if (urlsplit(next_url).path!=urlsplit(URL).path or
+                set(query)!= {'page',*expected_filter} or
+                any(query.get(k)!=v for k,v in expected_filter.items()) or
+                len(query.get('page',[]))!=1 or not query['page'][0].isdigit()):
+            raise ValueError('Unexpected IMDRF pagination: '+next_url)
     if not cards: raise ValueError('No IMDRF document cards')
     return counts,cards,next_url
 
 
 def discover():
-    seen=set();pages=set();cards=[];expected=None;url=URL
-    while url:
-        if url in pages or len(pages)>=80: raise ValueError('IMDRF pagination loop')
-        pages.add(url);counts,batch,next_url=parse_index(fetch(url))
-        if expected is None: expected=counts
-        if counts!=expected: raise ValueError('IMDRF facet totals changed during extraction')
-        for row in batch:
-            if row[0] in seen: raise ValueError('Duplicate IMDRF library card: '+row[0])
-            seen.add(row[0]);cards.append(row)
-        print(f'IMDRF library page {len(pages)}: {len(cards)}/{sum(expected.values())} document pages',flush=True)
-        url=next_url
-    actual=Counter(r[2] for r in cards)
-    if actual!=expected: raise ValueError(f'IMDRF catalogue incomplete: expected {expected}; got {dict(actual)}')
-    return cards,len(pages),expected
+    """Recover pagination overlap without treating missing documents as withdrawn."""
+    seen={};expected=None;page_count=0;duplicate_count=0
+    def traverse(start_url,category_filter=None):
+        nonlocal expected,page_count,duplicate_count
+        visited=set();url=start_url
+        while url:
+            if url in visited or len(visited)>=80:
+                raise ValueError('IMDRF pagination loop')
+            visited.add(url)
+            counts,batch,next_url=parse_index(fetch(url),category_filter)
+            page_count+=1
+            if category_filter is None:
+                if expected is None: expected=counts
+                if counts!=expected:
+                    raise ValueError('IMDRF facet totals changed during extraction')
+            for row in batch:
+                prior=seen.get(row[0])
+                if prior is not None:
+                    if prior!=row:
+                        raise ValueError('IMDRF card metadata changed during extraction: '+row[0])
+                    duplicate_count+=1
+                    continue
+                seen[row[0]]=row
+            actual=Counter(r[2] for r in seen.values())
+            if any(actual[k]>expected[k] for k in actual):
+                raise ValueError('IMDRF catalogue exceeded advertised category totals')
+            label=category_filter or 'all'
+            print(f'IMDRF library {label} page {len(visited)}: '
+                  f'{len(seen)}/{sum(expected.values())} unique document pages; '
+                  f'{duplicate_count} repeated cards skipped',flush=True)
+            url=next_url
+
+    # Re-fetch full listing first. The live catalogue can reorder equal-date cards
+    # across pages, making a single paginated pass incomplete.
+    for attempt in range(2):
+        traverse(URL)
+        actual=Counter(r[2] for r in seen.values())
+        if actual==expected: break
+        print(f'IMDRF catalogue pass {attempt+1} incomplete: {dict(actual)}; retrying',flush=True)
+        time.sleep(1)
+    else:
+        # Recover only categories that remain short using the site's own type facet.
+        for category in sorted(CATEGORIES):
+            if sum(r[2]==category for r in seen.values())==expected[category]: continue
+            filter_url=URL+'?'+urlencode({'f[0]':'type:'+category.lower().replace(' ','_')})
+            for attempt in range(2):
+                print(f'IMDRF recovering missing {category} documents (attempt {attempt+1}/2)',flush=True)
+                traverse(filter_url,category)
+                if sum(r[2]==category for r in seen.values())==expected[category]: break
+                time.sleep(1)
+    actual=Counter(r[2] for r in seen.values())
+    if actual!=expected:
+        raise ValueError(f'IMDRF catalogue incomplete after recovery: expected {expected}; got {dict(actual)}. SQLite unchanged.')
+    # Recheck totals after recovery before any detail processing or database update.
+    counts,_,_=parse_index(fetch(URL))
+    if counts!=expected:
+        raise ValueError('IMDRF facet totals changed during recovery; SQLite unchanged')
+    print(f'IMDRF discovery complete: {len(seen)} unique pages, {duplicate_count} repeated cards skipped',flush=True)
+    return list(seen.values()),page_count,expected
 
 
 def archived(node):
