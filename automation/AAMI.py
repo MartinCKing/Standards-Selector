@@ -224,6 +224,111 @@ def assemble(primary,old,din,notices,audit,prior_exclusions=None):
     audit['legacy_not_in_active_list']=[r[2] for r in old if key(r[2],r[3]) not in primary]
     return rows
 
+SHOP='https://store.aami.org/s/store'
+SHOP_ROUTE=re.compile(r'^/store/browse/detail/[A-Za-z0-9]{15,18}$')
+SHOP_INACTIVE=re.compile(r'\b(?:HISTORICAL|WITHDRAWN|SUPERSEDED|OBSOLETE|ARCHIVED)\b',re.I)
+SHOP_FORMAT=re.compile(r'\s*\((?:PDF|DIGITAL|ELECTRONIC|DOWNLOAD|PRINT|PAPERBACK|HARDBACK|HARD BACK)\)\s*$',re.I)
+SHOP_TAG=re.compile(r'\s*\[(?:CURRENT|HISTORICAL|WITHDRAWN|SUPERSEDED|OBSOLETE|ARCHIVED)\]\s*',re.I)
+SHOP_TILE='#listing button.pfm-item-store-button[data-hash]'
+
+def shop_url(route):
+    if not SHOP_ROUTE.fullmatch(route or ''): return ''
+    return SHOP+'#'+route
+
+def shop_route(url):
+    p=urlsplit(url or '')
+    if p.hostname=='store.aami.org' and p.path.rstrip('/')=='/s/store' and SHOP_ROUTE.fullmatch(p.fragment):
+        return p.fragment
+    return ''
+
+def shop_key(label):
+    d=SHOP_TAG.sub(' ',clean(label))
+    while SHOP_FORMAT.search(d): d=SHOP_FORMAT.sub('',d)
+    d=clean(d)
+    if re.search(r'13485\s*:\s*2016.*PRACTICAL GUIDE',d,re.I):
+        d=re.split(r';',d,maxsplit=1)[0]
+        return key(d,'Practical Guide')
+    return key(d,d)
+
+def match_shop(cards,primary):
+    """Exact normalized bibliographic identity; never derive or guess Salesforce IDs."""
+    current=defaultdict(list);historical=set()
+    for label,route in cards:
+        if not shop_url(route): continue
+        if SHOP_INACTIVE.search(label): historical.add(route);continue
+        if REDLINE.search(label): continue
+        k=shop_key(label)
+        if k not in primary: continue
+        current[k].append((label,route))
+    matches={}; ambiguous=[]
+    for k,choices in current.items():
+        # Prefer most recent reaffirmed version and PDF product format.
+        best=max((reaffirmed(d),bool(re.search(r'\(PDF\)',d,re.I))) for d,r in choices)
+        best_routes={r for d,r in choices if (reaffirmed(d),bool(re.search(r'\(PDF\)',d,re.I)))==best}
+        if len(best_routes)==1: matches[k]=shop_url(best_routes.pop())
+        else: ambiguous.append(primary[k][0])
+    return matches,historical,ambiguous
+
+def scrape_shop(audit):
+    """Use the ordinary public JS catalogue; no authentication or hidden API."""
+    from playwright.sync_api import sync_playwright
+    cards={};complete=False
+    try:
+        with sync_playwright() as p:
+            with closing(p.chromium.launch(headless=True)) as browser:
+                page=browser.new_page(viewport={'width':1440,'height':1000})
+                page.set_default_timeout(45000)
+                page.goto(SHOP,wait_until='domcontentloaded',timeout=90000)
+                page.locator(SHOP_TILE).first.wait_for(state='visible',timeout=90000)
+                routes=set()
+                for i in range(1,81):
+                    # Wait for product cards rather than a network-idle state.
+                    page.locator(SHOP_TILE).first.wait_for(state='visible')
+                    batch=page.locator(SHOP_TILE).evaluate_all("""els=>els.map(e=>[e.querySelector('h3')?.textContent?.trim(),e.getAttribute('data-hash')]).filter(x=>x[0]&&x[1])""")
+                    if not batch: raise ValueError('No visible shop tiles')
+                    fresh=sum(r not in cards for d,r in batch)
+                    if not fresh: raise ValueError('Repeated shop catalogue page')
+                    cards.update({r:d for d,r in batch if SHOP_ROUTE.fullmatch(r)})
+                    print(f'AAMI shop page {i}: {len(cards)} distinct public product links',flush=True)
+                    nxt=page.locator('button[data-name="nextPage"]')
+                    if not nxt.count() or not nxt.first.is_visible() or not nxt.first.is_enabled():
+                        complete=True;break
+                    route=nxt.first.get_attribute('data-route')
+                    if not route or not re.fullmatch(r'/store/browse/tiles/\d+',route) or route in routes:
+                        raise ValueError('Missing or repeated next-page route')
+                    routes.add(route)
+                    prior=batch[0][1]
+                    time.sleep(2)
+                    nxt.first.click()
+                    page.wait_for_function("""args=>{const first=document.querySelector(args[0]);return first && first.getAttribute('data-hash')!==args[1]}""",arg=[SHOP_TILE,prior],timeout=60000)
+                else: raise ValueError('Shop page limit exceeded')
+    except Exception as e:
+        audit['shop_error']=str(e)[:1000]
+    audit['shop_status']='complete' if complete else ('partial' if cards else 'unavailable')
+    audit['shop_products_seen']=len(cards)
+    # Positive, exact product matches from partial pages remain valid. Absence never
+    # proves inactivity and is not used to delete any catalogue row.
+    return [(d,r) for r,d in cards.items()]
+
+def apply_shop_links(rows,primary,shop_cards,audit,din=None):
+    matches,historical,ambiguous=match_shop(shop_cards,primary)
+    resolved=[];unresolved=[];historical_old=[]
+    for r in rows:
+        acr,d,t,abstract,link,source=r
+        k=key(d,t);old_route=shop_route(link)
+        if k in matches: link=matches[k]
+        elif old_route in historical:
+            # Never intentionally point a current record to a historical shop item.
+            historical_old.append(d);link=(din or {}).get(k,('',CATALOGUE))[1]
+        if not shop_route(link): unresolved.append({'designation':d,'fallback':link})
+        resolved.append((acr,d,t,abstract,link,source))
+    audit['shop_exact_matches']=len(matches)
+    audit['shop_direct_links']=len(resolved)-len(unresolved)
+    audit['shop_unresolved']=unresolved
+    audit['shop_ambiguous']=ambiguous
+    audit['shop_historical_links_rejected']=historical_old
+    return resolved
+
 def payload(db):
     stamp=db.execute("SELECT value FROM metadata WHERE key='exported_utc'").fetchone()[0]
     return {'format':1,'exported':stamp,'rows':[list(r) for r in db.execute("SELECT id,acronym,designation,title,'',link,source FROM standards ORDER BY id")]}
@@ -314,6 +419,9 @@ def main():
         except Exception as e:
             result['smo_status']='unavailable; primary catalogue used';result['smo_error']=str(e)
         rows=assemble(primary,old,din,notices,result,prior_exclusions)
+        shop_cards=scrape_shop(result)
+        rows=apply_shop_links(rows,primary,shop_cards,result,din)
+        print(f"Official AAMI direct shop links: {result['shop_direct_links']}/{len(rows)}",flush=True)
         result['found']=len(rows)
         changed,counts=prepare(a.db,out,old,rows,result['confirmed_exclusions'])
         result.update(counts,status='validated')
@@ -327,5 +435,7 @@ def main():
     print(json.dumps({k:v for k,v in result.items() if not isinstance(v,list)},indent=2,ensure_ascii=False),flush=True)
 
 if __name__=='__main__': main()
+
+
 
 
