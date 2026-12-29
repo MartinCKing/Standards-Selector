@@ -19,7 +19,7 @@ jobs:
   extract:
     if: github.repository == 'MartinCKing/Standards-Selector' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 45
     outputs:
       changed: ${{ steps.prepare.outputs.changed }}
       eligible: ${{ steps.prepare.outputs.eligible }}
@@ -34,6 +34,10 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m pip install lxml==6.1.1 pypdf==6.21.4
+      - name: Install public shop browser
+        run: |
+          python -m pip install playwright
+          python -m playwright install --with-deps chromium
       - name: Extract and validate AAMI catalogue
         id: prepare
         run: |
@@ -55,7 +59,7 @@ jobs:
                   f.write(f"{k}={str(v).lower()}\n")
           s=r["sources"][0]
           with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as f:
-              f.write(f"## AAMI catalogue\n\n- Source: {s['source']}\n- Existing: {s['existing']}\n- Found: {s['found']}\n- Status: {s['status']}\n- Approved for nightly publication: {approved}\n- Validated changes: {r['changed']}\n")
+              f.write(f"## AAMI catalogue\n\n- Source: {s['source']}\n- Existing: {s['existing']}\n- Found: {s['found']}\n- Direct AAMI shop links: {s.get('shop_direct_links',0)}\n- Shop scan: {s.get('shop_status','not run')}\n- Status: {s['status']}\n- Approved for nightly publication: {approved}\n- Validated changes: {r['changed']}\n")
               if not r["eligible"]:
                   f.write("\n**Publication blocked. Inspect the report.**\n")
               elif not approved:
@@ -117,5 +121,6 @@ jobs:
           git diff --cached --quiet && exit 0
           git commit -m 'Automated AAMI catalogue update/approval'
           git push origin HEAD:refs/heads/main
+
 
 
