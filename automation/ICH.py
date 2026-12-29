@@ -1,0 +1,222 @@
+"""Read ICH's public guideline directory and update the existing public catalogue."""
+from __future__ import annotations
+import argparse, gzip, json, re, sqlite3, time, urllib.request
+from collections import Counter
+from contextlib import closing
+from datetime import datetime, timezone
+from pathlib import Path
+from urllib.parse import urljoin, urlsplit, urlunsplit, unquote, quote
+from bs4 import BeautifulSoup
+
+BASE = 'https://ich.org/guidelines-products/guidelines-products-search-results-page/'
+SOURCE = 'Guidance_ICH.csv'
+HOSTS = {'ich.org','www.ich.org','database.ich.org','admin.ich.org'}
+EXT = re.compile(r'\.(?:pdf|docx?|xlsx?|pptx?|zip|csv|xml|txt|mp4|webm|mp3|xsd|rtf|ods|odt|odp|xlsm|docm|pptm)$', re.I)
+CODE = re.compile(r'\b[QSEM]\d+(?:[A-Z]\d*)?(?:\(R\d+\))?(?:/[QSEM]\d+[A-Z]?)?(?:\s+Annex\s+\d+)?',re.I)
+
+
+def tidy(s): return ' '.join(str(s).split())
+
+
+def canonical(raw, base=BASE):
+    p=urlsplit(urljoin(base,raw))
+    host=p.hostname or ''
+    if host=='www.ich.org': host='ich.org'
+    path=p.path or '/'
+    if path.startswith('/guidelines/') and not EXT.search(path): path=path.rstrip('/')+'/'
+    # Keep file path case, query parameters and meaningful legacy anchors.
+    return urlunsplit((p.scheme.lower(),host,path,p.query,p.fragment))
+
+
+def fetch(url):
+    for attempt in range(3):
+        try:
+            req=urllib.request.Request(url,headers={'User-Agent':'Standards-Selector ICH catalogue updater/1.0','Accept':'text/html'})
+            with urllib.request.urlopen(req,timeout=50) as r:
+                if urlsplit(r.url).hostname not in HOSTS: raise ValueError('Unexpected redirect: '+r.url)
+                return r.read()
+        except (OSError,TimeoutError):
+            if attempt==2: raise
+            time.sleep(2**attempt)
+
+
+def parse_index(html, url=BASE):
+    soup=BeautifulSoup(html,'html.parser')
+    m=re.search(r'Showing\s+([\d,]+)\s+results?',tidy(soup.get_text(' ',strip=True)),re.I)
+    if not m: raise ValueError('ICH advertised result count not found')
+    expected=int(m[1].replace(',',''))
+    result={}
+    # There are repeated status-specific cards sharing the same URL. Do not infer statuses from these cards.
+    for a in soup.select('h2 a[href],h3 a[href],h4 a[href],h5 a[href],a[href]'):
+        href=canonical(a['href'],url); p=urlsplit(href)
+        if p.hostname not in HOSTS or not re.fullmatch(r'/guidelines/[^/]+/',p.path): continue
+        title=tidy(a.get_text(' ',strip=True))
+        if not title or title.lower()=='read more' or not CODE.search(title): continue
+        result.setdefault(href,title)
+    if not result: raise ValueError('No guideline cards extracted')
+    return expected,result
+
+
+def discover():
+    found={}; expected=None
+    for i in range(1,101):
+        url=BASE if i==1 else f'{BASE}page/{i}/'
+        count, rows=parse_index(fetch(url),url)
+        if expected is None:
+            expected=count
+            if expected<50: raise ValueError('Unexpectedly small ICH directory')
+        elif count!=expected: raise ValueError('Directory count changed while extracting')
+        if set(found)&set(rows): raise ValueError('Repeated guideline links between pages; incomplete or changing directory')
+        found.update(rows)
+        print(f'ICH index page {i}: {len(found)}/{expected} unique links',flush=True)
+        if len(found)==expected: break
+        if len(found)>expected: raise ValueError('Too many unique guideline links')
+        time.sleep(.6)
+    if len(found)!=expected: raise ValueError('Incomplete directory')
+    if not set('QSEM') <= {CODE.search(title).group()[0].upper() for title in found.values()}: raise ValueError('Not all four ICH topic categories were found')
+    return found
+
+
+def extract_code(text):
+    m=CODE.search(text)
+    return m.group(0).upper() if m else ''
+
+
+def parse_detail(html,url,card_title):
+    soup=BeautifulSoup(html,'html.parser')
+    h=soup.find('h1')
+    if h is None: raise ValueError('Missing guideline detail heading: '+url)
+    title=tidy(h.get_text(' ',strip=True))
+    if not extract_code(title): raise ValueError('Unexpected guideline detail heading: '+title)
+    root=soup.find('main') or soup
+    # Prefer the authoritative detail page labels, not the index card's repeated status text.
+    body=tidy(root.get_text(' ',strip=True)); body=re.split(r'\bQ\+A number:',body,maxsplit=1,flags=re.I)[0]
+    num=re.search(r'Guideline number:\s*([^:]{1,80}?)(?=\s+(?:Status:|Adopted|Draft|Step\s|$))',body,re.I)
+    code=extract_code(num[1]) if num else extract_code(card_title)
+    code=code or extract_code(title)
+    status=re.search(r'\bStatus:\s*(.{1,100}?)(?=\s+(?:Adopted\s*\(|Draft\s|Endorsed\s|The\s|This\s|Guideline\s|Date:|Q\+A\s)|$)',body,re.I)
+    # Only recognize known ICH step labels or explicit superseded status; avoid attaching later section statuses.
+    sm=re.search(r'\b(?:Implementation|Harmonisation|Regulatory consultation|Public consultation|Adoption|Consensus building|Draft|Superseded|Withdrawn)(?:\s*\(Step\s*[^)]{1,12}\))?',status[1],re.I) if status else None
+    adopted=re.search(r'Adopted\s*\(Step\s*4\):\s*(\d{1,2}\s+[A-Za-z]+\s+\d{4})',body,re.I)
+    # Status metadata is page-level only. Never label every attachment as an approved guideline.
+    info=[]
+    if sm: info.append('ICH status: '+sm[0])
+    if adopted: info.append('Adopted (Step 4): '+adopted[1])
+    result={url:('ICH','ICH '+code,title,'; '.join(info) or 'Visit the ICH guideline page for details',url,SOURCE)}
+    for a in root.select('a[href]'):
+        link=canonical(a['href'],url); p=urlsplit(link)
+        if p.scheme!='https' or p.hostname not in HOSTS or not EXT.search(unquote(p.path)): continue
+        if not (p.path.startswith('/wp-content/uploads/') or p.path.startswith('/sites/default/files/')): continue
+        label=tidy(a.get_text(' ',strip=True))
+        if not label or label.lower() in ('download','click here','read more','view','file'):
+            label=tidy(a.get('title') or a.get('aria-label') or unquote(p.path.rsplit('/',1)[-1]))
+        if not label: continue
+        doc_code=extract_code(label) or code
+        result.setdefault(link,('ICH','ICH '+doc_code,label,'Supporting document listed on '+title,link,SOURCE))
+    return result
+
+
+def extract():
+    pages=discover(); documents={}; attachment_count=0
+    for i,(url,title) in enumerate(pages.items(),1):
+        rows=parse_detail(fetch(url),url,title)
+        attachment_count+=len(rows)-1
+        for link,row in rows.items(): documents.setdefault(link,row)
+        print(f'ICH guideline {i}/{len(pages)}: {len(rows)-1} attachments; {len(documents)} unique records',flush=True)
+        time.sleep(.5)
+    if attachment_count<150 or len(documents)<300: raise ValueError('Too few supporting documents; verify live extraction layout')
+    return list(documents.values()),len(pages)
+
+
+def norm(s): return re.sub(r'[^a-z0-9]','',tidy(s).lower())
+
+def filename(url):
+    return unquote(urlsplit(url).path.rsplit('/',1)[-1])
+
+
+def migration_signature(url):
+    return norm(filename(url))
+
+
+def same_migrated_filename(old_url,new_url):
+    # Compare old filename with new filename directly, or with its percent escapes
+    # stripped of '%' (observed on the new site), without erasing any date digits.
+    old=filename(old_url); new=filename(new_url)
+    return old.casefold()==new.casefold() or quote(old,safe='._-').replace('%','').casefold()==new.casefold()
+
+
+def verify_pair(out):
+    with closing(sqlite3.connect((out/'public.sqlite3').resolve().as_uri()+'?mode=ro',uri=True)) as db:
+        if db.execute('PRAGMA integrity_check').fetchall()!=[('ok',)]: raise ValueError('SQLite failed integrity check')
+        rows=[list(r) for r in db.execute("SELECT id,acronym,designation,title,'',link,source FROM standards ORDER BY id")]
+        stamp=db.execute("SELECT value FROM metadata WHERE key='exported_utc'").fetchone()[0]
+    with gzip.open(out/'search-index.json.gz','rt',encoding='utf-8') as f: preview=json.load(f)
+    if preview!={'format':1,'exported':stamp,'rows':rows}: raise ValueError('Fast-load index does not match SQLite')
+    return len(rows)
+
+
+def prepare(db_path,out,records,pages):
+    out.mkdir(parents=True,exist_ok=True); dbfile=out/'public.sqlite3'
+    if dbfile.exists() or dbfile.resolve()==db_path.resolve(): raise ValueError('Use a fresh output directory')
+    incoming={canonical(r[4]):tuple(r) for r in records}
+    if not incoming or len(incoming)!=len(records) or any(r[0]!='ICH' or r[5]!=SOURCE for r in records): raise ValueError('Invalid extracted records')
+    changes=[]; report=dict(guideline_pages=pages,extracted=len(records),new=0,updated=0,migrated=0,unchanged=0,missing_retained=0,possible_duplicates=0)
+    with closing(sqlite3.connect(db_path.resolve().as_uri()+'?mode=ro',uri=True)) as src, closing(sqlite3.connect(dbfile)) as db:
+        if src.execute('PRAGMA quick_check').fetchall()!=[('ok',)]: raise ValueError('Invalid input database')
+        src.backup(db)
+        old=db.execute('SELECT id,acronym,designation,title,abstract,link,source FROM standards WHERE source=? ORDER BY id',(SOURCE,)).fetchall()
+        if not old: raise ValueError('Existing ICH source not found')
+        previous={}
+        for row in old: previous.setdefault(canonical(row[5]),[]).append(row)
+        others=db.execute('SELECT * FROM standards WHERE source<>? ORDER BY id',(SOURCE,)).fetchall()
+        report['total_before']=len(old)+len(others); matched=set()
+        signatures=Counter((norm(r[2]),migration_signature(r[4])) for r in incoming.values())
+        for link,r in incoming.items():
+            hits=previous.get(link,[])
+            if len(hits)>1: raise ValueError('Existing duplicate for incoming URL: '+link)
+            prior=hits[0] if hits else None; migrated=False
+            if prior is None and '/wp-content/uploads/' in link:
+                title_key=norm(r[2]); sig=migration_signature(link)
+                candidates=[v for k,group in previous.items() for v in group if k not in incoming and v[0] not in matched and urlsplit(v[5]).hostname=='database.ich.org' and norm(v[3])==title_key]
+                # Match only unique title AND filename, with no ambiguous old/new collisions.
+                exact=[v for v in candidates if same_migrated_filename(v[5],link)]
+                if len(exact)==1 and signatures[(title_key,sig)]==1:
+                    prior=exact[0]; migrated=True
+                elif candidates:
+                    report['possible_duplicates']+=1
+                    changes.append({'change':'possible_duplicate_retained','incoming':r,'existing':[v[1:] for v in candidates]})
+            if prior is None:
+                db.execute('INSERT INTO standards(acronym,designation,title,abstract,link,source) VALUES(?,?,?,?,?,?)',r); report['new']+=1; changes.append({'change':'new','after':r})
+            else:
+                if prior[0] in matched: raise ValueError('Ambiguous existing record update')
+                matched.add(prior[0])
+                if tuple(prior[1:])!=r:
+                    db.execute('UPDATE standards SET acronym=?,designation=?,title=?,abstract=?,link=? WHERE id=? AND source=?',(*r[:5],prior[0],SOURCE)); report['updated']+=1
+                    if migrated: report['migrated']+=1
+                    changes.append({'change':'migrated' if migrated else 'updated','before':prior[1:],'after':r})
+                else: report['unchanged']+=1
+        for v in old:
+            if v[0] not in matched:
+                report['missing_retained']+=1; changes.append({'change':'historical_retained','record':v[1:]})
+        if db.execute('SELECT * FROM standards WHERE source<>? ORDER BY id',(SOURCE,)).fetchall()!=others: raise ValueError('Other agency rows changed')
+        report['total_after']=db.execute('SELECT count(*) FROM standards').fetchone()[0]
+        if report['total_after']!=report['total_before']+report['new']: raise ValueError('Row count reconciliation failed')
+        if report['new']+report['updated']:
+            db.execute("INSERT OR REPLACE INTO metadata(key,value) VALUES('exported_utc',?)",(datetime.now(timezone.utc).isoformat(),))
+        stamp=db.execute("SELECT value FROM metadata WHERE key='exported_utc'").fetchone()[0]; db.commit()
+        preview={'format':1,'exported':stamp,'rows':[list(r) for r in db.execute("SELECT id,acronym,designation,title,'',link,source FROM standards ORDER BY id")]}
+    (out/'search-index.json.gz').write_bytes(gzip.compress(json.dumps(preview,ensure_ascii=False,separators=(',',':')).encode(),mtime=0)); verify_pair(out)
+    (out/'update-report.json').write_text(json.dumps(report,indent=2),encoding='utf-8')
+    (out/'ICH-changes.json').write_text(json.dumps(changes,ensure_ascii=False,indent=2),encoding='utf-8')
+    return report
+
+
+def main():
+    p=argparse.ArgumentParser(description=__doc__); p.add_argument('--db',type=Path,default=Path('public.sqlite3')); p.add_argument('--output',type=Path,required=True); p.add_argument('--verify-only',action='store_true'); a=p.parse_args()
+    if a.verify_only: verify_pair(a.output); return
+    if not a.db.is_file(): raise FileNotFoundError(a.db)
+    records,pages=extract(); print(json.dumps(prepare(a.db,a.output,records,pages),indent=2))
+
+if __name__=='__main__': main()
+
+
