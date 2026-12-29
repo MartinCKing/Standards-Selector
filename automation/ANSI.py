@@ -8,7 +8,7 @@ from urllib.error import HTTPError
 
 
 NAME='ANSI'
-SOURCE='Standards_ANSI.csv'
+SOURCE='Standards_ANSI_PDF.csv'
 CATALOGUE='https://webstore.ansi.org/search/find'
 HOST='webstore.ansi.org'
 FIELDS='id,acronym,designation,title,abstract,link,source'
@@ -217,6 +217,7 @@ def main():
     report={'eligible':False,'changed':0,'adapter_id':identity,'sources':[s]}
     try:
         with closing(sqlite3.connect(a.db.resolve().as_uri()+'?mode=ro',uri=True)) as db:
+            if db.execute("SELECT count(*) FROM standards WHERE source='Standards_ANSI.csv'").fetchone()[0]: raise ValueError('Legacy ANSI source still present; install reset database first')
             old=db.execute(f'SELECT {FIELDS} FROM standards WHERE source=? ORDER BY id',(SOURCE,)).fetchall()
             other=db.execute('SELECT designation,link FROM standards WHERE source IS NOT ?',(SOURCE,)).fetchall()
         
