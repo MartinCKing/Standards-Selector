@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       force:
-        description: Reprocess unchanged catalogue and recheck links
+        description: Reprocess unchanged PDF catalogue
         type: boolean
         default: false
       publish:
@@ -37,7 +37,7 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
-      - run: python -m pip install lxml PyMuPDF
+      - run: python -m pip install PyMuPDF
       - name: Extract and validate ANSI catalogue
         id: prepare
         run: |
@@ -61,7 +61,7 @@ jobs:
                   f.write(f"{k}={str(v).lower()}\n")
           s=r["sources"][0]
           with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as f:
-              f.write(f"## ANSI catalogue\n\n- Source: {s['source']}\n- Existing: {s['existing']}\n- Found: {s['found']}\n- Completed searches: {s.get('completed_queries',0)}/{s.get('configured_queries',0)}\n- Current listings: {s.get('current_found',0)}\n- Explicit historical removed: {s.get('explicit_historical_removed',0)}\n- Status: {s['status']}\n- Approved for nightly publication: {approved}\n- Validated changes: {r['changed']}\n")
+              f.write(f"## ANSI catalogue\n\n- Source: {s['source']}\n- Existing: {s['existing']}\n- Found: {s['found']}\n- Catalogue date: {s.get('catalogue_date','unknown')}\n- Generated search links: {s.get('generated_links',0)}\n- Webstore requests: {s.get('webstore_requests',0)}\n- Explicit historical removed: {s.get('explicit_historical_removed',0)}\n- Status: {s['status']}\n- Approved for nightly publication: {approved}\n- Validated changes: {r['changed']}\n")
               if not r["eligible"]:
                   f.write("\n**Publication blocked. Inspect the report.**\n")
               elif not approved:
@@ -76,7 +76,7 @@ jobs:
       - name: Reject an unvalidated catalogue
         if: steps.prepare.outputs.eligible != 'true'
         run: |
-          echo "::error::No validated ANSI PDF/shop update. See update-report.json. No database update."
+          echo "::error::No validated ANSI PDF update. See update-report.json. No database update."
           exit 1
   publish:
     needs: extract
@@ -96,7 +96,7 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
-      - run: python -m pip install lxml PyMuPDF
+      - run: python -m pip install PyMuPDF
       - uses: actions/download-artifact@v7
         with:
           name: ansi-catalogue-extraction
