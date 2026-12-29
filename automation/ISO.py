@@ -390,17 +390,24 @@ def verify_pair(db_path, index_path):
     return len(rows)
 
 
+def is_withdrawn(rec):
+    return rec['stage']==9599 or rec['status'].strip().casefold()=='withdrawn'
+
+
 def full_catalogue(records, repo, output, timestamp):
-    # Hash every normalized published deliverable, including status and scope.
+    # Retain withdrawn metadata internally for replacement references, not public rows.
+    active = {ident:r for ident,r in records.items() if not is_withdrawn(r)}
+    # Include the active-only policy in the fingerprint to force the first clean rebuild.
     digest = hashlib.sha256()
-    digest.update((DATA_SOURCE+'\n'+SOURCE_DATE+'\n').encode('utf-8'))
+    digest.update(('active-only-v1\n'+DATA_SOURCE+'\n'+SOURCE_DATE+'\n').encode('utf-8'))
     for ident in sorted(records): digest.update((compact(records[ident])+'\n').encode('utf-8'))
     signature = digest.hexdigest()
     olddb, oldindex = repo / FULL_DB, repo / FULL_INDEX
     if olddb.exists() and oldindex.exists():
         previous = verify_pair(olddb, oldindex)
-        if len(records) < previous * .9: raise ValueError('ISO feed shrank by more than 10%; manual review required')
         with closing(open_ro(olddb)) as db:
+            prior_active = db.execute("SELECT COUNT(*) FROM standards s LEFT JOIN iso_metadata m ON m.standard_id=s.id WHERE COALESCE(m.stage,0)<>9599 AND LOWER(COALESCE(m.status,''))<>'withdrawn' AND LOWER(s.title) NOT LIKE '[withdrawn]%'").fetchone()[0]
+            if len(active) < prior_active * .9: raise ValueError('Active ISO feed shrank by more than 10%; manual review required')
             old_hash = db.execute("SELECT value FROM metadata WHERE key='iso_snapshot_hash'").fetchone()
             old_date = db.execute("SELECT value FROM metadata WHERE key='iso_upstream_updated'").fetchone()
         if old_date and old_date[0] and SOURCE_DATE and datetime.fromisoformat(old_date[0])>datetime.fromisoformat(SOURCE_DATE):
@@ -411,9 +418,9 @@ def full_catalogue(records, repo, output, timestamp):
         db.executescript(SCHEMA + DETAIL_SCHEMA)
         db.executemany('INSERT INTO standards VALUES (?,?,?,?,?,?,?)', (
             (ident,'ISO',r['reference'],title_for(r),abstract_for(r,records),link_for(ident),SOURCES[0])
-            for ident,r in sorted(records.items())))
+            for ident,r in sorted(active.items())))
         db.executemany(f'INSERT INTO iso_metadata({DETAIL_COLS}) VALUES ({",".join("?" for _ in range(11))})',
-                       (detail_tuple(ident,rec) for ident,rec in sorted(records.items())))
+                       (detail_tuple(ident,rec) for ident,rec in sorted(active.items())))
         for key,val in [('exported_utc',timestamp),('iso_snapshot_hash',signature),('iso_source',DATA_SOURCE),('iso_upstream_updated',SOURCE_DATE),('iso_attribution',ATTRIBUTION)]: metadata_set(db,key,val)
         db.commit()
     write_index(newdb, output / FULL_INDEX)
@@ -425,17 +432,25 @@ def focused_catalogue(records, repo, output, timestamp, minimum_match=.65):
     new = output / FOCUS_DB
     by_ref = collections.defaultdict(list)
     for ident,r in records.items(): by_ref[normalized_ref(r['reference'])].append(ident)
-    report = dict(existing=0,matched=0,updated=0,new=0,unmatched_retained=0,duplicate_matches_retained=0)
+    report = dict(existing=0,matched=0,updated=0,new=0,removed_withdrawn=0,unmatched_retained=0,duplicate_matches_retained=0,tracking_added=0)
     changes, matched_ids, families = [], set(), {}
     with closing(open_ro(original)) as src, closing(sqlite3.connect(new)) as db:
         integrity(src); src.backup(db)
         db.executescript(DETAIL_SCHEMA)
+        db.execute('CREATE TABLE IF NOT EXISTS iso_focus_tracking(iso_id INTEGER PRIMARY KEY, reference TEXT NOT NULL)')
+        tracked = dict(db.execute('SELECT iso_id,reference FROM iso_focus_tracking'))
+        others = db.execute('SELECT * FROM standards WHERE source NOT IN (?,?) ORDER BY id',SOURCES).fetchall()
         rows = db.execute('SELECT id,acronym,designation,title,abstract,link,source FROM standards WHERE source IN (?,?) ORDER BY id', SOURCES).fetchall()
-        if not rows: raise ValueError('No existing ISO source rows in the focused database')
+        if not rows and not tracked: raise ValueError('No existing ISO source rows in the focused database')
         report['existing'] = len(rows)
         before = db.execute('SELECT COUNT(*) FROM standards').fetchone()[0]
         counted = 0
         tracked_families = set()
+        # Persist focus seeds so future replacements can be discovered after withdrawal.
+        for ident,reference in tracked.items():
+            fam=family(reference)
+            if fam:
+                tracked_families.add(fam); families[fam]=max(families.get(fam,0),edition_year(reference))
         for rowid,acro,ref,old_title,old_abstract,old_link,source in rows:
             norm = normalized_ref(ref)
             if norm.startswith('ISO'): counted += 1
@@ -444,6 +459,15 @@ def focused_catalogue(records, repo, output, timestamp, minimum_match=.65):
             # Never accept a conflicting number as a match without the exact reference.
             ident = numeric if numeric in candidates else candidates[0] if len(candidates)==1 else None
             if ident is None:
+                prior_status=db.execute('SELECT stage,status,iso_id FROM iso_metadata WHERE standard_id=?',(rowid,)).fetchone()
+                if (prior_status and (prior_status[0]==9599 or prior_status[1].casefold()=='withdrawn')) or old_title.lower().startswith('[withdrawn]'):
+                    if prior_status and prior_status[2] not in tracked:
+                        db.execute('INSERT OR IGNORE INTO iso_focus_tracking VALUES (?,?)',(prior_status[2],ref)); tracked[prior_status[2]]=ref; report['tracking_added']+=1
+                    db.execute('DELETE FROM iso_metadata WHERE standard_id=?',(rowid,))
+                    db.execute('DELETE FROM standards WHERE id=? AND source IN (?,?)',(rowid,*SOURCES))
+                    report['removed_withdrawn']+=1
+                    changes.append(('Removed previously verified withdrawal',str(rowid),ref,'Withdrawn',old_link))
+                    continue
                 report['unmatched_retained'] += 1
                 changes.append(('Unmatched retained',str(rowid),ref,'',old_link))
                 continue
@@ -455,6 +479,14 @@ def focused_catalogue(records, repo, output, timestamp, minimum_match=.65):
             if fam:
                 tracked_families.add(fam)
                 families[fam] = max(families.get(fam,0),edition_year(rec['reference']))
+            if ident not in tracked:
+                db.execute('INSERT OR IGNORE INTO iso_focus_tracking VALUES (?,?)',(ident,rec['reference'])); tracked[ident]=rec['reference']; report['tracking_added']+=1
+            if is_withdrawn(rec):
+                db.execute('DELETE FROM iso_metadata WHERE standard_id=?',(rowid,))
+                db.execute('DELETE FROM standards WHERE id=? AND source IN (?,?)',(rowid,*SOURCES))
+                report['removed_withdrawn']+=1
+                changes.append(('Removed withdrawn',str(rowid),rec['reference'],rec['status'],link_for(ident)))
+                continue
             title, abstract, link = title_for(rec), abstract_for(rec,records), link_for(ident)
             # Preserve authored abstracts (the original ISO collection has blanks).
             if old_abstract and ATTRIBUTION not in old_abstract:
@@ -477,8 +509,8 @@ def focused_catalogue(records, repo, output, timestamp, minimum_match=.65):
         for ident,rec in records.items():
             successors[ident].update(rec['replaced_by'])
             for previous in rec['replaces']: successors[previous].add(ident)
-        eligible = set(matched_ids)
-        queue = collections.deque(matched_ids)
+        eligible = set(matched_ids) | {ident for ident in tracked if ident in records}
+        queue = collections.deque(eligible)
         while queue:
             for ident in successors[queue.popleft()]:
                 if ident in records and ident not in eligible:
@@ -489,19 +521,24 @@ def focused_catalogue(records, repo, output, timestamp, minimum_match=.65):
             if fam in tracked_families and edition_year(rec['reference']) >= families[fam]: eligible.add(ident)
         for ident in sorted(eligible-matched_ids):
             rec = records[ident]
-            if rec['status']=='Withdrawn': continue  # Don't add untracked archival editions to the focused view.
+            if is_withdrawn(rec): continue  # Never add withdrawn standards.
             # If an unmatched exact designation already exists (e.g. ambiguous ISO IDs), retain it, don't duplicate.
             if db.execute('SELECT 1 FROM standards WHERE source IN (?,?) AND designation=? LIMIT 1',(*SOURCES,rec['reference'])).fetchone(): continue
             rowid = db.execute('INSERT INTO standards(acronym,designation,title,abstract,link,source) VALUES (?,?,?,?,?,?)',
                                ('ISO',rec['reference'],title_for(rec),abstract_for(rec,records),link_for(ident),SOURCES[0])).lastrowid
             detail = detail_tuple(rowid,rec)
             db.execute(f'INSERT INTO iso_metadata({DETAIL_COLS}) VALUES ({",".join("?" for _ in detail)})',detail)
+            if ident not in tracked:
+                db.execute('INSERT OR IGNORE INTO iso_focus_tracking VALUES (?,?)',(ident,rec['reference'])); tracked[ident]=rec['reference']; report['tracking_added']+=1
             report['new'] += 1
             changes.append(('New tracked successor or same part',str(rowid),rec['reference'],rec['status'],link_for(ident)))
         report['before_total'] = before
         report['after_total'] = db.execute('SELECT COUNT(*) FROM standards').fetchone()[0]
-        if report['after_total'] != before + report['new']: raise ValueError('Focused total reconciliation failed')
-        changed = bool(report['new'] or report['updated'])
+        if report['after_total'] != before + report['new'] - report['removed_withdrawn']: raise ValueError('Focused total reconciliation failed')
+        if db.execute('SELECT * FROM standards WHERE source NOT IN (?,?) ORDER BY id',SOURCES).fetchall()!=others: raise ValueError('Other agencies changed')
+        remaining=db.execute("SELECT COUNT(*) FROM standards s LEFT JOIN iso_metadata m ON m.standard_id=s.id WHERE s.source IN (?,?) AND (m.stage=9599 OR LOWER(m.status)='withdrawn' OR LOWER(s.title) LIKE '[withdrawn]%')",SOURCES).fetchone()[0]
+        if remaining: raise ValueError('Withdrawn ISO record remains in focused catalogue')
+        changed = bool(report['new'] or report['updated'] or report['removed_withdrawn'] or report['tracking_added'])
         if changed:
             metadata_set(db,'exported_utc',timestamp); metadata_set(db,'iso_attribution',ATTRIBUTION); metadata_set(db,'iso_source',DATA_SOURCE); metadata_set(db,'iso_upstream_updated',SOURCE_DATE)
             db.commit()
@@ -542,7 +579,8 @@ def run(repo, output, input_file=None, full_only=False, minimum=20_000, minimum_
         else:
             records,report=read_feed(source,minimum)
             report['upstream_date']=SOURCE_DATE
-        print(f"ISO: {report['published_and_withdrawn']:,} published/withdrawn deliverables",flush=True)
+        report['full_catalogue_count']=sum(not is_withdrawn(r) for r in records.values())
+        print(f"ISO: {report['full_catalogue_count']:,} non-withdrawn deliverables; {report['withdrawn']:,} withdrawn excluded",flush=True)
         files=[]
         # Show the actual SOURCE date on the standalone catalogue, not the day
         # the older snapshot was converted to SQLite.
