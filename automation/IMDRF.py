@@ -11,6 +11,7 @@ from lxml import html as lh, etree
 from urllib.error import HTTPError
 
 URL='https://www.imdrf.org/documents/library'
+ALL_TYPES=URL+'?f%5B0%5D=type%3Ainformation_document&f%5B1%5D=type%3Aoutcome_statement&f%5B2%5D=type%3Aprocedural_document&f%5B3%5D=type%3Atechnical_document'
 SOURCE='Guidance_IMDRF.csv'
 DB,INDEX='public.sqlite3','search-index.json.gz'
 COLS='acronym,designation,title,abstract,link,source'
@@ -76,8 +77,11 @@ def parse_index(data, category_filter=None):
     next_url=canonical(next_links[0]) if next_links else ''
     if next_url:
         query=parse_qs(urlsplit(next_url).query,keep_blank_values=True)
+        selected={k:v for k,v in query.items() if k.startswith('f[')}
+        all_selected=parse_qs(urlsplit(ALL_TYPES).query)
         if (urlsplit(next_url).path!=urlsplit(URL).path or
-                set(query)-{'page','keys'} or
+                set(query)-{'page','keys',*all_selected} or
+                (selected and selected!=all_selected) or
                 ('keys' in query and query['keys']!=['']) or
                 len(query.get('page',[]))!=1 or not query['page'][0].isdigit()):
             raise ValueError('Unexpected IMDRF pagination: '+next_url)
@@ -145,14 +149,14 @@ def discover():
                   f'{duplicate_count} repeated cards skipped',flush=True)
             url=next_url
 
-    # Full public list and the site's public empty-keyword search view.
-    # The forbidden type-facet URLs are deliberately never requested.
-    for attempt,start in enumerate((URL,URL,URL+'?keys='),1):
+    # Public views only: plain listing, the user's all-four-types selection,
+    # and ordinary empty-keyword search. Do not request single-type filters.
+    for attempt,start in enumerate((URL,ALL_TYPES,URL+'?keys='),1):
         try:traverse(start)
         except ValueError as exc:
-            if start.endswith('?keys=') and 'access denied' in str(exc):
-                print(f'IMDRF optional public search unavailable: {exc}',flush=True)
-                break
+            if start!=URL and 'access denied' in str(exc):
+                print(f'IMDRF optional public view unavailable: {exc}',flush=True)
+                continue
             raise
         actual=Counter(r[2] for r in seen.values())
         if actual==expected: break
@@ -164,17 +168,28 @@ def discover():
             print(f'IMDRF RSS recovery unavailable/incomplete: {exc}',flush=True)
     actual=Counter(r[2] for r in seen.values())
     if actual!=expected:
-        raise ValueError(f'IMDRF catalogue incomplete after recovery: expected {expected}; got {dict(actual)}. SQLite unchanged.')
+        if len(seen)<MIN_PAGES or len(seen)*100<sum(expected.values())*95 or any(actual[k]*100<expected[k]*90 for k in expected):
+            raise ValueError(f'IMDRF catalogue coverage below safe incremental threshold: expected {expected}; got {dict(actual)}. SQLite unchanged.')
+        print(f'::warning::IMDRF partial catalogue: {len(seen)}/{sum(expected.values())}. Verified records only; unmatched historical records retained.',flush=True)
     # Recheck totals after recovery before any detail processing or database update.
     counts,_,_=parse_index(fetch(URL))
     if counts!=expected:
         raise ValueError('IMDRF facet totals changed during recovery; SQLite unchanged')
-    print(f'IMDRF discovery complete: {len(seen)} unique pages, {duplicate_count} repeated cards skipped',flush=True)
+    print(f'IMDRF discovery: {len(seen)}/{sum(expected.values())} unique pages, {duplicate_count} repeated cards skipped',flush=True)
     return list(seen.values()),page_count,expected
 
 
 def archived(node):
-    return any('archived' in ((a.get('id') or '')+' '+(a.get('class') or '')).casefold() for a in node.iterancestors())
+    return any('archived' in ((a.get('id') or '')+' '+(a.get('class') or '')).casefold() for a in [node,*node.iterancestors()])
+
+
+def collection_links(collection,url):
+    result=set()
+    for a in collection.xpath('.//a['+cls('file')+'][@href]'):
+        try:target=canonical(a.get('href'),url)
+        except ValueError:continue
+        if Path(urlsplit(target).path).suffix.lower().lstrip('.') in FORMATS:result.add(target)
+    return result
 
 
 def field(root,name):
@@ -199,14 +214,15 @@ def parse_detail(data,card):
     code=field(article,'field--name-field-doc-code');published=field(article,'field--name-field-published-date') or listed_date
     status=field(article,'field--name-field-technical-document-status')
     if status and status.casefold() not in ('final','published','current'):
-        if any(word in status.casefold() for word in ('draft','archived','obsolete','superseded','withdrawn','consultation')):return [],dict(excluded_status=1)
+        if any(word in status.casefold() for word in ('draft','archived','obsolete','superseded','withdrawn','consultation')):
+            return [],dict(excluded_status=1,_noncurrent_links=sorted(collection_links(article,url)|{url}),_noncurrent_pages=[url],_current_links=[])
         raise ValueError('Unknown IMDRF status: '+status+' '+url)
-    collections=nodes(article,'file-collection');current=[];archive_count=0;skip=0
+    collections=nodes(article,'file-collection');current=[];archive_count=0;skip=0;noncurrent=set();current_links=set()
     for c in collections:
-        if archived(c): archive_count+=1;continue
+        if archived(c): archive_count+=1;noncurrent.update(collection_links(c,url));continue
         if any('translation' in ((a.get('class') or '')+' '+(a.get('id') or '')).casefold() for a in [c,*c.iterancestors()]):skip+=1;continue
         release_code,release_date=release_info(c)
-        if re.search(r'\b(?:DRAFT|SUPERSEDED|WITHDRAWN|OBSOLETE|ARCHIVED)\b',release_code,re.I):skip+=1;continue
+        if re.search(r'\b(?:DRAFT|SUPERSEDED|WITHDRAWN|OBSOLETE|ARCHIVED)\b',release_code,re.I):skip+=1;noncurrent.update(collection_links(c,url));continue
         file_title=text(first(nodes(c,'file-collection__header'))) or title
         links=[]
         for a in c.xpath('.//a['+cls('file')+'][@href]'):
@@ -214,10 +230,10 @@ def parse_detail(data,card):
             except ValueError:continue  # Keep official landing links, not unverified external files.
             path=urlsplit(target).path
             ext=Path(path).suffix.lower().lstrip('.')
-            if '/archive/' in path.casefold() or '/archived/' in path.casefold():skip+=1;continue
+            if '/archive/' in path.casefold() or '/archived/' in path.casefold():skip+=1;noncurrent.add(target);continue
             if ext in FORMATS: links.append((FORMATS.index(ext),target,ext))
         if not links:continue
-        unique=sorted(set(links));primary=unique[0][1]
+        unique=sorted(set(links));primary=unique[0][1];current_links.update(link for _,link,_ in unique)
         info=['IMDRF document type: '+category,'Status: '+(status or 'Listed in IMDRF document library')]
         if release_date or published:info.append('Published: '+(release_date or published))
         if release_code or code:info.append('IMDRF code: '+(release_code or code))
@@ -225,16 +241,17 @@ def parse_detail(data,card):
         if len(unique)>1:info.extend('Alternate '+ext.upper()+': '+link for _,link,ext in unique[1:])
         current.append(('IMDRF',release_code or code or category,file_title,'\n'.join(info),primary,SOURCE))
     if not current:
-        if archive_count or skip: return [],dict(archive_collections=archive_count,excluded_status=1)
+        if archive_count or skip: return [],dict(archive_collections=archive_count,excluded_status=1,_noncurrent_links=sorted(noncurrent),_noncurrent_pages=[],_current_links=[])
         info='IMDRF document type: '+category+'\nPublished: '+published+'\nOfficial document page: '+url
-        current=[('IMDRF',code or category,title,info,url,SOURCE)]
-    return current,dict(archive_collections=archive_count,excluded_collections=skip)
+        current=[('IMDRF',code or category,title,info,url,SOURCE)];current_links.add(url)
+    return current,dict(archive_collections=archive_count,excluded_collections=skip,_noncurrent_links=sorted(noncurrent-current_links),_noncurrent_pages=[],_current_links=sorted(current_links))
 
 
 def extract():
-    cards,pages,counts=discover();items={};stats=Counter()
+    cards,pages,counts=discover();items={};stats=Counter();noncurrent=set();noncurrent_pages=set();current_links=set()
     for i,card in enumerate(cards,1):
-        rows,local=parse_detail(fetch(card[0]),card);stats.update(local)
+        rows,local=parse_detail(fetch(card[0]),card)
+        noncurrent.update(local.pop('_noncurrent_links',[]));noncurrent_pages.update(local.pop('_noncurrent_pages',[]));current_links.update(local.pop('_current_links',[]));stats.update(local)
         if rows:stats['current_pages']+=1
         for row in rows:
             if row[4] in items:stats['duplicate_links']+=1
@@ -243,7 +260,8 @@ def extract():
         if i<len(cards):time.sleep(.25)
     if stats['current_pages']<max(MIN_PAGES,len(cards)*.9) or len(items)<MIN_PAGES:
         raise ValueError('Too few current IMDRF pages; no publication')
-    return items,dict(stats,library_pages=len(cards),index_pages=pages,category_counts=counts,records=len(items))
+    found=dict(Counter(r[2] for r in cards))
+    return items,dict(stats,library_pages=len(cards),advertised_pages=sum(counts.values()),missing_pages=sum(counts.values())-len(cards),catalogue_complete=found==counts,index_pages=pages,category_counts=counts,observed_category_counts=found,records=len(items),_noncurrent_links=sorted(noncurrent-current_links-set(items)),_noncurrent_pages=sorted(noncurrent_pages))
 
 
 def ro(p):return sqlite3.connect(p.resolve().as_uri()+'?mode=ro',uri=True)
@@ -263,8 +281,16 @@ def verify(out):
 
 def prepare(dbpath,out,records,stats):
     if len(records)<MIN_PAGES or any(k!=r[4] or r[5]!=SOURCE for k,r in records.items()):raise ValueError('Invalid IMDRF catalogue')
+    stats=dict(stats)
+    complete=stats.get('catalogue_complete') is True
+    noncurrent=set(stats.pop('_noncurrent_links',[]))-set(records)
+    noncurrent_pages=set(stats.pop('_noncurrent_pages',[]))
+    if not complete:
+        observed=stats['observed_category_counts'];expected=stats['category_counts']
+        if stats['library_pages']*100<sum(expected.values())*95 or any(observed.get(k,0)*100<v*90 for k,v in expected.items()):
+            raise ValueError('Coverage below incremental safety threshold')
     if out.exists():raise ValueError('Use a new output directory')
-    out.mkdir(parents=True);report=dict(stats,new=0,updated=0,removed=0,unchanged=0);changes=[]
+    out.mkdir(parents=True);report=dict(stats,new=0,updated=0,removed=0,unchanged=0,retained_unverified=0,explicit_noncurrent_links=len(noncurrent),explicit_noncurrent_pages=len(noncurrent_pages));changes=[]
     with closing(ro(dbpath)) as src,closing(sqlite3.connect(out/DB)) as db:
         if src.execute('PRAGMA integrity_check').fetchall()!=[('ok',)]:raise ValueError('Input SQLite integrity failed')
         src.backup(db)
@@ -273,7 +299,7 @@ def prepare(dbpath,out,records,stats):
         previous=db.execute("SELECT value FROM metadata WHERE key='imdrf_library_pages'").fetchone()
         # First run intentionally replaces legacy broad PDF scraping with the
         # complete current library; subsequent runs also check shrinkage.
-        if not old or (previous and (stats['library_pages']<int(previous[0])*.8 or len(records)<len(old)*.75)):
+        if not old or (complete and previous and (stats['library_pages']<int(previous[0])*.8 or len(records)<len(old)*.75)):
             raise ValueError('IMDRF source absent or unexpectedly reduced; review manually')
         lookup={}
         for r in old:
@@ -291,15 +317,31 @@ def prepare(dbpath,out,records,stats):
                 else:report['unchanged']+=1
         for r in old:
             if r[0] not in matched:
-                db.execute('DELETE FROM standards WHERE id=? AND source=?',(r[0],SOURCE));report['removed']+=1;changes.append({'change':'not_in_current_IMDRF_library','row':r[1:]})
+                try:key=canonical(r[5])
+                except ValueError:key=''
+                parent=first(re.findall(r'^Official document page: (https?://\S+)\s*$',r[4] or '',re.M))
+                try:parent=canonical(parent) if parent else ''
+                except ValueError:parent=''
+                reason=None
+                if key in records:reason='duplicate_current_link'
+                elif key in noncurrent or parent in noncurrent_pages:reason='explicitly_noncurrent'
+                elif complete:reason='not_in_current_IMDRF_library'
+                if reason:
+                    db.execute('DELETE FROM standards WHERE id=? AND source=?',(r[0],SOURCE));report['removed']+=1;changes.append({'change':reason,'row':r[1:]})
+                else:
+                    report['retained_unverified']+=1
         if db.execute('SELECT * FROM standards WHERE source<>? ORDER BY id',(SOURCE,)).fetchall()!=other:raise ValueError('Non-IMDRF rows changed')
         active=db.execute(f'SELECT {COLS} FROM standards WHERE source=?',(SOURCE,)).fetchall()
-        if len(active)!=len(records) or {r[4]:tuple(r) for r in active}!=records:raise ValueError('IMDRF source reconciliation failed')
+        active_records={r[4]:tuple(r) for r in active}
+        if any(active_records.get(k)!=v for k,v in records.items()) or (complete and (len(active)!=len(records) or active_records!=records)):
+            raise ValueError('IMDRF source reconciliation failed')
+        if not complete and len(active)!=len(records)+report['retained_unverified']:
+            raise ValueError('IMDRF incremental reconciliation failed')
         report.update(total_before=len(old)+len(other),total_after=len(active)+len(other))
         if report['total_after']!=report['total_before']+report['new']-report['removed']:raise ValueError('Total reconciliation failed')
         if report['new']+report['updated']+report['removed']:
             db.execute("INSERT OR REPLACE INTO metadata VALUES('exported_utc',?)",(datetime.now(timezone.utc).isoformat(),))
-            db.execute("INSERT OR REPLACE INTO metadata VALUES('imdrf_library_pages',?)",(str(stats['library_pages']),))
+            if complete:db.execute("INSERT OR REPLACE INTO metadata VALUES('imdrf_library_pages',?)",(str(stats['library_pages']),))
         db.commit();data=payload(db)
     (out/INDEX).write_bytes(gzip.compress(json.dumps(data,ensure_ascii=False,separators=(',',':')).encode(),mtime=0));verify(out)
     (out/'update-report.json').write_text(json.dumps(report,indent=2),encoding='utf-8')
