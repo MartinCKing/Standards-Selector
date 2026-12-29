@@ -7,7 +7,8 @@ from datetime import datetime,timezone
 from pathlib import Path
 from urllib.parse import urljoin,urlsplit,urlunsplit,unquote,quote,parse_qs,urlencode
 
-from lxml import html as lh
+from lxml import html as lh, etree
+from urllib.error import HTTPError
 
 URL='https://www.imdrf.org/documents/library'
 SOURCE='Guidance_IMDRF.csv'
@@ -32,14 +33,18 @@ def canonical(raw,base=URL):
     return urlunsplit(('https','www.imdrf.org',path,p.query,''))
 
 
-def fetch(url):
+def fetch(url,accept='text/html'):
     for attempt in range(3):
         try:
-            req=urllib.request.Request(url,headers={'User-Agent':'Mozilla/5.0 StandardsSelector IMDRF catalogue updater','Accept':'text/html','Cache-Control':'no-cache'})
+            req=urllib.request.Request(url,headers={'User-Agent':'Mozilla/5.0 StandardsSelector IMDRF catalogue updater','Accept':accept,'Cache-Control':'no-cache'})
             with urllib.request.urlopen(req,timeout=60) as r:
                 canonical(r.geturl()); data=r.read(15_000_001)
                 if len(data)>15_000_000: raise ValueError('IMDRF HTML too large')
                 return data
+        except HTTPError as exc:
+            if exc.code in (401,403): raise ValueError(f'IMDRF access denied ({exc.code}) for {url}') from exc
+            if attempt==2 or exc.code not in (429,500,502,503,504): raise
+            time.sleep(2**attempt)
         except (OSError,TimeoutError):
             if attempt==2: raise
             time.sleep(2**attempt)
@@ -70,15 +75,41 @@ def parse_index(data, category_filter=None):
     if len(next_links)>1: raise ValueError('Ambiguous next page')
     next_url=canonical(next_links[0]) if next_links else ''
     if next_url:
-        query=parse_qs(urlsplit(next_url).query)
-        expected_filter={'f[0]':['type:'+category_filter.lower().replace(' ','_')]} if category_filter else {}
+        query=parse_qs(urlsplit(next_url).query,keep_blank_values=True)
         if (urlsplit(next_url).path!=urlsplit(URL).path or
-                set(query)!= {'page',*expected_filter} or
-                any(query.get(k)!=v for k,v in expected_filter.items()) or
+                set(query)-{'page','keys'} or
+                ('keys' in query and query['keys']!=['']) or
                 len(query.get('page',[]))!=1 or not query['page'][0].isdigit()):
             raise ValueError('Unexpected IMDRF pagination: '+next_url)
     if not cards: raise ValueError('No IMDRF document cards')
     return counts,cards,next_url
+
+
+def complete_rss_snapshot(expected,seen):
+    """Use the explicitly linked official RSS feed only when it lists every document."""
+    raw=fetch('https://www.imdrf.org/documents.xml','application/rss+xml, application/xml, text/xml')
+    root=etree.fromstring(raw,parser=etree.XMLParser(resolve_entities=False,no_network=True))
+    urls=set()
+    for item in root.xpath("//*[local-name()='item']"):
+        link=first(item.xpath("./*[local-name()='link']/text()"))
+        if not link:continue
+        try:url=canonical(link)
+        except ValueError:continue
+        if re.fullmatch(r'/documents/[^/]+',urlsplit(url).path) and not urlsplit(url).query:urls.add(url)
+    if len(urls)!=sum(expected.values()) or not set(seen).issubset(urls):
+        raise ValueError(f'Official RSS does not contain the entire catalogue ({len(urls)} links)')
+    rows=dict(seen)
+    for url in sorted(urls-set(seen)):
+        doc=lh.fromstring(fetch(url))
+        article=first(doc.xpath('//main//article['+cls('node--view-mode-full')+']'))
+        if article is None:raise ValueError('RSS detail article missing: '+url)
+        title=text(first(article.xpath('.//h1')))
+        category=text(first(nodes(article,'field--name-type')))
+        published=field(article,'field--name-field-published-date')
+        if not title or category not in CATEGORIES:raise ValueError('RSS detail category not verified: '+url)
+        rows[url]=(url,title,category,published)
+    if Counter(r[2] for r in rows.values())!=expected:raise ValueError('RSS category totals do not match public library')
+    return rows
 
 
 def discover():
@@ -114,24 +145,23 @@ def discover():
                   f'{duplicate_count} repeated cards skipped',flush=True)
             url=next_url
 
-    # Re-fetch full listing first. The live catalogue can reorder equal-date cards
-    # across pages, making a single paginated pass incomplete.
-    for attempt in range(2):
-        traverse(URL)
+    # Full public list and the site's public empty-keyword search view.
+    # The forbidden type-facet URLs are deliberately never requested.
+    for attempt,start in enumerate((URL,URL,URL+'?keys='),1):
+        try:traverse(start)
+        except ValueError as exc:
+            if start.endswith('?keys=') and 'access denied' in str(exc):
+                print(f'IMDRF optional public search unavailable: {exc}',flush=True)
+                break
+            raise
         actual=Counter(r[2] for r in seen.values())
         if actual==expected: break
-        print(f'IMDRF catalogue pass {attempt+1} incomplete: {dict(actual)}; retrying',flush=True)
+        print(f'IMDRF catalogue pass {attempt} incomplete: {dict(actual)}',flush=True)
         time.sleep(1)
-    else:
-        # Recover only categories that remain short using the site's own type facet.
-        for category in sorted(CATEGORIES):
-            if sum(r[2]==category for r in seen.values())==expected[category]: continue
-            filter_url=URL+'?'+urlencode({'f[0]':'type:'+category.lower().replace(' ','_')})
-            for attempt in range(2):
-                print(f'IMDRF recovering missing {category} documents (attempt {attempt+1}/2)',flush=True)
-                traverse(filter_url,category)
-                if sum(r[2]==category for r in seen.values())==expected[category]: break
-                time.sleep(1)
+    if Counter(r[2] for r in seen.values())!=expected:
+        try:seen=complete_rss_snapshot(expected,seen)
+        except (ValueError,OSError,etree.XMLSyntaxError) as exc:
+            print(f'IMDRF RSS recovery unavailable/incomplete: {exc}',flush=True)
     actual=Counter(r[2] for r in seen.values())
     if actual!=expected:
         raise ValueError(f'IMDRF catalogue incomplete after recovery: expected {expected}; got {dict(actual)}. SQLite unchanged.')

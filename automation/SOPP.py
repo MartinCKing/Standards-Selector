@@ -1,17 +1,17 @@
-"""Nightly Standards Selector discovery and guarded SOPP refresh.
-Only SOPP is an authoritative replacement adapter. Other catalogues are
-review-only: discovery is not evidence of completeness or currency.
-"""
+"""Independent SOPP updater; approval-gated publication."""
 from contextlib import closing
-import argparse, concurrent.futures, datetime as dt, gzip, json, re, shutil, sqlite3, time
+import argparse, datetime as dt, gzip, hashlib, json, os, re, sqlite3, time
 from pathlib import Path
 from urllib.parse import urljoin, urlsplit, urlunsplit
-from urllib.request import Request, urlopen
+from urllib.request import Request, urlopen, build_opener, HTTPRedirectHandler
+from urllib.error import HTTPError
 from lxml import html
+NAME = 'SOPP'
+SOURCE = 'FDA_CBER_SOPPs.csv'
+CATALOGUE = 'https://www.fda.gov/vaccines-blood-biologics/guidance-compliance-regulatory-information-biologics/biologics-procedures-sopps'
+LINK_PATTERN = '/media/|/vaccines-blood-biologics/'
+BUILTIN = 'FDA official SOPP'
 
-CONFIG = {'SOPP': ['FDA_CBER_SOPPs.csv', 'https://www.fda.gov/vaccines-blood-biologics/guidance-compliance-regulatory-information-biologics/biologics-procedures-sopps', '/media/|/vaccines-blood-biologics/']}
-FIELDS = "id,acronym,designation,title,abstract,link,source"
-SOPP = re.compile(r"^SOPP\s+(\d{4}(?:\.\d+)?)\s*[:–—-]\s*(.+)$", re.I)
 EXCLUDE = re.compile(r"\b(?:withdrawn|superseded|obsolete|archived|draft|consultation|concept paper)\b", re.I)
 
 def clean(s):
@@ -50,6 +50,134 @@ def links(tree, base, pattern):
                 output[norm(url)]={"title":title,"url":url}
     return list(output.values())
 
+
+FIELDS = "id,acronym,designation,title,abstract,link,source"
+INACTIVE = {"withdrawn", "superseded", "obsolete", "draft", "archived", "cancelled"}
+
+class NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self, *args, **kwargs):
+        return None
+
+def feed_json(url):
+    p=urlsplit(url)
+    if p.scheme!="https" or not p.hostname or p.username or p.password:
+        raise ValueError("Authorized feed must use HTTPS without embedded credentials")
+    headers={"Accept":"application/json","User-Agent":"StandardsSelector/1.0"}
+    token=os.environ.get("CATALOGUE_FEED_TOKEN")
+    if token: headers["Authorization"]="Bearer "+token
+    # Do not forward credentials through redirects.
+    try:
+        with build_opener(NoRedirect()).open(Request(url,headers=headers),timeout=90) as r:
+            raw=r.read(40_000_001)
+            if len(raw)>40_000_000: raise ValueError("Feed exceeds 40 MB")
+    except HTTPError as e:
+        raise ValueError(f"Feed HTTP status {e.code}") from None
+    except OSError:
+        raise ValueError("Authorized feed could not be reached") from None
+    return json.loads(raw)
+
+def checked_link(value):
+    if not isinstance(value,str) or len(value)>5000: raise ValueError("Invalid document URL")
+    p=urlsplit(value)
+    if p.scheme not in ("http","https") or not p.hostname or p.username or p.password:
+        raise ValueError("Invalid document URL")
+    return value
+
+def parse_feed(data):
+    # Contract is an authorized full metadata snapshot of the existing source scope.
+    if not isinstance(data,dict) or data.get("format")!=1 or data.get("source")!=SOURCE or data.get("scope")!=SOURCE or data.get("complete") is not True:
+        raise ValueError("Feed must explicitly certify full coverage of the existing source scope")
+    if not isinstance(data.get("records"),list) or not isinstance(data.get("generated_at"),str):
+        raise ValueError("Feed lacks records or generated_at")
+    timestamp=dt.datetime.fromisoformat(data["generated_at"].replace("Z","+00:00"))
+    now=dt.datetime.now(dt.timezone.utc)
+    if timestamp.tzinfo is None or not -dt.timedelta(minutes=10)<=now-timestamp<=dt.timedelta(days=7):
+        raise ValueError("Feed timestamp not current (refresh at least weekly)")
+    active=[]; inactive=set(); seen=set()
+    for row in data["records"]:
+        if not isinstance(row,dict): raise ValueError("Invalid feed record")
+        link=checked_link(row.get("link")); key=norm(link)
+        if key in seen: raise ValueError("Duplicate link in full feed")
+        seen.add(key)
+        status=row.get("status")
+        if status=="transition":
+            end=dt.date.fromisoformat(row["valid_until"])
+            if end<now.date(): inactive.add(key);continue
+        elif status in INACTIVE:
+            inactive.add(key);continue
+        elif status!="current":
+            raise ValueError("Unrecognized or missing document status")
+        title=row.get("title");designation=row.get("designation")
+        if not isinstance(title,str) or not title.strip() or not isinstance(designation,str) or not designation.strip():
+            raise ValueError("Current record missing title or designation")
+        acronym=row.get("acronym",NAME);abstract=row.get("abstract","")
+        if not all(isinstance(v,str) for v in (acronym,abstract)): raise ValueError("Invalid metadata")
+        active.append((acronym,designation,title,abstract,link,SOURCE))
+    if not active: raise ValueError("No current records in feed")
+    return active,inactive
+
+def payload(db):
+    stamp=db.execute("SELECT value FROM metadata WHERE key='exported_utc'").fetchone()[0]
+    return {"format":1,"exported":stamp,"rows":[list(r) for r in db.execute("SELECT id,acronym,designation,title,'',link,source FROM standards ORDER BY id")]}
+
+def verify(out):
+    for name in ("public.sqlite3","search-index.json.gz"):
+        if (out/name).stat().st_size>=95_000_000: raise ValueError("File approaching GitHub size limit")
+    with closing(sqlite3.connect((out/"public.sqlite3").resolve().as_uri()+"?mode=ro",uri=True)) as db:
+        if db.execute("PRAGMA integrity_check").fetchall()!=[("ok",)]: raise ValueError("SQLite integrity failed")
+        expected=payload(db)
+    with gzip.open(out/"search-index.json.gz","rt",encoding="utf-8") as f:
+        if json.load(f)!=expected: raise ValueError("Fast-load index mismatch")
+
+def prepare(dbpath,out,old,rows,inactive,match_designation=False):
+    key=lambda row: row[1] if match_designation else norm(row[4])
+    if not rows or any(len(row)!=6 or row[5]!=SOURCE for row in rows): raise ValueError("Invalid catalogue records")
+    new={key(r):r for r in rows}
+    if len(new)!=len(rows): raise ValueError("Duplicate current record identity")
+    oldkeys={key(r[1:]) for r in old}
+    removed=[r for r in old if key(r[1:]) not in new]
+    unconfirmed=sum(norm(r[5]) not in inactive for r in removed)
+    if unconfirmed>max(3,int(len(old)*0.15)):
+        raise ValueError(f"Too many unconfirmed removals: {unconfirmed}; review required")
+    if len(new)<max(1,int((len(old)-sum(norm(r[5]) in inactive for r in old))*0.80)):
+        raise ValueError("Catalogue unexpectedly small")
+    report={"new":0,"updated":0,"removed":0,"unchanged":0,"explicitly_inactive":len(inactive)}
+    changes=[]
+    with closing(sqlite3.connect(dbpath.resolve().as_uri()+"?mode=ro",uri=True)) as src, closing(sqlite3.connect(out/"public.sqlite3")) as db:
+        if src.execute("PRAGMA integrity_check").fetchall()!=[("ok",)]: raise ValueError("Input integrity failed")
+        src.backup(db)
+        other=db.execute("SELECT * FROM standards WHERE source<>? ORDER BY id",(SOURCE,)).fetchall()
+        # Keep stable IDs for matching current records; deduplicate legacy rows.
+        used=set()
+        for prev in old:
+            ident=key(prev[1:])
+            if ident not in new or ident in used:
+                db.execute("DELETE FROM standards WHERE id=? AND source=?",(prev[0],SOURCE))
+                report["removed"]+=1
+                changes.append({"change":"removed","before":list(prev[1:])})
+            else:
+                used.add(ident); row=new[ident]
+                if tuple(prev[1:])!=row:
+                    db.execute("UPDATE standards SET acronym=?,designation=?,title=?,abstract=?,link=? WHERE id=? AND source=?",(*row[:5],prev[0],SOURCE))
+                    report["updated"]+=1;changes.append({"change":"updated","before":list(prev[1:]),"after":list(row)})
+                else: report["unchanged"]+=1
+        for ident,row in new.items():
+            if ident not in used:
+                db.execute("INSERT INTO standards(acronym,designation,title,abstract,link,source) VALUES(?,?,?,?,?,?)",row)
+                report["new"]+=1;changes.append({"change":"new","after":list(row)})
+        if db.execute("SELECT * FROM standards WHERE source<>? ORDER BY id",(SOURCE,)).fetchall()!=other:
+            raise ValueError("Another catalogue changed")
+        active=db.execute("SELECT acronym,designation,title,abstract,link,source FROM standards WHERE source=?",(SOURCE,)).fetchall()
+        if len(active)!=len(new) or {key(r):r for r in active}!=new: raise ValueError("Source reconciliation failed")
+        changed=sum(report[x] for x in ("new","updated","removed"))
+        if changed:
+            db.execute("INSERT OR REPLACE INTO metadata(key,value) VALUES('exported_utc',?)",(dt.datetime.now(dt.timezone.utc).isoformat(),))
+        db.commit()
+        (out/"search-index.json.gz").write_bytes(gzip.compress(json.dumps(payload(db),ensure_ascii=False,separators=(",",":")).encode(),mtime=0))
+    verify(out)
+    (out/"catalogue-changes.json").write_text(json.dumps(changes,ensure_ascii=False,indent=2),encoding="utf-8")
+    return changed,report
+SOPP = re.compile(r"^SOPP\s+(\d{4}(?:\.\d+)?)\s*[:–—-]\s*(.+)$", re.I)
 def parse_sopp(tree, base, source, existing):
     # FDA's single official catalogue is organized by named sections.
     sections={m.group(1) for h in tree.xpath("//h2|//h3|//h4") if (m:=re.search(r"Section\s+(8\d{3})", clean(h.text_content()),re.I))}
@@ -72,93 +200,54 @@ def parse_sopp(tree, base, source, existing):
         raise ValueError("Unexpected number of removals; manual investigation required")
     return list(found.values())
 
-def scan(name, existing):
-    source,seed,pattern=CONFIG[name]
-    result={"name":name,"source":source,"catalogue":seed,"existing":len(existing),"mode":"review-only","candidates":[]}
-    try:
-        tree,base=fetch(seed)
-        if name=="SOPP":
-            records=parse_sopp(tree,base,source,existing)
-            result.update(mode="validated replacement", records=records, status="ok", found=len(records))
-        else:
-            candidates=links(tree,base,pattern)
-            known={norm(r[5]) for r in existing}
-            result.update(status="review" if candidates else "no candidates; existing retained",
-                          found=len(candidates), matched=sum(norm(c["url"]) in known for c in candidates),
-                          candidates=[c for c in candidates if norm(c["url"]) not in known])
-    except Exception as e:
-        result.update(status="failed; existing retained", error=str(e), found=0)
-    return result
 
-def write_index(c, out):
-    stamp=dt.datetime.now(dt.timezone.utc).isoformat()
-    c.execute("INSERT OR REPLACE INTO metadata(key,value) VALUES('exported_utc',?)",(stamp,))
-    c.commit()
-    rows=[list(r) for r in c.execute("SELECT id,acronym,designation,title,'',link,source FROM standards ORDER BY id")]
-    with gzip.open(out/"search-index.json.gz","wt",encoding="utf-8",compresslevel=9) as f:
-        json.dump({"format":1,"exported":stamp,"rows":rows},f,ensure_ascii=False,separators=(",",":"))
-
-def verify(out):
-    with closing(sqlite3.connect(out/"public.sqlite3")) as c:
-        assert c.execute("PRAGMA integrity_check").fetchone()==("ok",)
-        rows=[list(r) for r in c.execute("SELECT id,acronym,designation,title,'',link,source FROM standards ORDER BY id")]
-    with gzip.open(out/"search-index.json.gz","rt",encoding="utf-8") as f:
-        index=json.load(f)
-    if index["format"]!=1 or index["rows"]!=rows: raise ValueError("SQLite and fast index disagree")
-
-def apply(c, report):
-    source=report["source"]
-    old={r[2]:r for r in c.execute(f"SELECT {FIELDS} FROM standards WHERE source=?",(source,))}
-    if len(old)!=report["existing"]: raise ValueError("Duplicate existing SOPP designations")
-    new={r[1]:r for r in report.pop("records")}
-    removed=updated=added=0
-    for code,row in old.items():
-        if code not in new:
-            c.execute("DELETE FROM standards WHERE id=?",(row[0],)); removed+=1
-        elif tuple(row[1:])!=tuple(new[code]):
-            c.execute("UPDATE standards SET acronym=?,designation=?,title=?,abstract=?,link=?,source=? WHERE id=?",(*new[code],row[0]));updated+=1
-    for code,row in new.items():
-        if code not in old:
-            c.execute("INSERT INTO standards(acronym,designation,title,abstract,link,source) VALUES(?,?,?,?,?,?)",row);added+=1
-    report.update(added=added,updated=updated,removed=removed)
-    return added+updated+removed
+def extract_builtin(old):
+    tree,base=fetch(CATALOGUE)
+    return parse_sopp(tree,base,SOURCE,old),set(),True
 
 def main():
-    p=argparse.ArgumentParser()
+    p=argparse.ArgumentParser(description=NAME+" independent catalogue updater")
     p.add_argument("--db",type=Path,default=Path("public.sqlite3"))
     p.add_argument("--output",type=Path,required=True)
-    p.add_argument("--source",default="SOPP",choices=["SOPP"])
     p.add_argument("--verify-only",action="store_true")
-    a=p.parse_args()
-    if a.verify_only: verify(a.output);return
-    a.output.mkdir(parents=True,exist_ok=True)
-    names=list(CONFIG) if a.source=="All" else [a.source]
-    with closing(sqlite3.connect(f"{a.db.resolve().as_uri()}?mode=ro",uri=True)) as c:
-        existing={name:c.execute(f"SELECT {FIELDS} FROM standards WHERE source=?",(CONFIG[name][0],)).fetchall() for name in names}
-        if not all(existing.values()): raise ValueError("Source label absent; check deployed database")
-    with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
-        reports=list(pool.map(lambda name:scan(name,existing[name]),names))
-    if "SOPP" not in names:
-        report={"changed":0,"sources":reports}
-        (a.output/"update-report.json").write_text(json.dumps(report,indent=2,ensure_ascii=False),encoding="utf-8")
-        for r in reports:
-            print(f"{r['name']}: {r['status']} ({r['found']} candidates)")
-        return
-    output_db=a.output/"public.sqlite3"
-    shutil.copy2(a.db,output_db)
-    changed=0
-    with closing(sqlite3.connect(output_db)) as c:
-        for r in reports:
-            if r["mode"]=="validated replacement": changed+=apply(c,r)
-        c.commit()
-        write_index(c,a.output)
-    verify(a.output)
-    report={"changed":changed,"sources":reports}
-    (a.output/"update-report.json").write_text(json.dumps(report,indent=2,ensure_ascii=False),encoding="utf-8")
-    print("| Source | Existing | Found | Status |\n|---|---:|---:|---|")
-    for r in reports: print(f"| {r['name']} | {r['existing']} | {r['found']} | {r['status']} |")
-    if any(r["name"]=="SOPP" and r["status"]!="ok" for r in reports):
-        print("::warning::SOPP validation failed; no SOPP data published.")
+    args=p.parse_args()
+    if args.verify_only: verify(args.output);return
+    args.output.mkdir(parents=True,exist_ok=True)
+    feed=os.environ.get("CATALOGUE_FEED_URL","").strip()
+    adapter=("authorized-feed" if feed else BUILTIN)
+    identity=hashlib.sha256(Path(__file__).read_bytes()+b"\0"+feed.encode()).hexdigest()
+    result={"name":NAME,"source":SOURCE,"catalogue":CATALOGUE,"mode":adapter,"existing":0,"found":0}
+    report={"eligible":False,"changed":0,"adapter_id":identity,"sources":[result]}
+    try:
+        with closing(sqlite3.connect(args.db.resolve().as_uri()+"?mode=ro",uri=True)) as db:
+            old=db.execute(f"SELECT {FIELDS} FROM standards WHERE source=? ORDER BY id",(SOURCE,)).fetchall()
+        result["existing"]=len(old)
+        if not old: raise ValueError("Existing database source not found")
+        if feed:
+            rows,inactive=parse_feed(feed_json(feed)); match_designation=False
+        elif BUILTIN!="not-configured":
+            rows,inactive,match_designation=extract_builtin(old)
+        else:
+            # Landing-page discovery is never proof of complete and current coverage.
+            try:
+                tree,base=fetch(CATALOGUE)
+                candidates=links(tree,base,LINK_PATTERN)
+                result["found"]=len(candidates)
+                result["candidates"]=candidates
+            except Exception as exc:
+                result["monitor_error"]=type(exc).__name__
+            raise ValueError("Complete authorized current-status feed not configured; no database changes")
+        result["found"]=len(rows)
+        changed,counts=prepare(args.db,args.output,old,rows,inactive,match_designation)
+        result.update(counts,status="validated")
+        report.update(eligible=True,changed=changed)
+        (args.output/"approval.json").write_text(json.dumps({"source":SOURCE,"adapter_id":identity},sort_keys=True)+"\n",encoding="utf-8")
+    except Exception as exc:
+        result.update(status="blocked; existing retained",error=str(exc))
+        # Do not leave publishable data files after a failed check.
+        for n in ("public.sqlite3","search-index.json.gz","approval.json"):
+            (args.output/n).unlink(missing_ok=True)
+    (args.output/"update-report.json").write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding="utf-8")
+    print(json.dumps({k:v for k,v in result.items() if k!="candidates"},ensure_ascii=False,indent=2))
 
 if __name__=="__main__": main()
-
