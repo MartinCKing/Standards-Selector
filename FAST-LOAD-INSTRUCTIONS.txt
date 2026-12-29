@@ -1,0 +1,28 @@
+STANDARDS SELECTOR — FAST LOAD UPDATE
+
+EXISTING INSTALLATION
+If your Standards Selector already uses the SQLite version, use the update-only ZIP. It does not contain public.sqlite3 and cannot overwrite your current database. Extract its contents and upload them to the existing repository root. Commit and wait for GitHub Pages to deploy.
+
+The included search-index.json.gz was generated from the 14,211-record SQLite snapshot shipped with the original conversion. If your current public.sqlite3 has changed, open the updated admin page and use Download publishing ZIP to generate a matching index before publishing both together. Until then, the startup index may briefly display the older snapshot (clearly labeled), and the full database automatically corrects it.
+
+NEW INSTALLATION
+Use the full fast-load ZIP. Extract its contents to the repository root, including vendor/. Commit. No CSV or Excel files are required by the public site. Keep your other repository files.
+
+FUTURE DATABASE UPDATES
+1. Open admin.html and load/edit the current SQLite database as before.
+2. Click Download publishing ZIP. It contains exactly public.sqlite3 and search-index.json.gz, generated from the same snapshot.
+3. Extract and upload BOTH files to the repository root, in one commit. GitHub Pages deploys the files. Do not upload the ZIP itself.
+4. Download SQL only is still available for special cases; a SQL-only commit will be picked up by the full database but may leave the initial quick index outdated. The admin does not commit or upload automatically.
+
+WHAT THE VISITOR SEES
+- The page structure and filter fields are available immediately; placeholders indicate that records are arriving.
+- First visit: the compressed startup index contains all 14,211 designations, titles, groups, source names and links, without abstracts. Visitors can use the main keyword and group filters. It is about 647 KB compressed; the full database is 6.58 MB. The preview count is labeled, and abstracts and exports wait for the full database. If the startup index cannot be loaded the page falls back to SQLite.
+- The full SQL download and decoding happen in a background Web Worker. The worker falls back to normal loading if needed. Search filters stay in place as the complete catalogue replaces the preview.
+- Returning visit: the page reads the last full catalogue from its own browser IndexedDB cache, then checks the published SQL file for updates in the background. The ETag is used when available to avoid unnecessarily decoding an unchanged SQL snapshot. The cache is not used by the admin when editing data.
+- An unavailable network leaves a clearly labeled cached catalogue if one exists, or a limited quick-index preview otherwise. No exports using the incomplete preview. Cache storage being unavailable does not prevent use of the website.
+
+TESTS
+The quick index was checked against every SQLite row; the binary publishing ZIP was reopened and checked against the original database and index. Worker handling of full SQL and a not-modified response, startup decompression, first load, cached load, stale cache refresh, missing index and offline fallback passed code-level tests. Browser/IndexedDB interaction and end-to-end deployment have not been tested in this environment. No changes have been made to the live GitHub repository.
+
+PDF CHECKER REMOVAL
+The selector no longer links to the PDF checker. If you also want to retire the old direct PDF-checker URL, remove Extractor.html, Extractor.css and script.js from GitHub (script.js was only used by the PDF checker in the original repository). No database change is required.

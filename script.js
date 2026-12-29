@@ -1,5 +1,5 @@
 document.addEventListener('DOMContentLoaded', function () {
-  pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.10.377/pdf.worker.min.js';
+  pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.14.305/pdf.worker.min.js';
 
   const standardPattern = /\b(?:ASTM\s[A-Za-z0-9\-]+(?:\s*\d{1,4}-\d{2,4}(?:[a-zA-Z]\d+)?(?:\(\d{4}\))?)|(?:CISPR|CISPR TR|ISO\/IEC|ISO|IEC TS|IEC|IEC TR|IEC SRD|TIR|TR|IEEE|AAMI|ASTM|DIN|BS|EN|CEN|ISO\/IEEE|ISO\/TIR|ISO\/TR|ISO\/TS|ISO TR|ISO\/IEEE)\s?[A-Za-z0-9\/\-]*\d{1,4}[-–]?\d{1,4}(?::\d{4})(?:\s*(?:Amd|DAmd|AMD|PRV|RLV|Rev|CSV|CMV|Cor|Amendment)\s*\d+(?::\d{4})?\s*;?)?(?:\s*\/\s*(AWI Amd|RLV|CSV|Cor|Amd|DAmd|AMD|Rev|Amendment)\s*\d+(?::\d{4})?)?)\b/g;
 
@@ -18,62 +18,10 @@ document.addEventListener('DOMContentLoaded', function () {
       .trim();
   }
 
-  // Load multiple CSVs
-// Array of CSV file URLs
-const csvFiles = [
-    'https://martincking.github.io/Standards-Selector/Standards_ISO.csv',
-    'https://martincking.github.io/Standards-Selector/Guidance_IMDRF.csv',
-    'https://martincking.github.io/Standards-Selector/Standards_IEC.csv',
-    'https://martincking.github.io/Standards-Selector/Standards_AAMI.csv',
-    'https://martincking.github.io/Standards-Selector/Standards_ASTM.csv',
-    'https://martincking.github.io/Standards-Selector/Standards_IEEE.csv',
-    'https://martincking.github.io/Standards-Selector/Standards_CEN.csv',
-    'https://martincking.github.io/Standards-Selector/Guidance_FDA.csv',
-    'https://martincking.github.io/Standards-Selector/FDA_CBER_SOPPs.csv',
-    'https://martincking.github.io/Standards-Selector/Guidance_MDCG.csv',
-    'https://martincking.github.io/Standards-Selector/Standards_NIST.csv',
-    'https://martincking.github.io/Standards-Selector/Standards_CSA.csv',
-    'https://martincking.github.io/Standards-Selector/Standards_BSI.csv',
-    'https://martincking.github.io/Standards-Selector/Standards_ANSI.csv',
-    'https://martincking.github.io/Standards-Selector/Guidance_EDQM.csv',
-    'https://martincking.github.io/Standards-Selector/Guidance_ICH.csv',
-    'https://martincking.github.io/Standards-Selector/Guidance_CIOMS.csv',
-    'https://martincking.github.io/Standards-Selector/Guidance_ISPE.csv',
-    'https://martincking.github.io/Standards-Selector/Guidance_MDSAP.csv',
-    'https://martincking.github.io/Standards-Selector/Standards_IAF.csv',
-    'https://martincking.github.io/Standards-Selector/Guidance_IPEC.csv',
-    'https://martincking.github.io/Standards-Selector/FDA_Consensus_Standards.csv',
-];
-
-  async function loadCSVFiles() {
-    console.log("Loading multiple CSV files...");
-    for (let file of csvFiles) {
-      const response = await fetch(file);
-      const csvText = await response.text();
-
-      // Parse the CSV file
-      const parsedCSV = Papa.parse(csvText, {
-        header: false,
-        skipEmptyLines: true,
-      });
-
-      // Extract designations and URLs
-      parsedCSV.data.forEach(row => {
-        const designation = row[1] ? normalizeDesignation(row[1].trim()) : null;
-        const url = row[4] && row[4].startsWith("http") ? row[4].trim() : null;
-
-        if (designation && url) {
-          csvDesignations.push(designation);
-          csvUrls.push(url);
-        }
-      });
-    }
-
-    console.log("Loaded designations from all CSVs:", csvDesignations);
-    console.log("Loaded URLs from all CSVs:", csvUrls);
-  }
-
-  loadCSVFiles();
+  const catalogueReady = openCatalogue().then(db => {
+    for(const row of catalogueRows(db)){const designation=normalizeDesignation(row[2]); if(designation && safeLink(row[5])){csvDesignations.push(designation);csvUrls.push(row[5]);}}
+    db.close(); return true;
+  }).catch(error => {document.getElementById('sidebar').textContent='Catalogue unavailable: '+error.message;return false;});
 
   // Function to extract and display text from PDF
   async function extractAndDisplayTextFromPDF(file) {
@@ -198,6 +146,7 @@ const csvFiles = [
   }
 
   document.getElementById('pdfUpload').addEventListener('change', async (event) => {
+    if(!await catalogueReady)return;
     const files = event.target.files;
     if (files) {
       for (let file of files) {
