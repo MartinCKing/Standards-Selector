@@ -33,7 +33,7 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
-      - run: python -m pip install lxml==6.1.1
+      - run: python -m pip install openpyxl==3.1.5
       - name: Extract and validate ANSI catalogue
         id: prepare
         run: |
@@ -55,7 +55,7 @@ jobs:
                   f.write(f"{k}={str(v).lower()}\n")
           s=r["sources"][0]
           with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as f:
-              f.write(f"## ANSI catalogue\n\n- Source: {s['source']}\n- Existing: {s['existing']}\n- Found: {s['found']}\n- Completed searches: {s.get('completed_queries',0)}/{s.get('configured_queries',0)}\n- Current listings: {s.get('current_found',0)}\n- Explicit historical removed: {s.get('explicit_historical_removed',0)}\n- Status: {s['status']}\n- Approved for nightly publication: {approved}\n- Validated changes: {r['changed']}\n")
+              f.write(f"## ANSI catalogue\n\n- Source: {s['source']}\n- Existing: {s['existing']}\n- Found: {s['found']}\n- Approved national standards: {s.get('source_rows',0)}\n- Current listings: {s.get('current_found',0)}\n- Removed legacy/out-of-scope rows: {s.get('removed',0)}\n- Status: {s['status']}\n- Approved for nightly publication: {approved}\n- Validated changes: {r['changed']}\n")
               if not r["eligible"]:
                   f.write("\n**Publication blocked. Inspect the report.**\n")
               elif not approved:
@@ -70,7 +70,7 @@ jobs:
       - name: Reject an unvalidated catalogue
         if: steps.prepare.outputs.eligible != 'true'
         run: |
-          echo "::error::No validated ANSI Webstore search batch. See update-report.json. No database update."
+          echo "::error::No validated official ANSI approved-standards workbook. See update-report.json. No database update."
           exit 1
   publish:
     needs: extract
@@ -90,7 +90,7 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
-      - run: python -m pip install lxml==6.1.1
+      - run: python -m pip install openpyxl==3.1.5
       - uses: actions/download-artifact@v7
         with:
           name: ansi-catalogue-extraction
@@ -117,4 +117,5 @@ jobs:
           git diff --cached --quiet && exit 0
           git commit -m 'Automated ANSI catalogue update/approval'
           git push origin HEAD:refs/heads/main
+
 
