@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       publish:
-        description: "Publish validated catalogue changes"
+        description: 'Approve catalogue and commit validated SQLite and fast-load index to main'
         type: boolean
         default: false
   schedule:
@@ -22,6 +22,8 @@ jobs:
     timeout-minutes: 25
     outputs:
       changed: ${{ steps.prepare.outputs.changed }}
+      eligible: ${{ steps.prepare.outputs.eligible }}
+      approved: ${{ steps.prepare.outputs.approved }}
       base_sha: ${{ steps.prepare.outputs.base_sha }}
     steps:
       - uses: actions/checkout@v6
@@ -32,43 +34,50 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m pip install lxml==6.1.1
-      - name: Scan catalogues and prepare data
+      - name: Extract and validate FDA CBER SOPP catalogue
         id: prepare
+        env:
+          CATALOGUE_FEED_URL: ${{ vars.CATALOGUE_SOPP_FEED_URL }}
+          CATALOGUE_FEED_TOKEN: ${{ secrets.CATALOGUE_SOPP_FEED_TOKEN }}
         run: |
           set -euo pipefail
           echo "base_sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
-          python automation/SOPP.py --db public.sqlite3 --output "$RUNNER_TEMP/remaining"
+          python automation/SOPP.py --db public.sqlite3 --output "$RUNNER_TEMP/catalogue"
           python - <<'PY'
           import json, os
           from pathlib import Path
-          r = json.loads((Path(os.environ["RUNNER_TEMP"])/"remaining"/"update-report.json").read_text())
+          out=Path(os.environ["RUNNER_TEMP"])/"catalogue"
+          r=json.loads((out/"update-report.json").read_text())
+          marker=Path(".catalogue-approvals/sopp.json")
+          approved=False
+          if r["eligible"] and marker.exists():
+              try: approved=json.loads(marker.read_text())==json.loads((out/"approval.json").read_text())
+              except (ValueError,OSError): pass
           with open(os.environ["GITHUB_OUTPUT"], "a") as f:
-              f.write(f"changed={str(r['changed'] > 0).lower()}\n")
+              for k,v in {"eligible":r["eligible"],"changed":bool(r["changed"]),"approved":approved}.items():
+                  f.write(f"{k}={str(v).lower()}\n")
+          s=r["sources"][0]
           with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as f:
-              f.write("## FDA CBER SOPP catalogue results\n\n| Source | Existing | Found | Status |\n|---|---:|---:|---|\n")
-              for s in r["sources"]:
-                  f.write(f"| {s['name']} | {s['existing']} | {s['found']} | {s['status']} |\n")
+              f.write(f"## FDA CBER SOPP catalogue\n\n- Source: {s['source']}\n- Existing: {s['existing']}\n- Found: {s['found']}\n- Status: {s['status']}\n- Approved for nightly publication: {approved}\n- Validated changes: {r['changed']}\n")
+              if not r["eligible"]:
+                  f.write("\n**Publication blocked. Inspect the report.**\n")
+              elif not approved:
+                  f.write("\n**Preview only until a successful manual publish approves this adapter.**\n")
           PY
       - uses: actions/upload-artifact@v6
         with:
-          name: SOPP-catalogue-extraction
-          path: ${{ runner.temp }}/remaining/
+          name: sopp-catalogue-extraction
+          path: ${{ runner.temp }}/catalogue/
           retention-days: 14
           if-no-files-found: error
-      - name: Flag failed SOPP validation
+      - name: Reject an unvalidated catalogue
+        if: steps.prepare.outputs.eligible != 'true'
         run: |
-          python - <<'PY'
-          import json, os, sys
-          from pathlib import Path
-          r = json.loads((Path(os.environ["RUNNER_TEMP"])/"remaining"/"update-report.json").read_text())["sources"][0]
-          if r["status"] != "ok":
-              print("::error::SOPP catalogue validation failed; existing data retained.")
-              sys.exit(1)
-          PY
-
+          echo "::error::Catalogue incomplete, unavailable, or authorized feed not configured. See update-report.json. No database update."
+          exit 1
   publish:
     needs: extract
-    if: needs.extract.outputs.changed == 'true' && (github.event_name == 'schedule' || inputs.publish == true)
+    if: needs.extract.outputs.eligible == 'true' && ((github.event_name == 'workflow_dispatch' && inputs.publish == true) || (github.event_name == 'schedule' && needs.extract.outputs.approved == 'true' && needs.extract.outputs.changed == 'true'))
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -87,17 +96,27 @@ jobs:
       - run: python -m pip install lxml==6.1.1
       - uses: actions/download-artifact@v7
         with:
-          name: SOPP-catalogue-extraction
-          path: ${{ runner.temp }}/remaining
-      - name: Verify and publish both files
+          name: sopp-catalogue-extraction
+          path: ${{ runner.temp }}/catalogue
+      - name: Verify and publish atomically, including approval
+        env:
+          CHANGED: ${{ needs.extract.outputs.changed }}
+          MANUAL_APPROVAL: ${{ github.event_name == 'workflow_dispatch' && inputs.publish == true }}
         run: |
           set -euo pipefail
-          python automation/SOPP.py --output "$RUNNER_TEMP/remaining" --verify-only
+          python automation/SOPP.py --output "$RUNNER_TEMP/catalogue" --verify-only
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          cp "$RUNNER_TEMP/remaining/public.sqlite3" public.sqlite3
-          cp "$RUNNER_TEMP/remaining/search-index.json.gz" search-index.json.gz
-          git add -- public.sqlite3 search-index.json.gz
+          if [ "$CHANGED" = "true" ]; then
+            cp "$RUNNER_TEMP/catalogue/public.sqlite3" public.sqlite3
+            cp "$RUNNER_TEMP/catalogue/search-index.json.gz" search-index.json.gz
+            git add -- public.sqlite3 search-index.json.gz
+          fi
+          if [ "$MANUAL_APPROVAL" = "true" ]; then
+            mkdir -p .catalogue-approvals
+            cp "$RUNNER_TEMP/catalogue/approval.json" .catalogue-approvals/sopp.json
+            git add -- .catalogue-approvals/sopp.json
+          fi
           git diff --cached --quiet && exit 0
-          git commit -m 'Automated FDA CBER SOPP catalogue update'
+          git commit -m 'Automated FDA CBER SOPP catalogue update/approval'
           git push origin HEAD:refs/heads/main
