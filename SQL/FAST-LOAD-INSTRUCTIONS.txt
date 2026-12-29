@@ -23,3 +23,6 @@ WHAT THE VISITOR SEES
 
 TESTS
 The quick index was checked against every SQLite row; the binary publishing ZIP was reopened and checked against the original database and index. Worker handling of full SQL and a not-modified response, startup decompression, first load, cached load, stale cache refresh, missing index and offline fallback passed code-level tests. Browser/IndexedDB interaction and end-to-end deployment have not been tested in this environment. No changes have been made to the live GitHub repository.
+
+PDF CHECKER REMOVAL
+The selector no longer links to the PDF checker. If you also want to retire the old direct PDF-checker URL, remove Extractor.html, Extractor.css and script.js from GitHub (script.js was only used by the PDF checker in the original repository). No database change is required.
