@@ -25,7 +25,7 @@ jobs:
           python-version: '3.12'
       - run: python -m pip install lxml==6.1.1
       - name: Inspect BSI catalogue
-        run: python automation/RemainingCatalogues.py --db public.sqlite3 --output "$RUNNER_TEMP/catalogue" --source "BSI"
+        run: python automation/BSI.py --db public.sqlite3 --output "$RUNNER_TEMP/catalogue"
       - name: Show catalogue result
         run: |
           python - <<'PY'

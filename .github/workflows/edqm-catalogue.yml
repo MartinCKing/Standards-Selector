@@ -25,7 +25,7 @@ jobs:
           python-version: '3.12'
       - run: python -m pip install lxml==6.1.1
       - name: Inspect EDQM catalogue
-        run: python automation/RemainingCatalogues.py --db public.sqlite3 --output "$RUNNER_TEMP/catalogue" --source "EDQM"
+        run: python automation/EDQM.py --db public.sqlite3 --output "$RUNNER_TEMP/catalogue"
       - name: Show catalogue result
         run: |
           python - <<'PY'

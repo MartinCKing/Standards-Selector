@@ -25,7 +25,7 @@ jobs:
           python-version: '3.12'
       - run: python -m pip install lxml==6.1.1
       - name: Inspect CSA catalogue
-        run: python automation/RemainingCatalogues.py --db public.sqlite3 --output "$RUNNER_TEMP/catalogue" --source "CSA"
+        run: python automation/CSA.py --db public.sqlite3 --output "$RUNNER_TEMP/catalogue"
       - name: Show catalogue result
         run: |
           python - <<'PY'

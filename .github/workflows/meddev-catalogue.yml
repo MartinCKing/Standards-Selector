@@ -25,7 +25,7 @@ jobs:
           python-version: '3.12'
       - run: python -m pip install lxml==6.1.1
       - name: Inspect MEDDEV catalogue
-        run: python automation/RemainingCatalogues.py --db public.sqlite3 --output "$RUNNER_TEMP/catalogue" --source "MEDDEV"
+        run: python automation/MEDDEV.py --db public.sqlite3 --output "$RUNNER_TEMP/catalogue"
       - name: Show catalogue result
         run: |
           python - <<'PY'
