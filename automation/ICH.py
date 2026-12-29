@@ -23,7 +23,7 @@ def canonical(raw, base=BASE):
     host=p.hostname or ''
     if host=='www.ich.org': host='ich.org'
     path=p.path or '/'
-    if path.startswith('/guidelines/') and not EXT.search(path): path=path.rstrip('/')+'/'
+    if path.startswith(('/guidelines/','/guidelines-under-development/')) and not EXT.search(path): path=path.rstrip('/')+'/'
     # Keep file path case, query parameters and meaningful legacy anchors.
     return urlunsplit((p.scheme.lower(),host,path,p.query,p.fragment))
 
@@ -46,10 +46,11 @@ def parse_index(html, url=BASE):
     if not m: raise ValueError('ICH advertised result count not found')
     expected=int(m[1].replace(',',''))
     result={}
+    # Harmonised and in-process entries have separate official URL prefixes.
     # There are repeated status-specific cards sharing the same URL. Do not infer statuses from these cards.
     for a in soup.select('h2 a[href],h3 a[href],h4 a[href],h5 a[href],a[href]'):
         href=canonical(a['href'],url); p=urlsplit(href)
-        if p.hostname not in HOSTS or not re.fullmatch(r'/guidelines/[^/]+/',p.path): continue
+        if p.hostname not in HOSTS or not re.fullmatch(r'/guidelines(?:-under-development)?/[^/]+/',p.path): continue
         title=tidy(a.get_text(' ',strip=True))
         if not title or title.lower()=='read more' or not CODE.search(title): continue
         result.setdefault(href,title)
@@ -218,5 +219,6 @@ def main():
     records,pages=extract(); print(json.dumps(prepare(a.db,a.output,records,pages),indent=2))
 
 if __name__=='__main__': main()
+
 
 
