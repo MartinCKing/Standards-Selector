@@ -14,8 +14,8 @@ on:
         required: true
         default: false
   # Enable these two lines only after successful preview and publication tests.
-  #schedule:
-  #  - cron: '47 5 * * *' # 06:47 CET / 07:47 CEST
+  # schedule:
+  #   - cron: '47 5 * * *' # 06:47 CET / 07:47 CEST
 
 permissions:
   contents: read
@@ -40,12 +40,15 @@ jobs:
           ref: main
           persist-credentials: false
 
-      - name: Python 3.12 (standard library only)
+      - name: Set up Python 3.12
         uses: actions/setup-python@v6
         with:
           python-version: '3.12'
 
-      - name: Download ISO Open Data and build databases
+      - name: Install safe YAML parser for Relaton fallback
+        run: python -m pip install PyYAML==6.0.3
+
+      - name: Retrieve ISO or Relaton metadata and build databases
         id: build
         env:
           FULL_ONLY: ${{ inputs.full_only == true }}
@@ -63,12 +66,19 @@ jobs:
               out.write('changed='+str(bool(report['publish_files'])).lower()+'\n')
           with open(os.environ['GITHUB_STEP_SUMMARY'],'a',encoding='utf-8') as out:
               out.write('## Complete ISO catalogue\n\n| Measure | Count |\n|---|---:|\n')
-              for key,label in [('total_feed','ISO metadata records'),('published_and_withdrawn','Published and withdrawn'),('active_or_under_review','Published / under review'),('withdrawn','Withdrawn'),('excluded_unpublished','Unpublished projects excluded')]:
+              for key,label in [('total_feed','Source metadata records'),('published_and_withdrawn','Published and withdrawn'),('active_or_under_review','Published / under review'),('withdrawn','Withdrawn'),('excluded_unpublished','Unpublished / unidentified records excluded')]:
                   out.write(f'| {label} | {report[key]:,} |\n')
+              out.write('\nSource: '+report['source']+'\n\nUpstream ISO data date: '+(report.get('upstream_date') or 'Not reported')+'\n')
+              if 'upstream_age_days' in report:
+                  out.write(f"\nUpstream data age: {report['upstream_age_days']:.1f} days.\n")
+              if 'mirror_revision' in report:
+                  out.write('\nRelaton revision: '+(report['mirror_revision'] or 'Unknown')+'\n')
               if 'focused' in report:
                   out.write('\n## Focused Standards Selector\n\n| Measure | Count |\n|---|---:|\n')
                   for key in ('existing','matched','updated','new','unmatched_retained','duplicate_matches_retained','before_total','after_total'):
                       out.write(f"| {key.replace('_',' ').title()} | {report['focused'][key]:,} |\n")
+              if 'focused_skipped_reason' in report:
+                  out.write('\n**Focused database:** '+report['focused_skipped_reason']+'\n')
               out.write('\nPublication files: '+(', '.join(report['publish_files']) or 'No changes')+'\n')
           PY
 
