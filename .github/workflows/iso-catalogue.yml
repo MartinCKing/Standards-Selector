@@ -14,8 +14,8 @@ on:
         required: true
         default: false
   # Enable these two lines only after successful preview and publication tests.
-  schedule:
-    - cron: '47 5 * * *' # 06:47 CET / 07:47 CEST
+  # schedule:
+  #   - cron: '47 5 * * *' # 06:47 CET / 07:47 CEST
 
 permissions:
   contents: read
@@ -66,7 +66,7 @@ jobs:
               out.write('changed='+str(bool(report['publish_files'])).lower()+'\n')
           with open(os.environ['GITHUB_STEP_SUMMARY'],'a',encoding='utf-8') as out:
               out.write('## Complete ISO catalogue\n\n| Measure | Count |\n|---|---:|\n')
-              for key,label in [('total_feed','Source metadata records'),('published_and_withdrawn','Published and withdrawn'),('active_or_under_review','Published / under review'),('withdrawn','Withdrawn'),('excluded_unpublished','Unpublished / unidentified records excluded')]:
+              for key,label in [('total_feed','Source metadata records'),('published_and_withdrawn','Published and withdrawn'),('active_or_under_review','Published / under review'),('withdrawn','Withdrawn excluded'),('full_catalogue_count','ISO Full entries'),('excluded_unpublished','Unpublished / unidentified records excluded')]:
                   out.write(f'| {label} | {report[key]:,} |\n')
               out.write('\nSource: '+report['source']+'\n\nUpstream ISO data date: '+(report.get('upstream_date') or 'Not reported')+'\n')
               if 'upstream_age_days' in report:
@@ -75,7 +75,7 @@ jobs:
                   out.write('\nRelaton revision: '+(report['mirror_revision'] or 'Unknown')+'\n')
               if 'focused' in report:
                   out.write('\n## Focused Standards Selector\n\n| Measure | Count |\n|---|---:|\n')
-                  for key in ('existing','matched','updated','new','unmatched_retained','duplicate_matches_retained','before_total','after_total'):
+                  for key in ('existing','matched','updated','new','removed_withdrawn','unmatched_retained','duplicate_matches_retained','before_total','after_total'):
                       out.write(f"| {key.replace('_',' ').title()} | {report['focused'][key]:,} |\n")
               if 'focused_skipped_reason' in report:
                   out.write('\n**Focused database:** '+report['focused_skipped_reason']+'\n')
@@ -139,12 +139,15 @@ jobs:
               db=sqlite3.connect(dbpath.as_uri()+'?mode=ro',uri=True)
               try:
                   if db.execute('PRAGMA integrity_check').fetchall()!=[('ok',)]: raise ValueError('SQLite failed integrity check')
+                  # Only inspect the ISO rows of the shared database.
+                  withdrawn=db.execute("SELECT COUNT(*) FROM standards s LEFT JOIN iso_metadata m ON m.standard_id=s.id WHERE s.source IN ('Standards_ISO.csv','Standards_ISO_2026.csv') AND (m.stage=9599 OR LOWER(m.status)='withdrawn' OR LOWER(s.title) LIKE '[withdrawn]%')").fetchone()[0]
+                  if withdrawn: raise ValueError('Withdrawn ISO records in publication files')
                   stamp=db.execute("SELECT value FROM metadata WHERE key='exported_utc'").fetchone()[0]
                   rows=[list(r) for r in db.execute("SELECT id,acronym,designation,title,'',link,source FROM standards ORDER BY id")]
               finally: db.close()
               with gzip.open(idxpath,'rt',encoding='utf-8') as f: index=json.load(f)
               if index!={'format':1,'exported':stamp,'rows':rows}: raise ValueError('Startup index mismatch')
-              expected=report['published_and_withdrawn'] if dbname=='iso-full.sqlite3' else report['focused']['after_total']
+              expected=report['full_catalogue_count'] if dbname=='iso-full.sqlite3' else report['focused']['after_total']
               if len(rows)!=expected: raise ValueError('Unexpected catalogue count')
           for filename in files: shutil.copyfile(source/filename,filename)
           subprocess.run(['git','add','--',*files],check=True)
