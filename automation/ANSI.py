@@ -59,14 +59,47 @@ def pdf_records(raw):
         if total<5000 or len(records)<50:raise ValueError(f'Incomplete PDF extraction: {total}, {len(records)}')
         return date,records,total
 
-def download_pdf():
-    with urlopen(Request(PDF_URL,headers={'User-Agent':'StandardsSelector/1.0','Accept':'application/pdf'}),timeout=90) as r:
-        raw=r.read(40_000_001)
-    if not raw.startswith(b'%PDF-') or len(raw)>40_000_000:raise ValueError('Invalid PDF response')
-    return raw
+def download_pdf(audit):
+    import subprocess, tempfile
+    attempts=[]
+    audit['download_attempts']=attempts
+    fallback=Path(__file__).resolve().parent/'catalogues'/'Approved ANS.pdf'
+    for i in range(3):
+        if i:time.sleep((10,30)[i-1])
+        with tempfile.TemporaryDirectory() as tmp:
+            body=Path(tmp)/'catalogue.pdf'
+            headers=Path(tmp)/'headers.txt'
+            try:
+                r=subprocess.run(['curl','--silent','--show-error','--location',
+                    '--max-redirs','5','--proto','=https','--proto-redir','=https',
+                    '--connect-timeout','20','--max-time','90','--max-filesize','40000000',
+                    '--user-agent','Mozilla/5.0 (compatible; StandardsSelector/1.0)',
+                    '--header','Accept: application/pdf, */*;q=0.8',
+                    '--dump-header',str(headers),'--output',str(body),
+                    '--write-out','%{http_code}',PDF_URL],capture_output=True,text=True,timeout=100)
+                h=headers.read_text(errors='replace') if headers.exists() else ''
+                entry={'attempt':i+1,'http_status':r.stdout.strip(),'curl_exit':r.returncode,
+                       'response_headers':[line for line in h.splitlines() if line.lower().startswith(('http/','server:','content-type:','retry-after:','date:','via:'))],
+                       'error':r.stderr.strip()[:500]}
+                attempts.append(entry)
+                if r.returncode==0 and r.stdout.strip()=='200' and body.exists():
+                    raw=body.read_bytes()
+                    if raw.startswith(b'%PDF-') and len(raw)<=40_000_000:
+                        audit['download_source']='official PDF (curl)'
+                        return raw
+                    entry['error']='Invalid PDF response'
+            except (OSError,subprocess.TimeoutExpired) as e:
+                attempts.append({'attempt':i+1,'error':str(e)})
+    if fallback.is_file():
+        if fallback.stat().st_size>40_000_000:raise ValueError('Fallback PDF too large')
+        raw=fallback.read_bytes()
+        if not raw.startswith(b'%PDF-'):raise ValueError('Invalid fallback PDF')
+        audit.update(download_source='repository fallback',download_warning='Live retrieval failed; catalogue freshness not confirmed')
+        return raw
+    raise ValueError('Official PDF download failed after three attempts; no repository fallback available')
 
 def extract(audit,old,other,state,force):
-    raw=download_pdf()
+    raw=download_pdf(audit)
     import fitz
     with fitz.open(stream=raw,filetype='pdf') as doc:
         first=doc[0].get_text()
