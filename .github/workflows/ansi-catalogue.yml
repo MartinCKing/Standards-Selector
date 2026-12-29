@@ -43,6 +43,7 @@ jobs:
         run: |
           set -euo pipefail
           echo "base_sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          curl --version
           args=()
           if [ "${{ inputs.force }}" = "true" ]; then args+=(--force); fi
           python automation/ANSI.py --db public.sqlite3 --output "$RUNNER_TEMP/catalogue" "${args[@]}"
@@ -62,6 +63,10 @@ jobs:
           s=r["sources"][0]
           with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as f:
               f.write(f"## ANSI catalogue\n\n- Source: {s['source']}\n- Existing: {s['existing']}\n- Found: {s['found']}\n- Catalogue date: {s.get('catalogue_date','unknown')}\n- Generated search links: {s.get('generated_links',0)}\n- Webstore requests: {s.get('webstore_requests',0)}\n- Explicit historical removed: {s.get('explicit_historical_removed',0)}\n- Status: {s['status']}\n- Approved for nightly publication: {approved}\n- Validated changes: {r['changed']}\n")
+              f.write(f"\n- Download source: {s.get('download_source','unavailable')}\n")
+              if s.get('download_warning'): f.write(f"\n**{s['download_warning']}**\n")
+              for attempt in s.get('download_attempts',[]):
+                  f.write(f"\n- Download attempt {attempt['attempt']}: HTTP {attempt.get('http_status','unknown')}, curl exit {attempt.get('curl_exit','unknown')}\n")
               if not r["eligible"]:
                   f.write("\n**Publication blocked. Inspect the report.**\n")
               elif not approved:
