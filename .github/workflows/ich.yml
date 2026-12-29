@@ -9,8 +9,8 @@ on:
         required: true
         default: false
   # Enable these lines after a successful manual test and publish:
-  # schedule:
-  #   - cron: '13 6 * * *' # 06:13 UTC (07:13 CET / 08:13 CEST)
+  schedule:
+    - cron: '13 6 * * *' # 06:13 UTC (07:13 CET / 08:13 CEST)
 
 permissions:
   contents: read
