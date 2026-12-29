@@ -31,7 +31,7 @@ def canonical(raw, base=BASE):
 def fetch(url):
     for attempt in range(3):
         try:
-            req=urllib.request.Request(url,headers={'User-Agent':'Standards-Selector ICH catalogue updater/1.0','Accept':'text/html'})
+            req=urllib.request.Request(url,headers={'User-Agent':'Standards-Selector ICH catalogue updater/1.0','Accept':'text/html','Cache-Control':'no-cache'})
             with urllib.request.urlopen(req,timeout=50) as r:
                 if urlsplit(r.url).hostname not in HOSTS: raise ValueError('Unexpected redirect: '+r.url)
                 return r.read()
@@ -117,16 +117,38 @@ def parse_detail(html,url,card_title):
     return result
 
 
+def read_detail(url,title):
+    """Retry bad HTTP responses AND malformed detail HTML before declaring unavailable."""
+    for attempt in range(3):
+        try:
+            return parse_detail(fetch(url),url,title)
+        except (OSError,TimeoutError,ValueError) as exc:
+            if attempt==2: raise
+            print(f'Detail retry {attempt+1}/2 for {url}: {exc}',flush=True)
+            time.sleep(3*(attempt+1))
+
+
 def extract():
-    pages=discover(); documents={}; attachment_count=0
+    pages=discover(); documents={}; attachment_count=0; failed=[]
+    # An occasional inaccessible historical page must not delete or block the rest
+    # of the catalogue. A systemic outage still prevents publication.
+    limit=min(5,max(1,len(pages)//20))
     for i,(url,title) in enumerate(pages.items(),1):
-        rows=parse_detail(fetch(url),url,title)
+        try:
+            rows=read_detail(url,title)
+        except (OSError,TimeoutError,ValueError) as exc:
+            failure={'url':url,'title':title,'error':str(exc)}
+            failed.append(failure)
+            print(f'::warning::ICH guideline {i}/{len(pages)} unavailable; historical data retained: {url}: {exc}',flush=True)
+            if len(failed)>limit: raise ValueError(f'Too many inaccessible guideline detail pages ({len(failed)} > {limit}); no database update') from exc
+            continue
         attachment_count+=len(rows)-1
         for link,row in rows.items(): documents.setdefault(link,row)
         print(f'ICH guideline {i}/{len(pages)}: {len(rows)-1} attachments; {len(documents)} unique records',flush=True)
-        time.sleep(.5)
+        time.sleep(.75)
     if attachment_count<150 or len(documents)<300: raise ValueError('Too few supporting documents; verify live extraction layout')
-    return list(documents.values()),len(pages)
+    print(f'ICH detail scan finished: {len(pages)-len(failed)}/{len(pages)} verified; {len(failed)} unavailable',flush=True)
+    return list(documents.values()),len(pages),failed
 
 
 def norm(s): return re.sub(r'[^a-z0-9]','',tidy(s).lower())
@@ -156,12 +178,12 @@ def verify_pair(out):
     return len(rows)
 
 
-def prepare(db_path,out,records,pages):
+def prepare(db_path,out,records,pages,failures=()):
     out.mkdir(parents=True,exist_ok=True); dbfile=out/'public.sqlite3'
     if dbfile.exists() or dbfile.resolve()==db_path.resolve(): raise ValueError('Use a fresh output directory')
     incoming={canonical(r[4]):tuple(r) for r in records}
     if not incoming or len(incoming)!=len(records) or any(r[0]!='ICH' or r[5]!=SOURCE for r in records): raise ValueError('Invalid extracted records')
-    changes=[]; report=dict(guideline_pages=pages,extracted=len(records),new=0,updated=0,migrated=0,unchanged=0,missing_retained=0,possible_duplicates=0)
+    changes=[]; report=dict(guideline_pages=pages,detail_pages_verified=pages-len(failures),detail_pages_unavailable=len(failures),extracted=len(records),new=0,updated=0,migrated=0,unchanged=0,missing_retained=0,possible_duplicates=0)
     with closing(sqlite3.connect(db_path.resolve().as_uri()+'?mode=ro',uri=True)) as src, closing(sqlite3.connect(dbfile)) as db:
         if src.execute('PRAGMA quick_check').fetchall()!=[('ok',)]: raise ValueError('Invalid input database')
         src.backup(db)
@@ -209,6 +231,7 @@ def prepare(db_path,out,records,pages):
     (out/'search-index.json.gz').write_bytes(gzip.compress(json.dumps(preview,ensure_ascii=False,separators=(',',':')).encode(),mtime=0)); verify_pair(out)
     (out/'update-report.json').write_text(json.dumps(report,indent=2),encoding='utf-8')
     (out/'ICH-changes.json').write_text(json.dumps(changes,ensure_ascii=False,indent=2),encoding='utf-8')
+    (out/'ICH-unavailable.json').write_text(json.dumps(list(failures),ensure_ascii=False,indent=2),encoding='utf-8')
     return report
 
 
@@ -216,9 +239,10 @@ def main():
     p=argparse.ArgumentParser(description=__doc__); p.add_argument('--db',type=Path,default=Path('public.sqlite3')); p.add_argument('--output',type=Path,required=True); p.add_argument('--verify-only',action='store_true'); a=p.parse_args()
     if a.verify_only: verify_pair(a.output); return
     if not a.db.is_file(): raise FileNotFoundError(a.db)
-    records,pages=extract(); print(json.dumps(prepare(a.db,a.output,records,pages),indent=2))
+    records,pages,failures=extract(); print(json.dumps(prepare(a.db,a.output,records,pages,failures),indent=2))
 
 if __name__=='__main__': main()
+
 
 
 
