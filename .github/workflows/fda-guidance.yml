@@ -9,8 +9,8 @@ on:
         type: boolean
         default: false
   # After a successful manual publish, uncomment these two lines to run daily.
-  # schedule:
-  #   - cron: '17 5 * * *' # 05:17 UTC (06:17 CET / 07:17 CEST)
+  schedule:
+     - cron: '17 5 * * *' # 05:17 UTC (06:17 CET / 07:17 CEST)
 
 permissions:
   contents: read
