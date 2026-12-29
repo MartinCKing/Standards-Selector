@@ -14,8 +14,8 @@ on:
         required: true
         default: false
   # Enable these two lines only after successful preview and publication tests.
-  schedule:
-    - cron: '47 5 * * *' # 06:47 CET / 07:47 CEST
+  #schedule:
+  #  - cron: '47 5 * * *' # 06:47 CET / 07:47 CEST
 
 permissions:
   contents: read
