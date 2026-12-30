@@ -1,6 +1,7 @@
 """Build BSI catalogue exclusively from chronological official monthly workbooks."""
 from __future__ import annotations
-import argparse, calendar, datetime as dt, gzip, hashlib, io, json, os, re, sqlite3, time
+import argparse, calendar, datetime as dt, gzip, hashlib, io, json, os, re, sqlite3, time, unicodedata
+from html.parser import HTMLParser
 from collections import Counter
 from contextlib import closing
 from pathlib import Path
@@ -43,6 +44,116 @@ def parse_title(value):
     return f"{m[2]}-{MONTHS[m[1]]:02d}"
 def shop_link(code):
     return "https://knowledge.bsigroup.com/search?"+urlencode({"query":code,"type":"all"})
+PRODUCT_BASE="https://knowledge.bsigroup.com/products/"
+LINK_KEY="bsi_verified_knowledge_links_v1"
+def candidate_url(title):
+    ascii_title=unicodedata.normalize("NFKD",title).encode("ascii","ignore").decode()
+    slug=re.sub(r"[^a-z0-9]+","-",ascii_title.lower().replace("&"," and ")).strip("-")
+    return PRODUCT_BASE+slug if slug and len(slug)<=240 else ""
+
+def safe_product(url):
+    p=urlsplit(url)
+    return p.scheme=="https" and p.hostname=="knowledge.bsigroup.com" and p.path.startswith("/products/") and len(p.path)>len("/products/") and not p.username and not p.password and p.port in (None,443)
+
+class ProductRedirect(HTTPRedirectHandler):
+    def redirect_request(self,req,fp,code,msg,headers,newurl):
+        if not safe_product(newurl):raise ValueError("Product redirect outside BSI Knowledge")
+        return super().redirect_request(req,fp,code,msg,headers,newurl)
+
+class Headings(HTMLParser):
+    """Only capture headings, never save full standards or scope content."""
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.tag=None;self.parts=[];self.items=[]
+    def handle_starttag(self,tag,attrs):
+        if tag in ("h1","h2","h3"):
+            self.tag=tag;self.parts=[]
+    def handle_data(self,data):
+        if self.tag:self.parts.append(data)
+    def handle_endtag(self,tag):
+        if tag==self.tag:
+            self.items.append((tag,clean("".join(self.parts))))
+            self.tag=None;self.parts=[]
+
+def product_status(raw,code):
+    parser=Headings();parser.feed(raw.decode("utf-8","replace"))
+    for index,(tag,text) in enumerate(parser.items):
+        if tag!="h1" or canon(text)!=canon(code):continue
+        # BSI product header: h1 exact designation, h2 title, h3 status.
+        # Restrict to the first handful of header headings, not history or scope.
+        for kind,label in parser.items[index+1:index+6]:
+            if kind=="h1" or label.casefold().startswith("published"):break
+            if kind=="h3":
+                value=label.casefold().strip()
+                if value in ("current","current, under review","current under review"):return "current"
+                if value in ("withdrawn","superseded","obsolete","cancelled"):return "withdrawn"
+                if "draft" in value or "new work" in value:return "not-published"
+        return "unverified"
+    return "edition mismatch"
+
+def check_product(code,url):
+    if not safe_product(url):return "no candidate",""
+    opener=build_opener(ProductRedirect())
+    try:
+        with opener.open(Request(url,headers={"User-Agent":"StandardsSelector-BSI/1.0","Accept":"text/html"}),timeout=15) as response:
+            final=response.geturl()
+            if not safe_product(final):return "unsafe redirect",""
+            raw=response.read(8_000_001)
+            if len(raw)>8_000_000:return "page too large",""
+        return product_status(raw,code),final
+    except HTTPError as exc:
+        if exc.code in (403,429,503):return f"HTTP {exc.code}",""
+        if exc.code==404:return "not found",""
+        return f"HTTP {exc.code}",""
+    except (OSError,ValueError):return "unavailable",""
+
+def resolve_links(active,existing,out,limit,fetch=check_product,pause=time.sleep):
+    today=dt.date.today(); state={}; stats=Counter(); events=[]
+    # Reuse only links previously verified by this new workbook-only adapter,
+    # never links imported from legacy BSI records.
+    for key,entry in list(active.items()):
+        cached=existing.get(key,{})
+        # A confirmed withdrawn edition must not reappear merely because a
+        # cache entry aged, a title was corrected or a check was rate-limited.
+        if cached.get("status") in ("withdrawn","not-published") and safe_product(cached.get("url","")):
+            state[key]=cached;active.pop(key);stats["cached_excluded"]+=1
+            continue
+        if cached.get("title")!=entry["title"]:continue
+        try: age=(today-dt.date.fromisoformat(cached["checked"])).days
+        except (KeyError,ValueError,TypeError):continue
+        status=cached.get("status")
+        if status=="current" and safe_product(cached.get("url","")) and 0<=age<180:
+            entry["link"]=cached["url"];state[key]=cached;stats["cached_current"]+=1
+        elif status not in ("current","withdrawn","not-published") and 0<=age<30:
+            state[key]=cached;stats["cached_unresolved"]+=1
+    # Preserve exact current links first; check only new/unresolved records, newest first.
+    jobs=sorted((k for k in active if k not in state),key=lambda k:(active[k]["edition"],k),reverse=True)
+    consecutive_errors=0
+    for key in jobs[:limit]:
+        entry=active[key];url=candidate_url(entry["title"])
+        if not url:continue
+        status,final=fetch(entry["code"],url);stats["attempted"]+=1
+        print(f"BSI product {entry['code']}: {status}",flush=True)
+        if status in ("HTTP 403","HTTP 429","HTTP 503"):
+            stats["throttled"]+=1;break
+        if status=="unavailable":
+            consecutive_errors+=1
+            if consecutive_errors>=3:break
+        else:consecutive_errors=0
+        if status=="current" and not safe_product(final):status="unsafe redirect"
+        state[key]={"title":entry["title"],"checked":today.isoformat(),"status":status,"url":final if safe_product(final) else ""}
+        if status=="current":
+            entry["link"]=final;stats["verified_current"]+=1
+        elif status in ("withdrawn","not-published") and safe_product(final):
+            active.pop(key);stats["excluded"]+=1
+            events.append({"designation":entry["code"],"status":status,"product_url":final})
+        else:stats["unresolved"]+=1
+        pause(2)
+    stats["direct_links"]=sum(safe_product(r["link"]) for r in active.values())
+    stats["search_fallbacks"]=len(active)-stats["direct_links"]
+    (out/"bsi-product-link-report.json").write_text(json.dumps({"statistics":dict(stats),"excluded":events},indent=2),encoding="utf-8")
+    return state,dict(stats)
+
 def relevant(row,scope):
     return scope=="all" or row["sector"].casefold()=="health and environment" or row["committee"].upper().startswith("CH/") or bool(LIFE.search(row["title"]))
 def parse_workbook(raw,expected=None):
@@ -116,9 +227,17 @@ def apply_month(active,entries,scope,edition,events,stats):
 def allowed_file(url):
     p=urlsplit(url)
     return p.scheme=="https" and p.hostname=="pages.bsigroup.com" and p.path.lower().endswith(".xlsx") and not p.username and not p.password
+def allowed_redirect(url):
+    # Salesforce Account Engagement documents that its public files redirect
+    # from the branded tracker domain to storage.pardot.com.
+    p=urlsplit(url)
+    return (p.scheme=="https" and p.hostname in {"pages.bsigroup.com","storage.pardot.com"}
+            and not p.username and not p.password and p.port in (None,443))
 class SafeRedirect(HTTPRedirectHandler):
     def redirect_request(self,req,fp,code,msg,headers,newurl):
-        if not allowed_file(newurl): raise ValueError("Workbook redirect outside authorized archive host")
+        if not allowed_redirect(newurl):
+            raise ValueError(f"Workbook redirect to unrecognized destination: {urlsplit(newurl).hostname}")
+        print(f"BSI workbook redirect: {urlsplit(req.full_url).hostname} -> {urlsplit(newurl).hostname}",flush=True)
         return super().redirect_request(req,fp,code,msg,headers,newurl)
 def download(url):
     if not allowed_file(url): raise ValueError("Not a public BSI archive Excel link")
@@ -126,6 +245,7 @@ def download(url):
     for attempt in range(3):
         try:
             with opener.open(Request(url,headers={"User-Agent":"StandardsSelector-BSI/1.0","Accept":"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/octet-stream"}),timeout=90) as r:
+                if not allowed_redirect(r.geturl()):raise ValueError("Unexpected final workbook host")
                 raw=r.read(15_000_001)
                 if not raw.startswith(b"PK") or len(raw)>15_000_000:raise ValueError("Download is not a supported Excel workbook")
                 return raw
@@ -186,8 +306,19 @@ def archive_links(start,out):
                 diagnostics["http_status"]=response.status if response else None
                 if not response or response.status>=400:raise ValueError(f"BSI archive unavailable: HTTP {response.status if response else '?'}")
                 page.get_by_role("heading",name="Update Standards Magazine",exact=True).wait_for(timeout=45000)
-                cookie=page.get_by_role("button",name="Reject Optional Cookies")
-                if cookie.count() and cookie.first.is_visible():cookie.first.click(timeout=5000)
+                cookie=page.get_by_role("button",name="Reject Optional Cookies",exact=True)
+                def dismiss_cookies(wait=False):
+                    from playwright.sync_api import TimeoutError as PlaywrightTimeout
+                    if wait:
+                        try: cookie.wait_for(state="visible",timeout=25000)
+                        except PlaywrightTimeout: pass
+                    if cookie.count() and cookie.is_visible():
+                        cookie.click(timeout=15000)
+                        cookie.wait_for(state="hidden",timeout=15000)
+                        diagnostics["cookie_banner_rejected"]=True
+                # The consent overlay is inserted asynchronously, often after the
+                # page title renders. Wait for it rather than racing its arrival.
+                dismiss_cookies(wait=True)
                 def read_urls():
                     return page.locator("a[href]").evaluate_all("(links) => links.map(a => a.getAttribute('href'))")
                 def scan():
@@ -205,6 +336,7 @@ def archive_links(start,out):
                     # Read hrefs, open the accordion only when needed, then wait for its DOM.
                     for attempt in range(2):
                         try:
+                            dismiss_cookies()
                             if button.get_attribute("aria-expanded")!="true":button.click(timeout=15000)
                         except Exception as exc:
                             info["click_error"]=str(exc)[:300]
@@ -244,7 +376,7 @@ def verify(out):
         expected=payload(db)
     with gzip.open(out/"search-index.json.gz","rt",encoding="utf-8") as f:
         if json.load(f)!=expected:raise ValueError("Fast-load index mismatch")
-def prepare(dbpath,out,active,first,last,scope):
+def prepare(dbpath,out,active,first,last,scope,link_state=None):
     rows={k:("BSI",v["code"],v["title"],"",v["link"],SOURCE) for k,v in active.items()}
     if not rows:raise ValueError("No relevant BSI publications; refusing empty replacement")
     stats=Counter(new=0,updated=0,removed=0,unchanged=0)
@@ -281,6 +413,12 @@ def prepare(dbpath,out,active,first,last,scope):
             if month_index(last)<month_index(prior_data["last"]):raise ValueError("Archive would roll back a previously applied edition")
             if prior_data["start"]!=first or prior_data["scope"]!=scope:raise ValueError("Existing BSI source configuration changed; review required")
         changed=stats["new"]+stats["updated"]+stats["removed"]
+        if link_state is not None:
+            encoded=json.dumps(link_state,ensure_ascii=False,sort_keys=True,separators=(",",":"))
+            previous_links=db.execute("SELECT value FROM metadata WHERE key=?",(LINK_KEY,)).fetchone()
+            if not previous_links or previous_links[0]!=encoded:
+                db.execute("INSERT OR REPLACE INTO metadata(key,value) VALUES(?,?)",(LINK_KEY,encoded))
+                changed=max(1,changed)
         if changed or not prior or prior[0]!=checkpoint:
             db.execute("INSERT OR REPLACE INTO metadata(key,value) VALUES('bsi_workbook_coverage',?)",(checkpoint,))
             db.execute("INSERT OR REPLACE INTO metadata(key,value) VALUES('exported_utc',?)",(dt.datetime.now(dt.timezone.utc).isoformat(),))
@@ -299,6 +437,7 @@ def main():
     p.add_argument("--start",default=os.environ.get("BSI_START_EDITION") or START)
     p.add_argument("--scope",choices=("lifescience","all"),default=os.environ.get("BSI_SCOPE") or SCOPE)
     p.add_argument("--verify-only",action="store_true")
+    p.add_argument("--link-limit",type=int,default=120,help="Maximum public product checks per online run; stops on 403/429")
     args=p.parse_args()
     if args.verify_only:verify(args.output);return
     out=args.output;out.mkdir(parents=True,exist_ok=True)
@@ -309,6 +448,8 @@ def main():
         month_index(args.start)
         with closing(sqlite3.connect(args.db.resolve().as_uri()+"?mode=ro",uri=True)) as src:
             result["existing"]=src.execute("SELECT COUNT(*) FROM standards WHERE source=?",(SOURCE,)).fetchone()[0]
+            saved_links=src.execute("SELECT value FROM metadata WHERE key=?",(LINK_KEY,)).fetchone()
+            cached_links=json.loads(saved_links[0]) if saved_links else {}
         files={}
         if args.input_xlsx:
             for path in args.input_xlsx:
@@ -328,15 +469,28 @@ def main():
         for period in periods:
             if args.input_xlsx:entries,sections=files[period]
             else:
-                _,entries,sections=parse_workbook(download(links[period]),period)
+                print(f"Downloading BSI workbook {period}...",flush=True)
+                try:
+                    _,entries,sections=parse_workbook(download(links[period]),period)
+                except Exception as exc:
+                    raise ValueError(f"BSI workbook {period}: {exc}") from exc
                 time.sleep(1)
             apply_month(active,entries,args.scope,period,events,stats)
             coverage.append({"edition":period,"source":links[period],"records":len(entries),"sections":sections,"active_after":len(active)})
             print(f"BSI {period}: {len(entries)} workbook rows; {len(active)} cumulative catalogue records",flush=True)
+            (out/"bsi-editions.json").write_text(json.dumps(coverage,indent=2),encoding="utf-8")
         (out/"bsi-editions.json").write_text(json.dumps(coverage,indent=2),encoding="utf-8")
         (out/"bsi-retirements.json").write_text(json.dumps(events,indent=2),encoding="utf-8")
+        if not args.input_xlsx:
+            link_state,link_stats=resolve_links(active,cached_links,out,max(0,min(args.link_limit,120)))
+            result["knowledge_links"]=link_stats
+        else:
+            # Offline preview does not visit the shop; previously validated links
+            # may still be reused. No legacy product metadata is imported.
+            link_state,link_stats=resolve_links(active,cached_links,out,0)
+            result["knowledge_links"]=link_stats
         result.update(found=len(active),first_edition=periods[0],last_edition=periods[-1],workbook_statistics=dict(stats))
-        changed,counts,existing=prepare(args.db,out,active,periods[0],periods[-1],args.scope)
+        changed,counts,existing=prepare(args.db,out,active,periods[0],periods[-1],args.scope,link_state)
         result.update(counts,status="validated workbook catalogue",existing=existing)
         report.update(eligible=True,changed=changed)
         (out/"approval.json").write_text(json.dumps({"source":SOURCE,"adapter_id":identity},sort_keys=True)+"\n",encoding="utf-8")
