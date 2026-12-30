@@ -1,6 +1,6 @@
 """Independent PICS updater; approval-gated publication."""
 from contextlib import closing
-import argparse, datetime as dt, gzip, hashlib, json, os, re, sqlite3, time
+import argparse, datetime as dt, gzip, hashlib, json, os, re, shutil, socket, sqlite3, subprocess, tempfile, time
 from pathlib import Path
 from urllib.parse import urljoin, urlsplit, urlunsplit
 from urllib.request import Request, urlopen, build_opener, HTTPRedirectHandler
@@ -24,18 +24,31 @@ def norm(url):
     return urlunsplit((p.scheme.lower(), p.netloc.lower(), p.path.rstrip("/"), p.query, ""))
 
 def fetch(url):
-    for attempt in range(3):
-        try:
-            req = Request(url, headers={"User-Agent":"StandardsSelector-CatalogueMonitor/1.0", "Accept":"text/html,application/xhtml+xml"})
-            with urlopen(req, timeout=25) as r:
-                if "html" not in r.headers.get("Content-Type", "").lower():
-                    raise ValueError("Expected HTML catalogue, not document content")
-                content = r.read(12_000_001)
-                if len(content)>12_000_000: raise ValueError("Catalogue too large")
-                return html.fromstring(content), r.geturl()
-        except Exception:
-            if attempt == 2: raise
-            time.sleep(2**attempt)
+    # PIC/S publishes both A and AAAA records. Prefer its normal IPv4 endpoint
+    # on the hosted runner: Python's combined error often hides the IPv4 error.
+    host=urlsplit(url).hostname
+    try:
+        ips=socket.getaddrinfo(host,443,socket.AF_INET,socket.SOCK_STREAM)
+        print('PIC/S DNS IPv4:',', '.join(sorted({x[4][0] for x in ips})),flush=True)
+    except OSError as exc:
+        print('PIC/S IPv4 DNS resolution:',exc,flush=True)
+    curl=shutil.which('curl') or shutil.which('curl.exe')
+    if curl:
+        with tempfile.TemporaryDirectory() as temp:
+            body=Path(temp)/'catalogue.html'
+            command=[curl,'--ipv4','--silent','--show-error','--fail','--location','--max-redirs','3','--proto','=https','--proto-redir','=https','--connect-timeout','12','--max-time','35','--max-filesize','12000000','--user-agent','StandardsSelector-CatalogueMonitor/1.0','--header','Accept: text/html,application/xhtml+xml','--output',str(body),'--write-out','%{http_code}\n%{url_effective}\n%{content_type}\n',url]
+            run=subprocess.run(command,capture_output=True,text=True,encoding='utf-8',errors='replace',timeout=45)
+            if run.returncode: raise OSError(f'IPv4 HTTPS request failed (curl {run.returncode}): {run.stderr.strip()} {run.stdout.strip()}')
+            status,final,ctype=run.stdout.strip().split('\n',2)
+            if status!='200' or 'html' not in ctype.lower() or body.stat().st_size>12_000_000: raise ValueError('Unexpected PIC/S IPv4 response: '+run.stdout.strip())
+            return html.fromstring(body.read_bytes()),final
+    # Standard HTTPS fallback for local computers without curl (not GitHub).
+    req=Request(url,headers={'User-Agent':'StandardsSelector-CatalogueMonitor/1.0','Accept':'text/html,application/xhtml+xml'})
+    with urlopen(req,timeout=25) as r:
+        if 'html' not in r.headers.get('Content-Type','').lower(): raise ValueError('Expected HTML catalogue')
+        content=r.read(12_000_001)
+        if len(content)>12_000_000: raise ValueError('Catalogue too large')
+        return html.fromstring(content),r.geturl()
 
 def links(tree, base, pattern):
     output={}
@@ -209,31 +222,58 @@ def pics_rows(tree, base, tab):
     if not rows: raise ValueError("Empty PIC/S "+tab+" table")
     return rows
 
-def extract_builtin(old):
-    results={}
-    for tab,suffix in (("All","?tri=all"),("Draft","?tri=draft"),("Archives","?tri=archives")):
+def read_tab(tab,suffix):
         for attempt in range(3):
             try:
                 tree,base=fetch(CATALOGUE+suffix)
                 if urlsplit(base).hostname not in ('picscheme.org','www.picscheme.org') or urlsplit(base).path.rstrip('/')!='/en/publications': raise ValueError('Unexpected PIC/S catalogue redirect')
                 if not any(clean(h.text_content()).casefold()=="publications" for h in tree.xpath("//h1")):
                     raise ValueError("PIC/S publications heading absent")
-                results[tab]=pics_rows(tree,base,tab)
-                print(f'PIC/S {tab}: {len(results[tab])} validated document links',flush=True)
-                break
+                rows=pics_rows(tree,base,tab)
+                print(f'PIC/S {tab}: {len(rows)} validated document links',flush=True)
+                return rows
             except Exception as exc:
                 print(f'PIC/S {tab} attempt {attempt+1}/3 failed: {exc}',flush=True)
                 if attempt==2: raise
                 time.sleep(3*(attempt+1))
+
+
+def excluded_title(row):
+    return bool(re.search(r"^(?:draft\b|concept paper\b)|\b(?:superseded|withdrawn|obsolete|archived)\b",row[2],re.I))
+
+
+def extract_builtin(old,mode='full'):
+    previous={norm(r[5]):r for r in old}
+    if mode=='latest':
+        latest=read_tab('Latest','?tri=date')
+        if len(latest)<5: raise ValueError('PIC/S Latest unexpectedly small')
+        chosen={k:r for k,r in latest.items() if not excluded_title(r)}
+        if not chosen: raise ValueError('No eligible latest documents')
+        # On an unchanged day only the small Latest page is needed. On a new
+        # or changed document, verify the separate status views before adding.
+        candidates={k:r for k,r in chosen.items() if k not in previous or (r[1],r[2])!=(previous[k][2],previous[k][3])}
+        excluded=set(latest)-set(chosen)
+        if candidates:
+            drafts=read_tab('Draft','?tri=draft'); archives=read_tab('Archives','?tri=archives')
+            if set(drafts)&set(archives): raise ValueError('PIC/S draft/archive tabs overlap')
+            excluded|=set(drafts)|set(archives)
+        merged={k:tuple(r[1:]) for k,r in previous.items()}
+        for key,row in candidates.items():
+            if key in excluded: continue
+            oldrow=previous.get(key)
+            if oldrow and oldrow[4]: row=(*row[:3],oldrow[4],*row[4:])
+            merged[key]=row
+        # A partial snapshot is never proof that absent records are obsolete.
+        return list(merged.values()),set(),False,{'mode':'latest','latest':len(latest),'eligible_latest':len(set(chosen)-excluded),'candidate_changes':len(set(candidates)-excluded),'catalogue_after':len(merged),'removals':'none; full refresh required'}
+    results={tab:read_tab(tab,suffix) for tab,suffix in (("All","?tri=all"),("Draft","?tri=draft"),("Archives","?tri=archives"))}
     full=results["All"]
     if len(full)<100: raise ValueError("PIC/S full catalogue incomplete")
     excluded=set(results["Draft"])|set(results["Archives"])
     if not excluded<=set(full) or set(results['Draft'])&set(results['Archives']): raise ValueError('PIC/S draft/archive tabs disagree with All; no publication')
     # Confirm explicit archive/draft lists; keep new documents only from the official public catalogue.
     active=[];inactive=set(excluded)
-    previous={norm(r[5]):r for r in old}
     for key,row in full.items():
-        if key in excluded or re.search(r"^(?:draft\b|concept paper\b)|\b(?:superseded|withdrawn|obsolete|archived)\b",row[2],re.I):
+        if key in excluded or excluded_title(row):
             inactive.add(key);continue
         oldrow=previous.get(key)
         if oldrow and oldrow[4]: row=(*row[:3],oldrow[4],*row[4:])
@@ -246,6 +286,7 @@ def main():
     p.add_argument("--db",type=Path,default=Path("public.sqlite3"))
     p.add_argument("--output",type=Path,required=True)
     p.add_argument("--verify-only",action="store_true")
+    p.add_argument("--mode",choices=('latest','full'),default='full')
     args=p.parse_args()
     if args.verify_only: verify(args.output);return
     args.output.mkdir(parents=True,exist_ok=True)
@@ -262,8 +303,9 @@ def main():
         if feed:
             rows,inactive=parse_feed(feed_json(feed)); match_designation=False
         elif BUILTIN!="not-configured":
-            rows,inactive,match_designation,evidence=extract_builtin(old)
+            rows,inactive,match_designation,evidence=extract_builtin(old,args.mode)
             result['catalogue_counts']=evidence
+            result['mode']=adapter+' - '+args.mode
         else:
             # Landing-page discovery is never proof of complete and current coverage.
             try:
