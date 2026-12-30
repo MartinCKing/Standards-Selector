@@ -1,0 +1,1495 @@
+{
+  "format": 1,
+  "source": "Standards_CSA.csv",
+  "source_url": "https://store.csastandards.org/store/health-care-and-well-being/",
+  "total": 207,
+  "page_size": 100,
+  "pages": [
+    {
+      "page": 1,
+      "total": 207,
+      "page_size": 100,
+      "selected_filters": [
+        "status_en:Active"
+      ],
+      "newest_only": false,
+      "captured_at": "2026-12-30T12:05:35.416Z",
+      "records": [
+        {
+          "designation": "CAN/CSA-C22.2 NO. 1010.2.041-96 (R2004)",
+          "title": "CAN/CSA-C22.2 NO. 1010.2.041-96 (R2004) - Safety Requirements for Electrical Equipment for Measurement, Control and Laboratory Use - Part 2-041: Particular Requirements for Autoclaves Using Steam for the Treatment of Medical Materials, and for Laboratory Processes (Adopted IEC 1010-2-041:1995, first edition, 1995-12)",
+          "link": "https://store.csastandards.org/store/product/CAN-CSA-C22.2%20NO.%201010.2.041-96/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CAN/CSA-C22.2 NO. 60601-2-38-03 (R2007)",
+          "title": "Medical electrical equipment - Part 2: Particular requirements for the safety of electrically operated hospital beds (Adopted CEI/IEC 601-2-38:1996, 1st edition, 1996-10, including amendment 1:1999)",
+          "link": "https://store.csastandards.org/store/product/CAN-CSA-C22.2%20NO.%2060601-2-38-03/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CAN/CSA-ISO 11137-3:17 (R2022)",
+          "title": "Sterilization of health care products - Radiation - Part 3: Guidance on dosimetric aspects of development, validation and routine control (Adopted ISO 11137-3:2017, second edition, 2017-06)",
+          "link": "https://store.csastandards.org/store/product/CAN-CSA-ISO%2011137-3%3A17/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CAN/CSA-ISO 11138-1:17 (R2022)",
+          "title": "Sterilization of health care products - Biological indicators - Part 1: General requirements (Adopted ISO 11138-1:2017, third edition, 2017-03)",
+          "link": "https://store.csastandards.org/store/product/CAN-CSA-ISO%2011138-1%3A17/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CAN/CSA-ISO 11138-2:17 (R2022)",
+          "title": "Sterilization of health care products - Biological indicators - Part 2: Biological indicators for ethylene oxide sterilization processes (Adopted ISO 11138-2:2017, third edition, 2017-03)",
+          "link": "https://store.csastandards.org/store/product/CAN-CSA-ISO%2011138-2%3A17/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CAN/CSA-ISO 11138-3:17 (R2022)",
+          "title": "Sterilization of health care products - Biological indicators - Part 3: Biological indicators for moist heat sterilization processes (Adopted ISO 11138-3:2017, third edition, 2017-03)",
+          "link": "https://store.csastandards.org/store/product/CAN-CSA-ISO%2011138-3%3A17/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CAN/CSA-ISO 11138-4:17 (R2022)",
+          "title": "Sterilization of health care products - Biological indicators - Part 4: Biological indicators for dry heat sterilization (Adopted ISO 11138-4:2017, second edition, 2017-03)",
+          "link": "https://store.csastandards.org/store/product/CAN-CSA-ISO%2011138-4%3A17/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CAN/CSA-ISO 11140-3:18 (R2023)",
+          "title": "Sterilization of health care products — Chemical indicators — Part 3: Class 2 indicator systems for use in the Bowie and Dick-type steam penetration test (Adopted ISO 11140-3:2007, second edition, 2007-03-15, including technical corrigendum 1:2007)",
+          "link": "https://store.csastandards.org/store/product/CAN-CSA-ISO%2011140-3%3A18/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CAN/CSA-ISO 11140-4:18 (R2023)",
+          "title": "Sterilization of health care products — Chemical indicators — Part 4: Class 2 indicators as an alternative to the Bowie and Dick-type test for detection of steam penetration (Adopted ISO 11140-4:2007, second edition, 2007-03-15)",
+          "link": "https://store.csastandards.org/store/product/CAN-CSA-ISO%2011140-4%3A18/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CAN/CSA-ISO 11140-5:18 (R2023)",
+          "title": "Sterilization of health care products — Chemical indicators — Part 5: Class 2 indicators for Bowie and Dick-type air removal tests (Adopted ISO 11140-5:2007, second edition, 2007-03-15)",
+          "link": "https://store.csastandards.org/store/product/CAN-CSA-ISO%2011140-5%3A18/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CAN/CSA-ISO 15883-6:17 (R2022)",
+          "title": "Washer-disinfectors - Part 6: Requirements and tests for washer-disinfectors employing thermal disinfection for non-invasive, non-critical medical devices and healthcare equipment (Adopted ISO 15883-6:2011, first edition, 2011-04-15)",
+          "link": "https://store.csastandards.org/store/product/CAN-CSA-ISO%2015883-6%3A17/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CAN/CSA-ISO 5356-2:18 (R2023)",
+          "title": "Anaesthetic and respiratory equipment — Conical connectors — Part 2: Screw-threaded weight-bearing connectors (Adopted ISO 5356-2:2012, third edition, 2012-11-15)",
+          "link": "https://store.csastandards.org/store/product/CAN-CSA-ISO%205356-2%3A18/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CAN/CSA-ISO 5356-2:18 (R2023)/A1:26",
+          "title": "Amendment 1:2026 to CAN/CSA-ISO 5356-2:18, Anaesthetic and respiratory equipment - Conical connectors - Part 2: Screw-threaded weight-bearing connectors (Adopted amendment 1:2019 to ISO 5356-2:2012)",
+          "link": "https://store.csastandards.org/store/product/CAN-CSA-ISO_5356-2%3A18-R2023-A1%3A26/",
+          "type": "Amendments, Redlines, Supplementary",
+          "status": "active"
+        },
+        {
+          "designation": "CAN/CSA-ISO 5366:18 (R2023)",
+          "title": "Anaesthetic and respiratory equipment — Tracheostomy tubes and connectors (Adopted ISO 5366:2016, first edition, 2016-10-01)",
+          "link": "https://store.csastandards.org/store/product/CAN-CSA-ISO%205366%3A18/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CAN/CSA-ISO IWA 18:17 (R2022)",
+          "title": "Framework for integrated community-based life-long health and care services in aged societies (Adopted ISO International Workshop Agreement 18:2016, first edition, 2016-06-15)",
+          "link": "https://store.csastandards.org/store/product/CAN-CSA-ISO%20IWA%2018%3A17/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CAN/CSA-Z10651-5-08 (R2023)",
+          "title": "Lung ventilators for medical use - Particular requirements for basic safety and essential performance - Part 5: Gas-powered emergency resuscitators (Adopted ISO 10651-5:2006, first edition, 2006-02-01, with Canadian deviations)",
+          "link": "https://store.csastandards.org/store/product/CAN-CSA-Z10651-5-08/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CAN/CSA-Z1630-17 (R2022)",
+          "title": "Community paramedicine: Framework for program development",
+          "link": "https://store.csastandards.org/store/product/CAN-CSA-Z1630-17/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CAN/CSA-Z23747:18 (R2023)",
+          "title": "Anaesthetic and respiratory equipment - Peak expiratory flow meters for the assessment of pulmonary function in spontaneously breathing humans (Adopted ISO 23747:2015, second edition, 2015-08-01, with Canadian deviations)",
+          "link": "https://store.csastandards.org/store/product/CAN-CSA-Z23747%3A18/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CAN/CSA-Z264.1-02 (R2026)",
+          "title": "Spacers and holding chambers for use with metered-dose inhalers",
+          "link": "https://store.csastandards.org/store/product/CAN-CSA-Z264.1-02/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CAN/CSA-Z900.1:22",
+          "title": "Cells, tissues, and organs for transplantation: General requirements",
+          "link": "https://store.csastandards.org/store/product/CAN-CSA-Z900.1%3A22/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CAN/CSA-Z900.2.1-17 (R2022)",
+          "title": "Tissues for assisted reproduction",
+          "link": "https://store.csastandards.org/store/product/CAN-CSA-Z900.2.1-17/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CAN/CSA-Z900.2.2:22",
+          "title": "Tissues for transplantation",
+          "link": "https://store.csastandards.org/store/product/CAN-CSA-Z900.2.2%3A22/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CAN/CSA-Z900.2.3:22",
+          "title": "Perfusable organs for transplantation",
+          "link": "https://store.csastandards.org/store/product/CAN-CSA-Z900.2.3%3A22/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CAN/CSA-Z900.2.4:22",
+          "title": "Ocular tissues for transplantation",
+          "link": "https://store.csastandards.org/store/product/CAN-CSA-Z900.2.4%3A22/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CAN/CSA-Z900.2.5:22",
+          "title": "Lymphohematopoietic cells for transplantation",
+          "link": "https://store.csastandards.org/store/product/CAN-CSA-Z900.2.5%3A22/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CAN/CSA-Z902:25",
+          "title": "Blood and blood components",
+          "link": "https://store.csastandards.org/store/product/CAN-CSA-Z902%3A25/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CSA 15189HB:25",
+          "title": "The ISO 15189:2022 handbook: A practical guide for implementing the ISO 15189:2022 Standard for medical laboratories",
+          "link": "https://store.csastandards.org/store/product/CSA_15189HB%3A25/",
+          "type": "Support Materials",
+          "status": "active"
+        },
+        {
+          "designation": "CSA B480:02 (R2022)",
+          "title": "Customer Service Standard for People with Disabilities (Developed in partnership with the Government of Ontario)",
+          "link": "https://store.csastandards.org/store/product/B480-02/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CSA B480:02 (R2022) (LARGE PRINT)",
+          "title": "Customer Service Standard for People with Disabilities (Developed in partnership with the Government of Ontario)",
+          "link": "https://store.csastandards.org/store/product/B480-02-LARGE%20PRINT/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CSA B659:08 (R2022)",
+          "title": "Inclusive design for an aging population",
+          "link": "https://store.csastandards.org/store/product/CAN-CSA-B659-08/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CSA CEI/IEC 62304:14 (R2024)",
+          "title": "Medical device software - Software life cycle processes (Adopted CEI/IEC 62304:2006, 1st edition, 2006-05)",
+          "link": "https://store.csastandards.org/store/product/CAN-CSA-IEC-IEC%2062304%3A14/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CSA CEI/IEC 62304:14/A1:18 (R2024)",
+          "title": "Amendment 1:2018 to CSA CEI/IEC 62304:14, Medical device software - Software life cycle processes (Adopted amendment 1:2015 to CEI/IEC 62304:2006, 1st edition, 2006-05)",
+          "link": "https://store.csastandards.org/store/product/CAN-CSA-IEC-IEC%2062304A%3A14/",
+          "type": "Amendments, Redlines, Supplementary",
+          "status": "active"
+        },
+        {
+          "designation": "CSA IEC 62366-1:15 (R2025)",
+          "title": "Medical devices - Part 1: Application of usability engineering to medical devices (Adopted IEC 62366-1:2015, 1st edition, 2015-02)",
+          "link": "https://store.csastandards.org/store/product/CAN-CSA-IEC%2062366-1%3A15/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CSA IEC 62366-1:15 + A1:21 (CONSOLIDATED) (R2025)",
+          "title": "Medical devices - Part 1: Application of usability engineering to medical devices (Adopted IEC 62366-1:2015, edition 1:2015 consolidated with amendment 1:2020)",
+          "link": "https://store.csastandards.org/store/product/CSA%20IEC%2062366-1%3A15%20_R2020_%20plus%20A1%3A21%20_CONSOLIDATED_/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CSA IEC 62366-1:15/A1:21 (2025)",
+          "title": "Amendment 1:2021 to CSA IEC 62366-1:15, Medical devices - Part 1: Application of usability engineering to medical devices (Adopted Amendment 1:2020 to IEC 62366-1:2015)",
+          "link": "https://store.csastandards.org/store/product/CSA%20IEC%2062366-1A%3A15/",
+          "type": "Amendments, Redlines, Supplementary",
+          "status": "active"
+        },
+        {
+          "designation": "CSA ISO 10079-1:24",
+          "title": "Medical suction equipment - Part 1: Electrically powered suction equipment (Adopted ISO 10079-1:2022, fourth edition, 2022-03)",
+          "link": "https://store.csastandards.org/store/product/CSA_ISO_10079-1%3A24/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CSA ISO 10079-2:24",
+          "title": "Medical suction equipment - Part 2: Manually powered suction equipment (Adopted ISO 10079-2:2022, fourth edition, 2022-03)",
+          "link": "https://store.csastandards.org/store/product/CSA_ISO-10079-2%3A24/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CSA ISO 10079-3:24",
+          "title": "Medical suction equipment - Part 3: Suction equipment powered from a vacuum or positive pressure gas source (Adopted ISO 10079-3:2024, fourth edition, 2022-03)",
+          "link": "https://store.csastandards.org/store/product/CSA_ISO_10079-3%3A24/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CSA ISO 11137-1:26",
+          "title": "Sterilization of health care products — Radiation — Part 1: Requirements for the development, validation and routine control of a sterilization process for medical devices (Adopted ISO 11137-1:2025, second edition, 2025-04)",
+          "link": "https://store.csastandards.org/store/product/CSA_ISO_11137-1%3A26/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CSA ISO 11137-2:16 (R2026)",
+          "title": "Sterilization of health care products - Radiation - Part 2: Establishing the sterilization dose (Adopted ISO 11137-2:2013, third edition, 2013-06-01)",
+          "link": "https://store.csastandards.org/store/product/CAN-CSA-ISO%2011137-2%3A16/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CSA ISO 11139:19 (R2024)",
+          "title": "Sterilization of health care products — Vocabulary of terms used in sterilization and related equipment and process standards (Adopted ISO 11139:2018, first edition, 2018-08)",
+          "link": "https://store.csastandards.org/store/product/CSA%20ISO%2011139%3A19/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CSA ISO 11139:19 (R2024)/A1:25",
+          "title": "Amendment 1:2025 to CSA ISO 11139:19, Sterilization of health care products — Vocabulary of terms used in sterilization and related equipment and process standards (Adopted amendment 1:2024 to ISO 11139:2018)",
+          "link": "https://store.csastandards.org/store/product/CSA_ISO_11139%3A19-A1%3A25/",
+          "type": "Amendments, Redlines, Supplementary",
+          "status": "active"
+        },
+        {
+          "designation": "CSA ISO 11140-1:16 (R2026)",
+          "title": "Sterilization of health care products - Chemical indicators - Part 1: General requirements (Adopted ISO 11140-1:2014, third edition, 2014-11-01)",
+          "link": "https://store.csastandards.org/store/product/CAN-CSA-ISO%2011140-1%3A16/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CSA ISO 11195:19 (R2024)",
+          "title": "Gas mixers for medical use - Stand-alone gas mixers (Adopted ISO 11195:2018, second edition, 2018-01)",
+          "link": "https://store.csastandards.org/store/product/CSA%20ISO%2011195%3A19/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CSA ISO 11607-1:21 (R2026)",
+          "title": "Packaging for terminally sterilized medical devices — Part 1: Requirements for materials, sterile barrier systems and packaging systems (Adopted ISO 11607-1:2019, second edition, 2019-02)",
+          "link": "https://store.csastandards.org/store/product/CSA%20ISO%2011607-1%3A21/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CSA ISO 11607-2:21 (R2026)",
+          "title": "Packaging for terminally sterilized medical devices — Part 2: Validation requirements for forming, sealing and assembly processes (Adopted ISO 11607-2:2019, second edition, 2019-02)",
+          "link": "https://store.csastandards.org/store/product/CSA%20ISO%2011607-2%3A21/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CSA ISO 11712:24",
+          "title": "Anaesthetic and respiratory equipment - Supralaryngeal airways and connectors (Adopted ISO 11712:2023, second edition, 2023-11)",
+          "link": "https://store.csastandards.org/store/product/CSA_ISO_11712%3A24/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CSA ISO 11737-1:19 (R2024)",
+          "title": "Sterilization of health care products — Microbiological methods — Part 1: Determination of a population of microorganisms on products (Adopted ISO 11737-1:2018, third edition, 2018-01)",
+          "link": "https://store.csastandards.org/store/product/CSA%20ISO%2011737-1%3A19/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CSA ISO 11737-1:19/A1:23 (R2024)",
+          "title": "Amendment 1:2023 to CSA ISO 11737-1:19, Sterilization of health care products — Microbiological methods — Part 1: Determination of a population of microorganisms on products (Adopted amendment 1:2021 to ISO 11737-1:2018)",
+          "link": "https://store.csastandards.org/store/product/CSA_ISO%2011737-1%3A19_A1%3A23/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CSA ISO 11737-2:21 (R2026)",
+          "title": "Sterilization of health care products — Microbiological methods — Part 2: Tests of sterility performed in the definition, validation and maintenance of a sterilization process (Adopted ISO 11737-2:2019, third edition, 2019-12)",
+          "link": "https://store.csastandards.org/store/product/CSA%20ISO%2011737-2%3A21/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CSA ISO 11737-3:26",
+          "title": "Sterilization of health care products — Microbiological methods — Part 3: Bacterial endotoxin testing (Adopted ISO 11737-3:2023, first edition, 2023-06)",
+          "link": "https://store.csastandards.org/store/product/CSA_ISO_11737-3%3A26/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CSA ISO 13485:16 (R2021)",
+          "title": "Medical devices - Quality management systems - Requirements for regulatory purposes (Adopted ISO 13485:2016, third edition, 2016-03-01)",
+          "link": "https://store.csastandards.org/store/product/CAN-CSA-ISO%2013485%3A16/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CSA ISO 14937:11 (R2026)",
+          "title": "Sterilization of health care products - General requirements for characterization of a sterilizing agent and the development, validation and routine control of a sterilization process for medical devices (Adopted ISO 14937:2009, second edition, 2009-10-15)",
+          "link": "https://store.csastandards.org/store/product/CAN-CSA-ISO%2014937%3A11/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CSA ISO 14971:21 (R2026)",
+          "title": "Medical devices – Application of risk management to medical devices (Adopted ISO 14971:2019, third edition, 2019-12)",
+          "link": "https://store.csastandards.org/store/product/CSA%20ISO%2014971%3A21/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CSA ISO 15190:21 (R2025)",
+          "title": "Medical laboratories - Requirements for safety (Adopted ISO 15190:2020, second edition, 2020-02)",
+          "link": "https://store.csastandards.org/store/product/CSA%20ISO%2015190%3A21/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CSA ISO 15197:15 (R2025)",
+          "title": "In vitro diagnostic test systems - Requirements for blood-glucose monitoring systems for self-testing in managing diabetes mellitus (Adopted ISO 15197:2013, second edition, 2013-05-15)",
+          "link": "https://store.csastandards.org/store/product/CAN-CSA-ISO%2015197%3A15/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CSA ISO 15882:09 (R2023)",
+          "title": "Sterilization of health care products - Chemical indicators - Guidance for selection, use and interpretation of results (Adopted ISO 15882:2008, second edition, 2008-09-01)",
+          "link": "https://store.csastandards.org/store/product/CAN-CSA-Z15882-09/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CSA ISO 15883-2:26",
+          "title": "Washer-disinfectors — Part 2: Requirements and tests for washer-disinfectors employing thermal disinfection for critical and semi-critical medical devices (Adopted ISO 15883-2:2024, second edition, 2024-11)",
+          "link": "https://store.csastandards.org/store/product/CSA_ISO_15883-2%3A26/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CSA ISO 15883-3:26",
+          "title": "Washer-disinfectors - Part 3: Requirements and tests for washer-disinfectors employing thermal disinfection for human waste containers (Adopted ISO 15883-3:2024, second edition, 2024-11)",
+          "link": "https://store.csastandards.org/store/product/CSA_ISO_15883-3%3A26/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CSA ISO 15883-4:19 (R2024)",
+          "title": "Washer-disinfectors — Part 4: Requirements and tests for washer-disinfectors employing chemical disinfection for thermolabile endoscopes (Adopted ISO 15883-4:2018, second edition, 2018-11)",
+          "link": "https://store.csastandards.org/store/product/CSA%20ISO%2015883-4%3A19/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CSA ISO 15883-5:23",
+          "title": "Washer-disinfectors — Part 5: Performance requirements and test method criteria for demonstrating cleaning efficacy (Adopted ISO 15883-5:2021, first edition, 2021-07)",
+          "link": "https://store.csastandards.org/store/product/CSA_ISO_15883-5%3A23/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CSA ISO 15883-7:26",
+          "title": "Washer-disinfectors — Part 7: Requirements and tests for washer-disinfectors employing chemical disinfection for non-critical thermolabile medical devices and health care equipment (Adopted ISO 15883-7:2025, second edition, 2025-03)",
+          "link": "https://store.csastandards.org/store/product/CSA_ISO_15883-7%3A26/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CSA ISO 16628:24",
+          "title": "Anaesthetic and respiratory equipment — Tracheobronchial tubes (Adopted ISO 16628:2022, second edition, 2022-06)",
+          "link": "https://store.csastandards.org/store/product/CSA_ISO_16628%3A24/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CSA ISO 17664-1:23",
+          "title": "Processing of health care products — Information to be provided by the medical device manufacturer for the processing of medical devices — Part 1: Critical and semi-critical medical devices (Adopted ISO 17664-1:2021, first edition, 2021-07)",
+          "link": "https://store.csastandards.org/store/product/CSA_ISO_17664-1%3A23/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CSA ISO 17664-2:23",
+          "title": "Processing of health care products — Information to be provided by the medical device manufacturer for the processing of medical devices — Part 2: Non-critical medical devices (Adopted ISO 17664-2:2021, first edition, 2021-02)",
+          "link": "https://store.csastandards.org/store/product/CSA_ISO_17664-2%3A23/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CSA ISO 17665:25",
+          "title": "Sterilization of health care products — Moist heat — Requirements for the development, validation and routine control of a sterilization process for medical devices (Adopted ISO 17665:2024, first edition, 2024-03)",
+          "link": "https://store.csastandards.org/store/product/CSA_ISO_17665%3A25/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CSA ISO 18835:19 (R2024)",
+          "title": "Inhalational anaesthesia systems — Draw-over anaesthetic systems (Adopted ISO 18835:2015, first edition, 2015-04-01)",
+          "link": "https://store.csastandards.org/store/product/CSA%20ISO%2018835%3A19/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CSA ISO 19223:19 (R2024)",
+          "title": "Lung ventilators and related equipment — Vocabulary and semantics (Adopted ISO 19223:2019, first edition, 2019-07)",
+          "link": "https://store.csastandards.org/store/product/CSA%20ISO%2019223%3A19/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CSA ISO 20166-1:22",
+          "title": "Molecular in vitro diagnostic examinations — Specifications for pre-examination processes for formalin-fixed and paraffin-embedded (FFPE) tissue — Part 1: Isolated RNA (Adopted ISO 20166-1:2018, first edition, 2018-12)",
+          "link": "https://store.csastandards.org/store/product/CSA%20ISO%2020166-1%3A22/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CSA ISO 20166-2:22",
+          "title": "Molecular in vitro diagnostic examinations — Specifications for pre-examination processes for formalin-fixed and paraffin-embedded (FFPE) tissue — Part 2: Isolated proteins (Adopted ISO 20166-2:2018, first edition, 2018-12)",
+          "link": "https://store.csastandards.org/store/product/CSA%20ISO%2020166-2%3A22/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CSA ISO 20166-3:22",
+          "title": "Molecular in vitro diagnostic examinations — Specifications for pre-examination processes for formalin-fixed and paraffin-embedded (FFPE) tissue — Part 3: Isolated DNA (Adopted ISO 20166-3:2018, first edition, 2018-12)",
+          "link": "https://store.csastandards.org/store/product/CSA%20ISO%2020166-3%3A22/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CSA ISO 20166-4:22",
+          "title": "Molecular in vitro diagnostic examinations — Specifications for pre-examination processes for formalin-fixed and paraffin-embedded (FFPE) tissue — Part 4: In situ detection techniques (Adopted ISO 20166-4:2021, first edition, 2021-07)",
+          "link": "https://store.csastandards.org/store/product/CSA%20ISO%2020166-4%3A22/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CSA ISO 20186-1:22",
+          "title": "Molecular in vitro diagnostic examinations — Specifications for pre-examination processes for venous whole blood — Part 1: Isolated cellular RNA (Adopted ISO 20186-1:2019, first edition, 2019-02)",
+          "link": "https://store.csastandards.org/store/product/CSA%20ISO%2020186-1%3A22/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CSA ISO 20186-2:22",
+          "title": "Molecular in vitro diagnostic examinations — Specifications for pre-examination processes for venous whole blood — Part 2: Isolated genomic DNA (Adopted ISO 20186-2:2019, first edition, 2019-02)",
+          "link": "https://store.csastandards.org/store/product/CSA%20ISO%2020186-2%3A22/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CSA ISO 20186-3:22",
+          "title": "Molecular in vitro diagnostic examinations — Specifications for pre-examination processes for venous whole blood — Part 3: Isolated circulating cell free DNA from plasma (Adopted ISO 20186-3:2019, first edition, 2019-09)",
+          "link": "https://store.csastandards.org/store/product/CSA%20ISO%2020186-3%3A22/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CSA ISO 20658:24",
+          "title": "Requirements for the collection and transport of samples for medical laboratory examinations (Adopted ISO 20658:2023, first edition, 2023-05)",
+          "link": "https://store.csastandards.org/store/product/CSA_ISO_20658%3A24/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CSA ISO 22367:21 (R2026)",
+          "title": "Medical laboratories — Application of risk management to medical laboratories (Adopted ISO 22367:2020, first edition, 2020-02)",
+          "link": "https://store.csastandards.org/store/product/CSA%20ISO%2022367%3A21/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CSA ISO 22441:26",
+          "title": "Sterilization of health care products — Low temperature vaporized hydrogen peroxide — Requirements for the development, validation and routine control of a sterilization process for medical devices (Adopted ISO 22441:2022, first edition, 2022-08)",
+          "link": "https://store.csastandards.org/store/product/CSA_ISO_22441%3A26/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CSA ISO 23328-1:04 (R2024)",
+          "title": "Breathing system filters for anaesthetic and respiratory use - Part 1: Salt test method to assess filtration performance (Adopted ISO 23328-1:2003, first edition, 2003-08-15)",
+          "link": "https://store.csastandards.org/store/product/CAN-CSA-Z23328-1-04/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CSA ISO 23328-2:03 (R2023)",
+          "title": "Breathing system filters for anaesthetic and respiratory use - Part 2: Non-filtration aspects (Adopted ISO 23328-2:2002, first edition, 2002-10-15)",
+          "link": "https://store.csastandards.org/store/product/CAN-CSA-Z23328-2-03/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CSA ISO 27427:24",
+          "title": "Anaesthetic and respiratory equipment - Nebulizing systems and components (Adopted ISO 27427:2023, fourth edition, 2023-07)",
+          "link": "https://store.csastandards.org/store/product/CSA_ISO_27427%3A24/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CSA ISO 5356-1:15 (R2025)",
+          "title": "Anaesthetic and respiratory equipment — Conical connectors — Part 1: Cones and sockets (Adopted ISO 5356-1:2015, fourth edition, 2015-03-15)",
+          "link": "https://store.csastandards.org/store/product/CAN-CSA-ISO%205356-1%3A15/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CSA ISO 5360:16 (R2026)",
+          "title": "Anaesthetic vaporizers - Agent-specific filling systems (Adopted ISO 5360:2016, fourth edition, 2016-02-15)",
+          "link": "https://store.csastandards.org/store/product/CAN-CSA-ISO%205360%3A16/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CSA ISO 5361:24",
+          "title": "Anaesthetic and respiratory equipment — Tracheal tubes and connectors (Adopted ISO 5361:2023, fourth edition, 2023-01; corrected version; 2023-11)",
+          "link": "https://store.csastandards.org/store/product/CSA_ISO_5361%3A24/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CSA ISO 5362:26",
+          "title": "Anaesthetic and respiratory equipment – Anaesthetic reservoir bags (Adopted ISO 5362:2024, fifth edition, 2024-07)",
+          "link": "https://store.csastandards.org/store/product/CSA_ISO_5362%3A26/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CSA ISO 5364:16 (R2026)",
+          "title": "Anaesthetic and respiratory equipment - Oropharyngeal airways (Adopted ISO 5364:2016, fifth edition, 2016-09-01)",
+          "link": "https://store.csastandards.org/store/product/CAN-CSA-ISO%205364%3A16/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CSA ISO 5367:19 (R2024)",
+          "title": "Anaesthetic and respiratory equipment — Breathing sets and connectors (Adopted ISO 5367:2014, fifth edition, 2014-10-15)",
+          "link": "https://store.csastandards.org/store/product/CSA%20ISO%205367%3A19/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CSA ISO 5649:26",
+          "title": "Medical laboratories — Concepts and specifications for the design, development, implementation and use of laboratory-developed tests (Adopted ISO 5649:2024, first edition, 2024-11)",
+          "link": "https://store.csastandards.org/store/product/CSA_ISO_5649%3A26/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CSA ISO 81060-2:19 (R2024)",
+          "title": "Non-invasive sphygmomanometers - Part 2: Clinical investigation of automated measurement type (Adopted ISO 81060-2:2018, third edition, 2018-11)",
+          "link": "https://store.csastandards.org/store/product/CSA%20ISO%2081060-2%3A19/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CSA ISO 8637-1:21 (R2026)",
+          "title": "Extracorporeal systems for blood purification — Part 1: Haemodialysers, haemodiafilters, haemofilters and haemoconcentrators (Adopted ISO 8637-1:2017, first edition, 2017-11)",
+          "link": "https://store.csastandards.org/store/product/CSA%20ISO%208637-1%3A21/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CSA ISO 8637-2:21 (R2026)",
+          "title": "Extracorporeal systems for blood purification — Part 2: Extracorporeal blood circuit for haemodialysers, haemodiafilters and haemofilters (Adopted ISO 8637-2:2018, first edition, 2018-07)",
+          "link": "https://store.csastandards.org/store/product/CSA%20ISO%208637-2%3A21/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CSA ISO 8836:20 (R2025)",
+          "title": "Suction catheters for use in the respiratory tract (Adopted ISO 8836:2019, fifth edition, 2019-12)",
+          "link": "https://store.csastandards.org/store/product/CSA%20ISO%208836%3A20/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CSA ISO/TR 13154:19 (R2024)",
+          "title": "Medical electrical equipment — Deployment, implementation and operational guidelines for identifying febrile humans using a screening thermograph (Adopted ISO/TR 13154:2017, second edition, 2017-03)",
+          "link": "https://store.csastandards.org/store/product/CSA%20ISO-TR%2013154%3A19/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CSA ISO/TR 24971:21 (R2026)",
+          "title": "Medical devices — Guidance on the application of ISO 14971 (Adopted ISO/TR 24971:2020, second edition, 2020-06)",
+          "link": "https://store.csastandards.org/store/product/CSA%20ISO-TR%2024971%3A21/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CSA ISO/TS 11137-4:21 (R2026)",
+          "title": "Sterilization of health care products — Radiation — Part 4: Guidance on process control (Adopted ISO technical specification 11137-4:2020, first edition, 2020-06)",
+          "link": "https://store.csastandards.org/store/product/CSA%20ISO-TS%2011137-4%3A21/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CSA ISO/TS 16775:23",
+          "title": "Packaging for terminally sterilized medical devices — Guidance on the application of ISO 11607-1 and ISO 11607-2 (Adopted ISO Technical Specification 16775:2021, second edition, 2021-11)",
+          "link": "https://store.csastandards.org/store/product/CSA_ISO_TS_16775%3A23/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CSA ISO/TS 20914:20 (R2025)",
+          "title": "Medical laboratories — Practice guidance for the estimation of measurement uncertainty (Adopted ISO technical specification 20914:2019, first edition, 2019-07)",
+          "link": "https://store.csastandards.org/store/product/CSA%20ISO-TS%2020914%3A20/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CSA ISO/TS 22583:26",
+          "title": "Requirements and recommendations for supervisors and operators of point-of-care testing (POCT) equipment (Adopted ISO Technical Specification 22583:2024, second edition, 2024-09)",
+          "link": "https://store.csastandards.org/store/product/CSA_ISO_TS_22583%3A26/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CSA ISO/TS 23824:26",
+          "title": "Medical laboratories — Guidance on application of ISO 15189 in anatomic pathology (Adopted ISO Technical Specification 23824:2024, first edition, 2024-05)",
+          "link": "https://store.csastandards.org/store/product/CSA_ISO_TS_23824%3A26/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CSA Z10524-1:19 (R2024)",
+          "title": "Pressure regulators for use with medical gases - Part 1: Pressure regulators and pressure regulators with flow-metering devices (Adopted ISO 10524-1:2018, second edition, 2018-01, with Canadian deviations)",
+          "link": "https://store.csastandards.org/store/product/CSA%20Z10524-1%3A19/",
+          "type": "Codes and Standards",
+          "status": "active"
+        }
+      ]
+    },
+    {
+      "page": 2,
+      "total": 207,
+      "page_size": 100,
+      "selected_filters": [
+        "status_en:Active"
+      ],
+      "newest_only": false,
+      "captured_at": "2026-12-30T12:05:48.725Z",
+      "records": [
+        {
+          "designation": "CSA Z10524-1:19 (R2024)/A1:26",
+          "title": "Amendment 1:2026 to CSA Z10524-1:19, Pressure regulators for use with medical gases - Part 1: Pressure regulators and pressure regulators with flow-metering devices (Adopted amendment 1:2023 to ISO 10524-1:2018, with Canadian deviations)",
+          "link": "https://store.csastandards.org/store/product/CSA_Z10524-1%3A19_A1%3A26/",
+          "type": "Amendments, Redlines, Supplementary",
+          "status": "active"
+        },
+        {
+          "designation": "CSA Z10524-2:19 (R2024)",
+          "title": "Pressure regulators for use with medical gases - Part 2: Manifold and line pressure regulators (Adopted ISO 10524-2:2018, second edition, 2018-01, with Canadian deviations)",
+          "link": "https://store.csastandards.org/store/product/CSA%20Z10524-2%3A19/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CSA Z10524-3:19 (R2024)",
+          "title": "Pressure regulators for use with medical gases - Part 3: Pressure regulators integrated with cylinder valves (Adopted ISO 10524-3:2019, second edition, 2019-01, with Canadian deviations)",
+          "link": "https://store.csastandards.org/store/product/CSA%20Z10524-3%3A19/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CSA Z10524-4:12 (R2022)",
+          "title": "Pressure regulators for use with medical gases - Part 4: Low-pressure regulators (Adopted ISO 10524-4:2008, first edition, 2008-06-01, with Canadian deviations)",
+          "link": "https://store.csastandards.org/store/product/CAN-CSA-Z10524-4%3A12/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CSA Z10535.1:15 (R2025)",
+          "title": "Hoists for the transfer of disabled persons — Requirements and test methods (Adopted ISO 10535:2006, second edition, 2006-12-15, with Canadian deviations)",
+          "link": "https://store.csastandards.org/store/product/CAN-CSA-Z10535.1%3A15/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CSA Z10535.2:17 (R2025)",
+          "title": "Lifts for the transfer of persons - Installation, use, and maintenance",
+          "link": "https://store.csastandards.org/store/product/Z10535.2-17/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CSA Z10651-4:24",
+          "title": "Lung ventilators — Part 4: Particular requirements for user- powered resuscitators (Adopted ISO 10651-4:2023, second edition, 2023-03, with Canadian deviations)",
+          "link": "https://store.csastandards.org/store/product/CSA_Z10651-4%3A24/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CSA Z11135:15 (R2025)",
+          "title": "Sterilization of health-care products — Ethylene oxide — Requirements for the development, validation and routine control of a sterilization process for medical devices (Adopted ISO 11135:2014, second edition, 2014-07-15)",
+          "link": "https://store.csastandards.org/store/product/CAN-CSA-Z11135%3A15/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CSA Z11138-7:21 (R2026)",
+          "title": "Sterilization of health care products — Biological indicators — Part 7: Guidance for the selection, use and interpretation of results (Adopted ISO 11138-7:2019, with Canadian deviations)",
+          "link": "https://store.csastandards.org/store/product/CSA%20Z11138-7%3A21/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CSA Z15001:12 (R2022)",
+          "title": "Anaesthetic and respiratory equipment - Compatibility with oxygen (Adopted ISO 15001:2010, second edition, 2010-06-01, with Canadian deviations)",
+          "link": "https://store.csastandards.org/store/product/CAN-CSA-Z15001%3A12/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CSA Z15002:12 (R2022)",
+          "title": "Flow-metering devices for connection to terminal units of medical gas pipeline systems (Adopted ISO 15002:2008, second edition, 2008-07-01, with Canadian deviations)",
+          "link": "https://store.csastandards.org/store/product/CAN-CSA-Z15002%3A12/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CSA Z15883-1:26",
+          "title": "Washer-disinfectors — Part 1: General requirements, terms and definitions and tests (Adopted ISO 15883-1:2024, second edition, 2024-10, with Canadian deviations)",
+          "link": "https://store.csastandards.org/store/product/CSA_Z15883-1%3A26/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CSA Z1635:22",
+          "title": "Functional requirements and core data set for a Canadian paramedic information system (CPIS)",
+          "link": "https://store.csastandards.org/store/product/CSA%20Z1635%3A22/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CSA Z1650:21 (R2025)",
+          "title": "Paramedic response to the opioid crisis: Education and training across the treatment and care continuum in out-of-hospital and community settings",
+          "link": "https://store.csastandards.org/store/product/CSA%20Z1650%3A21/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CSA Z16571:26",
+          "title": "Systems for evacuation of plume generated by medical devices (Adopted ISO 16571:2024, second edition, 2024-03, with Canadian deviations)",
+          "link": "https://store.csastandards.org/store/product/CSA_Z16571%3A26/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CSA Z16686:20 (R2024)",
+          "title": "Osteopathic healthcare provision (Adopted CEN EN 16686:2015, first edition, 2015-07, with Canadian deviations)",
+          "link": "https://store.csastandards.org/store/product/CSA%20Z16686%3A20/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CSA Z168.5.6:96 (R2026)",
+          "title": "Expired-air pulmonary resuscitators",
+          "link": "https://store.csastandards.org/store/product/CAN-CSA-Z168.5.6-96/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CSA Z17510:15 (R2025)",
+          "title": "Medical devices — Sleep apnoea breathing therapy — Masks and application accessories (Adopted ISO 17510:2015, first edition, 2015-08-01, with Canadian deviations)",
+          "link": "https://store.csastandards.org/store/product/CAN-CSA-Z17510%3A15/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CSA Z18777:08 (R2023)",
+          "title": "Transportable liquid oxygen systems for medical use - Particular requirements (Adopted ISO 18777:2005, first edition, 2005-02-15, with Canadian deviations)",
+          "link": "https://store.csastandards.org/store/product/CAN-CSA-Z18777-08/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CSA Z18778:24",
+          "title": "Respiratory equipment — Particular requirements for basic safety and essential performance of infant cardiorespiratory monitors (Adopted ISO 18778:2022, second edition, 2022-06, with Canadian deviations)",
+          "link": "https://store.csastandards.org/store/product/CSA_Z18778%3A24/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CSA Z2000:26",
+          "title": "Dementia-inclusive home and community care",
+          "link": "https://store.csastandards.org/store/product/CSA_Z2000%3A26/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CSA Z2003:20 (R2025)",
+          "title": "Mental health and well-being for post-secondary students",
+          "link": "https://store.csastandards.org/store/product/CSA%20Z2003%3A20/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CSA Z2004:24",
+          "title": "Mental health and well-being in long-term care (LTC) and assisted living (AL) settings",
+          "link": "https://store.csastandards.org/store/product/CSA_Z2004%3A24/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CSA Z2202:25",
+          "title": "Technology in home and community care settings",
+          "link": "https://store.csastandards.org/store/product/CSA_Z2202%3A25/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CSA Z23500-1:26",
+          "title": "Preparation and quality management of fluids for haemodialysis and related therapies - Part 1: General requirements (Adopted ISO 23500-1:2024, second edition, 2024-08, with Canadian deviations)",
+          "link": "https://store.csastandards.org/store/product/CSA_Z23500-1%3A26/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CSA Z23500-2:26",
+          "title": "Preparation and quality management of fluids for haemodialysis and related therapies — Part 2: Water treatment equipment for haemodialysis applications and related therapies (Adopted ISO 23500-2:2024, second edition, 2024-07, with Canadian deviations)",
+          "link": "https://store.csastandards.org/store/product/CSA_Z23500-2%3A26/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CSA Z23500-3:26",
+          "title": "Preparation and quality management of fluids for haemodialysis and related therapies — Part 3: Water for haemodialysis and related therapies (Adopted ISO 23500-3:2024, second edition, 2024-04, with Canadian deviations)",
+          "link": "https://store.csastandards.org/store/product/CSA_Z23500-3%3A26/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CSA Z23500-4:26",
+          "title": "Preparation and quality management of fluids for haemodialysis and related therapies — Part 4: Concentrates for haemodialysis and related therapies (Adopted ISO 23500-4:2024, second edition, 2024-04, with Canadian deviations)",
+          "link": "https://store.csastandards.org/store/product/CSA_Z23500-4%3A26/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CSA Z23500-5:26",
+          "title": "Preparation and quality management of fluids for haemodialysis and related therapies — Part 5: Quality of dialysis fluid for haemodialysis and related therapies (Adopted ISO 23500-5:2024, second edition, 2024-04, with Canadian deviations)",
+          "link": "https://store.csastandards.org/store/product/CSA_Z23500-5%3A26/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CSA Z23500:26 PACKAGE",
+          "title": "Consists of CSA Z23500-1:26, Preparation and quality management of fluids for haemodialysis and related therapies - Part 1: General requirements (Adopted ISO 23500-1:2024, second edition, 2024-08, with Canadian deviations); CSA Z23500-2:26, Preparation and quality management of fluids for haemodialysis and related therapies — Part 2: Water treatment equipment for haemodialysis applications and related therapies (Adopted ISO 23500-2:2024, second edition, 2024-07, with Canadian deviations); CSA Z23500-3:26, Preparation and quality management of fluids for haemodialysis and related therapies — Part 3: Water for haemodialysis and related therapies (Adopted ISO 23500-3:2024, second edition, 2024-04, with Canadian deviations); CSA Z23500-4:26, Preparation and quality management of fluids for haemodialysis and related therapies — Part 4: Concentrates for haemodialysis and related therapies (Adopted ISO 23500-4:2024, second edition, 2024-04, with Canadian deviations); CSA Z23500-5:26, Preparation and quality management of fluids for haemodialysis and related therapies — Part 5: Quality of dialysis fluid for haemodialysis and related therapies (Adopted ISO 23500-5:2024, second edition, 2024-04, with Canadian deviations)",
+          "link": "https://store.csastandards.org/store/product/CSA_Z23500%3A26_%20PACKAGE/",
+          "type": "Bundles",
+          "status": "active"
+        },
+        {
+          "designation": "CSA Z262.0:26",
+          "title": "Protective equipment for use in ice hockey — General requirements (Adopted ISO 10256-1;2024, second edition, 2024-07, with Canadian deviations)",
+          "link": "https://store.csastandards.org/store/product/CSA_Z262.0%3A26/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CSA Z262.1:26",
+          "title": "Protective equipment for use in ice hockey — Head protectors for skaters (Adopted ISO 10256-2:2024, second edition, 2024-07, with Canadian deviations)",
+          "link": "https://store.csastandards.org/store/product/Z262.1%3A26/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CSA Z262.2:26",
+          "title": "Protective equipment for use in ice hockey — Face and eye protectors for skaters (Adopted ISO 10256-3:2024, second edition, 2024-07, with Canadian deviations)",
+          "link": "https://store.csastandards.org/store/product/CSA_Z262.2%3A26/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CSA Z262.3:26",
+          "title": "Protective equipment for use in ice hockey — Head and face protectors for goalkeepers (Adopted ISO 10256-4:2024, second edition, 2024-07, with Canadian deviations)",
+          "link": "https://store.csastandards.org/store/product/CSA_Z262.3%3A26/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CSA Z262.5:15 (R2025)",
+          "title": "Face protectors for use in ringette",
+          "link": "https://store.csastandards.org/store/product/Z262.5-15/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CSA Z262.6:14 (R2025)",
+          "title": "Specifications for facially featured headforms",
+          "link": "https://store.csastandards.org/store/product/Z262.6-14/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CSA Z262.8:15 (R2025)",
+          "title": "Face protectors for use in lacrosse",
+          "link": "https://store.csastandards.org/store/product/Z262.8-15/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CSA Z305.12:26",
+          "title": "Safe storage, handling, and use of portable oxygen systems in residential buildings and health care facilities",
+          "link": "https://store.csastandards.org/store/product/CSA_Z305.12-26/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CSA Z305.8:03 (R2023)",
+          "title": "Medical supply units",
+          "link": "https://store.csastandards.org/store/product/CAN-CSA-Z305.8-03/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CSA Z314:23",
+          "title": "Canadian medical device reprocessing in all health care settings",
+          "link": "https://store.csastandards.org/store/product/CSA%20Z314%3A23/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CSA Z316.5:25",
+          "title": "Fume hoods and associated exhaust systems",
+          "link": "https://store.csastandards.org/store/product/CSA_Z316.5%3A25/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CSA Z316.6:20 (R2025)",
+          "title": "Sharps injury protection - Requirements and test methods - Sharps containers (Adopted ISO 23907-2:2019, first edition, 2019-11, with Canadian deviations)",
+          "link": "https://store.csastandards.org/store/product/CSA%20Z316.6%3A20/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CSA Z316.8:18 (R2023)",
+          "title": "Requirements for the design, development, and validation of laboratory-developed tests used for the screening, diagnosis, and management of clinical conditions",
+          "link": "https://store.csastandards.org/store/product/Z316.8-18/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CSA Z317.10:21 (R2026)",
+          "title": "Handling of health care waste materials",
+          "link": "https://store.csastandards.org/store/product/CSA%20Z317.10%3A21/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CSA Z317.11:17 (R2025)",
+          "title": "Area measurement for health care facilities",
+          "link": "https://store.csastandards.org/store/product/Z317.11-17/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CSA Z317.12:25",
+          "title": "Cleaning and disinfecting of health care facilities",
+          "link": "https://store.csastandards.org/store/product/CSA_Z317.12%3A25/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CSA Z317.13:22",
+          "title": "Infection control during construction, renovation, and maintenance of health care facilities",
+          "link": "https://store.csastandards.org/store/product/CSA%20Z317.13%3A22/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CSA Z317.14:25",
+          "title": "Wayfinding for health care facilities",
+          "link": "https://store.csastandards.org/store/product/CSA_Z317.14%3A25/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CSA Z317.1:26",
+          "title": "Special requirements for plumbing installations in health care facilities",
+          "link": "https://store.csastandards.org/store/product/CSA_Z317.1%3A26/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CSA Z317.2:24",
+          "title": "Special requirements for heating, ventilation, and air-conditioning (HVAC) systems in health care facilities",
+          "link": "https://store.csastandards.org/store/product/CSA_Z317.2%3A24/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CSA Z317.5:26",
+          "title": "Illumination design in health care facilities",
+          "link": "https://store.csastandards.org/store/product/Z317.5%3A26/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CSA Z325:20 (R2024)",
+          "title": "Hip protectors",
+          "link": "https://store.csastandards.org/store/product/CSA%20Z325%3A20/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CSA Z32:21 (R2026)",
+          "title": "Electrical safety and essential electrical systems in health care facilities",
+          "link": "https://store.csastandards.org/store/product/CSA%20Z32%3A21/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CSA Z364.5:22",
+          "title": "Safe installation and operation of haemodialysis and peritoneal dialysis in a home setting",
+          "link": "https://store.csastandards.org/store/product/CSA%20Z364.5%3A22/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CSA Z364.6:23",
+          "title": "Quality management for kidney dialysis providers",
+          "link": "https://store.csastandards.org/store/product/CSA%20Z364.6%3A23/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CSA Z5359:16 (R2025)",
+          "title": "Anaesthetic and respiratory equipment — Low-pressure hose assemblies for use with medical gases, medical vacuum, medical support gases, and anaesthetic gas scavenging systems (Adopted ISO 5359:2014, fourth edition, 2014-10-01, with Canadian deviations)",
+          "link": "https://store.csastandards.org/store/product/CAN-CSA-Z5359%3A16/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CSA Z5359:16/A1:19 (R2025)",
+          "title": "Amendment 1:2019 to CSA Z5359:16, Anaesthetic and respiratory equipment — Low-pressure hose assemblies for use with medical gases, medical vacuum, medical support gases, and anaesthetic gas scavenging systems (Adopted amendment 1:2017 to ISO 5359:2014)",
+          "link": "https://store.csastandards.org/store/product/CAN-CSA-Z5359A%3A16/",
+          "type": "Amendments, Redlines, Supplementary",
+          "status": "active"
+        },
+        {
+          "designation": "CSA Z614:20 (R2025)",
+          "title": "Children’s playground equipment and surfacing",
+          "link": "https://store.csastandards.org/store/product/CSA%20Z614%3A20/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CSA Z614:20 (R2025) Standard and Redline",
+          "title": "Children’s playground equipment and surfacing",
+          "link": "https://store.csastandards.org/store/product/CSA%20Z614%3A20%20Standard%20and%20Redline/",
+          "type": "Amendments, Redlines, Supplementary",
+          "status": "active"
+        },
+        {
+          "designation": "CSA Z630:19 (R2024)",
+          "title": "Barbecue grill brushes",
+          "link": "https://store.csastandards.org/store/product/CSA%20Z630%3A19/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CSA Z7001:24",
+          "title": "Safe use of energy-based medical and surgical devices in health care",
+          "link": "https://store.csastandards.org/store/product/CSA_Z7001%3A24/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CSA Z7396.1:22",
+          "title": "Medical gas pipeline systems - Part 1: Pipelines for medical gases, medical vacuum, medical support gases, and anaesthetic gas scavenging systems",
+          "link": "https://store.csastandards.org/store/product/CSA%20Z7396.1%3A22/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CSA Z76.1:21 (R2026)",
+          "title": "Reclosable child-resistant packages",
+          "link": "https://store.csastandards.org/store/product/CSA%20Z76.1%3A21/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CSA Z8000:24",
+          "title": "Canadian health care facilities",
+          "link": "https://store.csastandards.org/store/product/CSA_Z8000%3A24/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CSA Z8001:26",
+          "title": "Special requirements for commissioning of health care facilities",
+          "link": "https://store.csastandards.org/store/product/CSA_Z8001%3A26/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CSA Z8002:25",
+          "title": "Operation and maintenance of health care facilities",
+          "link": "https://store.csastandards.org/store/product/CSA_Z8002%3A25/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CSA Z8003:25",
+          "title": "Health care facility design studies and post-occupancy evaluation",
+          "link": "https://store.csastandards.org/store/product/CSA_Z8003%3A25/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CSA Z8004:22",
+          "title": "Long-term care home operations and infection prevention and control",
+          "link": "https://store.csastandards.org/store/product/CSA%20Z8004%3A22/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CSA Z8005:24",
+          "title": "Special requirements for digital infrastructure and digital health care technologies in Canadian health care facilities",
+          "link": "https://store.csastandards.org/store/product/CSA_Z8005%3A24/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CSA Z8008:26",
+          "title": "Assessments of health care facilities, services, and building systems",
+          "link": "https://store.csastandards.org/store/product/CSA_Z8008%3A26/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CSA Z9170-1:19 (R2024)",
+          "title": "Terminal units for medical gas pipeline systems - Part 1: Terminal units for use with compressed medical gases, vacuum, and anaesthetic gas scavenging systems (Adopted ISO 9170-1:2017, third edition, 2017-07, with Canadian deviations)",
+          "link": "https://store.csastandards.org/store/product/CSA%20Z9170-1%3A19/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CSA Z9360-1:07 (R2022)",
+          "title": "Anaesthetic and respiratory equipment - Heat and moisture exchangers (HMEs) for humidifying respired gases in humans - Part 1: HMEs for use with minimum tidal volumes of 250 ml (Adopted ISO 9360-1:2000, first edition, 2000-03-15, with Canadian deviations)",
+          "link": "https://store.csastandards.org/store/product/CAN-CSA-Z9360-1-07/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CSA Z9360-2:07 (R2022)",
+          "title": "Anaesthetic and respiratory equipment - Heat and moisture exchangers (HMEs) for humidifying respired gases in humans - Part 2: HMEs for use with tracheostomized patients having minimum tidal volumes of 250 ml (Adopted ISO 9360-2:2001, first edition, 2001-04-15, with Canadian deviations)",
+          "link": "https://store.csastandards.org/store/product/CAN-CSA-Z9360-2-07/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CSA/ASC B651.2:25",
+          "title": "Accessible design for self-service interactive devices including automated banking machines",
+          "link": "https://store.csastandards.org/store/product/CSA-ASC_B651.2%3A25/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CSA/ASC B651:23",
+          "title": "Accessible design for the built environment",
+          "link": "https://store.csastandards.org/store/product/CSA-ASC%20B651%3A23/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "CSA/ASC B652:23",
+          "title": "Accessible dwellings",
+          "link": "https://store.csastandards.org/store/product/CSA-ASC%20B652%3A23/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "Certified Medical Device Reprocessing Supervisor (CMDRS) Personnel Certification",
+          "title": "Application and examination for CMDRS personnel certification",
+          "link": "https://store.csastandards.org/store/product/2705166/",
+          "type": "Personnel Certification",
+          "status": "active"
+        },
+        {
+          "designation": "Certified Medical Device Reprocessing Technician (CMDRT) Personnel Certification",
+          "title": "Application and examination for CMDRT personnel certification",
+          "link": "https://store.csastandards.org/store/product/2703373/",
+          "type": "Personnel Certification",
+          "status": "active"
+        },
+        {
+          "designation": "Cleaning and Disinfecting of Health Care Facilities",
+          "title": "Based on the CSA Z317.12:25, Cleaning and disinfecting of health care facilities standard",
+          "link": "https://store.csastandards.org/store/product/40000027/",
+          "type": "Training",
+          "status": "active"
+        },
+        {
+          "designation": "Complete CSA Collection",
+          "title": "All CSA standards, handbooks, guidelines, and commentaries",
+          "link": "https://store.csastandards.org/store/product/sh-2700046/",
+          "type": "Collections",
+          "status": "active"
+        },
+        {
+          "designation": "Complete CSA Collection (No Nuclear)",
+          "title": "All CSA standards, handbooks, guidelines, and commentaries (excluding nuclear)",
+          "link": "https://store.csastandards.org/store/product/sh-2704207/",
+          "type": "Collections",
+          "status": "active"
+        },
+        {
+          "designation": "Complete Health Care Collection",
+          "title": "All CSA standards for the safety and efficiency of health care buildings, services, and systems",
+          "link": "https://store.csastandards.org/store/product/sh-2700013/",
+          "type": "Collections",
+          "status": "active"
+        },
+        {
+          "designation": "Foundations of Standards Literacy",
+          "title": "Using standards to access best practices, guidelines, and minimum requirements when required",
+          "link": "https://store.csastandards.org/store/product/2430979ol/",
+          "type": "Training",
+          "status": "active"
+        },
+        {
+          "designation": "General Medical Gas Systems Online Self-Paced Training",
+          "title": "Based on CSA Z7396.1:22, Medical gas pipeline systems - Part 1",
+          "link": "https://store.csastandards.org/store/product/2431201ol/",
+          "type": "Training",
+          "status": "active"
+        },
+        {
+          "designation": "Hospital Facilities (Building) Systems Collection",
+          "title": "Standards for the overall safety of health care facilities",
+          "link": "https://store.csastandards.org/store/product/sh-2703034/",
+          "type": "Collections",
+          "status": "active"
+        },
+        {
+          "designation": "Indoor Air Quality - The Role of HVAC Systems in Health Care Facilities",
+          "title": "Understanding the role and requirements of HVAC systems in health care facilities",
+          "link": "https://store.csastandards.org/store/product/40000014/",
+          "type": "Training",
+          "status": "active"
+        },
+        {
+          "designation": "Infection Control: Part 1 – Fundamentals",
+          "title": "During Construction, Renovation and Maintenance of Health Care Facilities",
+          "link": "https://store.csastandards.org/store/product/50032000/",
+          "type": "Training",
+          "status": "active"
+        },
+        {
+          "designation": "Infection Control: Part 2 – Effective Implementation and Practical Applications",
+          "title": "During Construction, Renovation and Maintenance of Health Care Facilities",
+          "link": "https://store.csastandards.org/store/product/50031999/",
+          "type": "Training",
+          "status": "active"
+        },
+        {
+          "designation": "Infection Prevention and Control in Long-term Care Homes",
+          "title": "Based on the CSA Z8004:22, Long-term care home operations and infection prevention and control standard",
+          "link": "https://store.csastandards.org/store/product/40000001/",
+          "type": "Training",
+          "status": "active"
+        },
+        {
+          "designation": "MDR of Critical Foot Care Devices and Non-critical Equipment in Health Care",
+          "title": "Understanding requirements for Canadian MDR of foot care devices and non-critical equipment in community health care settings according to CSA Z314:23",
+          "link": "https://store.csastandards.org/store/product/2430811ol/",
+          "type": "Training",
+          "status": "active"
+        },
+        {
+          "designation": "Medical Device Reprocessing in Community Health Care Settings",
+          "title": "Understanding requirements for Canadian medical device reprocessing in community health care settings according to CSA Z314:23",
+          "link": "https://store.csastandards.org/store/product/2430808ol/",
+          "type": "Training",
+          "status": "active"
+        },
+        {
+          "designation": "Medical Device Reprocessing in Dental Health Care Settings",
+          "title": "Understanding requirements for Canadian MDR in dental health care settings according to CSA Z314:23",
+          "link": "https://store.csastandards.org/store/product/2430809ol/",
+          "type": "Training",
+          "status": "active"
+        },
+        {
+          "designation": "Medical Device Reprocessing of Flexible Endoscopes in Community Health Care",
+          "title": "Understanding requirements for Canadian MDR of flexible endoscopes in community health care settings according to CSA Z314:23",
+          "link": "https://store.csastandards.org/store/product/2430810ol/",
+          "type": "Training",
+          "status": "active"
+        },
+        {
+          "designation": "Medical Gas Piping Installer Certification",
+          "title": "Certifies Journeyperson and Apprentice pipe trades workers on piping installations during hospital construction.",
+          "link": "https://store.csastandards.org/store/product/2422072_pc/",
+          "type": "Personnel Certification",
+          "status": "active"
+        },
+        {
+          "designation": "ORNAC 17th edition - 2025",
+          "title": "Guidelines for Perioperative Practice in Canada",
+          "link": "https://store.csastandards.org/store/product/ORNAC-2025/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "Operations, Management, and Maintenance of Long-Term Care Homes",
+          "title": "Based on the CSA Z8004:22, Long-term care home operations and infection prevention and control standard",
+          "link": "https://store.csastandards.org/store/product/2430578ol/",
+          "type": "Training",
+          "status": "active"
+        },
+        {
+          "designation": "PLUS 1173 (1st ed. pub. 2012)",
+          "title": "PLUS 1173 (1st ed. pub. 2012) - Guide to the selection and use of sterilization indicators",
+          "link": "https://store.csastandards.org/store/product/PLUS%201173/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "Person Centred Care in Long-Term Care Homes",
+          "title": "Self-Paced Online Training - Based on the CSA Z8004:22, Long-term care home operations and infection prevention and control standard",
+          "link": "https://store.csastandards.org/store/product/2430579ol/",
+          "type": "Training",
+          "status": "active"
+        },
+        {
+          "designation": "Preparing Infection Control Plan for Health Care Construction Projects Workshop",
+          "title": "Applying the New Construction Requirements of CSA Z317.13:22",
+          "link": "https://store.csastandards.org/store/product/40000000/",
+          "type": "Training",
+          "status": "active"
+        },
+        {
+          "designation": "Qualified Medical Gas Operator Training",
+          "title": "Based on CSA Z7396.1:22, Medical gas pipeline systems - Part 1",
+          "link": "https://store.csastandards.org/store/product/40000010/",
+          "type": "Training",
+          "status": "active"
+        }
+      ]
+    },
+    {
+      "page": 3,
+      "total": 207,
+      "page_size": 100,
+      "selected_filters": [
+        "status_en:Active"
+      ],
+      "newest_only": false,
+      "captured_at": "2026-12-30T12:05:59.206Z",
+      "records": [
+        {
+          "designation": "Qualified Medical Gas Service Technician Training",
+          "title": "Based on CSA Z7396.1:22, Medical gas pipeline systems - Part 1",
+          "link": "https://store.csastandards.org/store/product/40000019/",
+          "type": "Training",
+          "status": "active"
+        },
+        {
+          "designation": "Sterilization/Infection Control Collection",
+          "title": "Standards for safe and effective sterilization procedures within health care facilities",
+          "link": "https://store.csastandards.org/store/product/sh-2703035/",
+          "type": "Collections",
+          "status": "active"
+        },
+        {
+          "designation": "Z305.0-13",
+          "title": "Z305.0-13 - Safety of personnel in perioperative environments",
+          "link": "https://store.csastandards.org/store/product/Z305.0-13/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "Z7000-18 (R2023)",
+          "title": "General requirements for quality management and safety in perioperative settings",
+          "link": "https://store.csastandards.org/store/product/Z7000-18/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "Z7396.1-09",
+          "title": "Medical gas pipeline systems - Part 1: Pipelines for medical gases and vacuum",
+          "link": "https://store.csastandards.org/store/product/Z7396.1-09/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "Z7396.1-12",
+          "title": "Medical gas pipeline systems - Part 1: Pipelines for medical gases, medical vacuum, medical support gases, and anaesthetic gas scavenging systems",
+          "link": "https://store.csastandards.org/store/product/Z7396.1-12/",
+          "type": "Codes and Standards",
+          "status": "active"
+        },
+        {
+          "designation": "Z7396.1-17 (R2022)",
+          "title": "Medical gas pipeline systems - Part 1: Pipelines for medical gases, medical vacuum, medical support gases, and anaesthetic gas scavenging systems",
+          "link": "https://store.csastandards.org/store/product/Z7396.1-17/",
+          "type": "Codes and Standards",
+          "status": "active"
+        }
+      ]
+    }
+  ],
+  "captured_at": "2026-12-30T12:05:59.206Z"
+}
