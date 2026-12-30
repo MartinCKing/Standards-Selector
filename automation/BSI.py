@@ -136,38 +136,102 @@ def download(url):
             if attempt==2: raise
             time.sleep(10*(attempt+1))
 
-def archive_links(start):
+# Exact 2026 workbook links observed in the publisher's public archive.
+# These are a documented seed, not guessed URLs. New editions must be
+# discovered from the official archive page.
+KNOWN_2026 = {
+    "2026-01": "https://pages.bsigroup.com/l/35972/2026-01-11/3t9kbdd/35972/1768128381Q9p3sPZr/Update_Standards_JANUARY_2026_Edition.xlsx",
+    "2026-02": "https://pages.bsigroup.com/l/35972/2026-01-28/3t9llqd/35972/1769618310Hk1ALA4N/Update_Standards_FEBRUARY_2026_Edition.xlsx",
+    "2026-03": "https://pages.bsigroup.com/l/35972/2026-02-26/3t9qf53/35972/1772114260fRw5dgiG/Update_Standards_MARCH_2026_Edition.xlsx",
+    "2026-04": "https://pages.bsigroup.com/l/35972/2026-03-26/3t9ssj7/35972/177453468556dcZGry/Update_Standards_APRIL_2026_Edition.xlsx",
+    "2026-05": "https://pages.bsigroup.com/l/35972/2026-05-01/3t9wnfb/35972/17776213943lCGgnyq/Update_Standards_MAY_2026_Edition.xlsx",
+    "2026-06": "https://pages.bsigroup.com/l/35972/2026-05-27/3t9yg9m/35972/17798780425iKcSSgj/Update_Standards_JUNE_2026_Edition.xlsx",
+    "2026-07": "https://pages.bsigroup.com/l/35972/2026-07-10/3tb2v6y/35972/1783686488QMFkI5lJ/Update_Standards_JULY_2026_Edition.xlsx",
+    "2026-08": "https://pages.bsigroup.com/l/35972/2026-07-28/3tb3ylp/35972/1785248144iHCeKe9z/Update_Standards_AUGUST_2026_Edition.xlsx",
+    "2026-09": "https://pages.bsigroup.com/l/35972/2026-08-31/3tb5zsw/35972/1788172071ughT8nOC/Update_Standards_SEPTEMBER_2026_Edition.xlsx",
+    "2026-10": "https://pages.bsigroup.com/l/35972/2026-09-29/3tb84bn/35972/17906906813cz2pFr9/Update_Standards_OCTOBER_2026_Edition.xlsx",
+    "2026-11": "https://pages.bsigroup.com/l/35972/2026-10-29/3tbbn52/35972/1793273799E8ZV2M0T/Update_Standards_NOVEMBER_2026_Edition.xlsx",
+    "2026-12": "https://pages.bsigroup.com/l/35972/2026-11-26/3tbdymm/35972/1795689644BmvneyEC/Update_Standards_DECEMBER_2026_Edition.xlsx",
+}
+def workbook_link_period(url):
+    url=(url or "").strip()
+    if not allowed_file(url):return None
+    match=re.search(r"/Update[_ -]Standards[_ -]([A-Za-z]+)[_ -](20\d{2})[_ -]Edition\.xlsx$",urlsplit(url).path,re.I)
+    if not match or match[1].upper() not in MONTHS:return None
+    return f"{match[2]}-{MONTHS[match[1].upper()]:02d}"
+
+def merge_archive_urls(target,urls,start,final):
+    count=0
+    for url in urls:
+        url=(url or "").strip()
+        period=workbook_link_period(url)
+        if not period or not month_index(start)<=month_index(period)<=final:continue
+        if period in target and target[period]!=url:raise ValueError(f"Conflicting public archive links for {period}")
+        target[period]=url;count+=1
+    return count
+
+def archive_links(start,out):
     from playwright.sync_api import sync_playwright
     today=dt.date.today()
     final=month_index(f"{today.year}-{today.month:02d}")+1
-    links={}
-    with sync_playwright() as pw:
-        browser=pw.chromium.launch(headless=True)
-        try:
-            page=browser.new_page()
-            response=page.goto(ARCHIVE,wait_until="domcontentloaded",timeout=90000)
-            if not response or response.status>=400: raise ValueError(f"BSI archive unavailable: HTTP {response.status if response else '?'}")
-            page.get_by_role("heading",name="Update Standards Magazine",exact=True).wait_for(timeout=45000)
-            cookie=page.get_by_role("button",name="Reject Optional Cookies")
-            if cookie.count() and cookie.first.is_visible(): cookie.first.click(timeout=5000)
-            for year in range(int(start[:4]),final//12+1):
-                button=page.get_by_role("button",name=f"Update Standards Magazine {year} Editions",exact=True)
-                if not button.count():continue
-                button.click(timeout=15000)
-                matches=page.get_by_role("link",name=re.compile(r"^[A-Za-z]+ "+str(year)+r" \(Excel\)$"))
-                if year<=today.year:
-                    matches.first.wait_for(timeout=20000)
-                for a in matches.all():
-                    label=clean(a.inner_text()); match=re.fullmatch(r"([A-Za-z]+) (20\d{2}) \(Excel\)",label)
-                    if not match or match[1].upper() not in MONTHS: continue
-                    period=f"{match[2]}-{MONTHS[match[1].upper()]:02d}"
-                    if not month_index(start)<=month_index(period)<=final: continue
-                    url=(a.get_attribute("href") or "").strip()
-                    if not allowed_file(url): raise ValueError(f"Unexpected Excel URL for {period}")
-                    if period in links and links[period]!=url: raise ValueError(f"Conflicting archive links for {period}")
-                    links[period]=url
-        finally: browser.close()
-    return links
+    seeds={k:v for k,v in KNOWN_2026.items() if month_index(start)<=month_index(k)<=final}
+    live={}; diagnostics={"archive":ARCHIVE,"seed_editions":sorted(seeds),"years":[]}
+    error=None
+    try:
+        with sync_playwright() as pw:
+            browser=pw.chromium.launch(headless=True)
+            try:
+                page=browser.new_page()
+                response=page.goto(ARCHIVE,wait_until="domcontentloaded",timeout=90000)
+                diagnostics["http_status"]=response.status if response else None
+                if not response or response.status>=400:raise ValueError(f"BSI archive unavailable: HTTP {response.status if response else '?'}")
+                page.get_by_role("heading",name="Update Standards Magazine",exact=True).wait_for(timeout=45000)
+                cookie=page.get_by_role("button",name="Reject Optional Cookies")
+                if cookie.count() and cookie.first.is_visible():cookie.first.click(timeout=5000)
+                def read_urls():
+                    return page.locator("a[href]").evaluate_all("(links) => links.map(a => a.getAttribute('href'))")
+                def scan():
+                    merge_archive_urls(live,read_urls(),start,final)
+                scan()
+                for year in range(int(start[:4]),final//12+1):
+                    button=page.get_by_role("button",name=f"Update Standards Magazine {year} Editions",exact=True)
+                    info={"year":year,"button_found":bool(button.count())}
+                    diagnostics["years"].append(info)
+                    if not button.count():continue
+                    before=[k for k in live if k.startswith(str(year)+"-")]
+                    info["links_before"]=len(before)
+                    if len(before)==12:continue
+                    # Some render paths mount links before showing their text.
+                    # Read hrefs, open the accordion only when needed, then wait for its DOM.
+                    for attempt in range(2):
+                        try:
+                            if button.get_attribute("aria-expanded")!="true":button.click(timeout=15000)
+                        except Exception as exc:
+                            info["click_error"]=str(exc)[:300]
+                        for _ in range(10):
+                            scan()
+                            if any(k.startswith(str(year)+"-") for k in live):break
+                            time.sleep(0.7)
+                        if any(k.startswith(str(year)+"-") for k in live):break
+                    info["links_after"]=len([k for k in live if k.startswith(str(year)+"-")])
+                diagnostics["live_editions"]=sorted(live)
+                if not live:
+                    diagnostics["page_text_excerpt"]=page.locator("body").inner_text()[:4500]
+                    page.screenshot(path=str(out/"bsi-archive-screenshot.png"),full_page=True)
+            finally:browser.close()
+    except Exception as exc:
+        error=f"{type(exc).__name__}: {str(exc)[:500]}"
+        diagnostics["live_error"]=error
+    # Live links supersede a seed URL only when found in the actual official page.
+    result={**seeds,**live}
+    diagnostics["available_editions"]=sorted(result)
+    diagnostics["seed_fallback_editions"]=sorted(seeds.keys()-live.keys())
+    (out/"bsi-archive-discovery.json").write_text(json.dumps(diagnostics,indent=2),encoding="utf-8")
+    if error and (today.year>2026 or not seeds):
+        raise ValueError("Live BSI archive unavailable for ongoing updates: "+error)
+    if today.year>2026 and not any(k.startswith(str(today.year)+"-") for k in live):
+        raise ValueError("No new-year Excel links discovered; check bsi-archive-discovery.json")
+    return result
 
 def payload(db):
     stamp=db.execute("SELECT value FROM metadata WHERE key='exported_utc'").fetchone()[0]
@@ -252,7 +316,7 @@ def main():
                 if edition in files:raise ValueError("Duplicate offline edition")
                 files[edition]=(entries,sections)
             links={k:"provided workbook" for k in files}
-        else:links=archive_links(args.start)
+        else:links=archive_links(args.start,out)
         if not links:raise ValueError("No BSI Excel editions found")
         end=max(links)
         periods=[month_str(n) for n in range(month_index(args.start),month_index(end)+1)]
