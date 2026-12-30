@@ -226,14 +226,26 @@ def parse_search(raw, page_url):
     cards=[]
     for el in root.xpath(".//*[contains(concat(' ',normalize-space(@class),' '),' hit ')]"):
         post=el.get("data-post-id")
+        if not post: raise ValueError("IEEE result has no post identifier")
         a=el.xpath(".//h4[contains(concat(' ',normalize-space(@class),' '),' title ')]/a[@href]")
-        if not post or len(a)!=1: raise ValueError("Malformed IEEE search result")
         typ=el.get("data-ieee-type","")
         if not typ: raise ValueError("Missing IEEE result type")
-        url=ieee_url(urljoin(page_url,a[0].get("href")))
-        title=clean(a[0].text_content())
-        if typ.casefold()=="standard" and (not url or not title): raise ValueError("Invalid IEEE standard result link/title")
-        cards.append({"post":post,"type":typ,"link":url,"title":title})
+        ds=el.xpath(".//*[contains(concat(' ',normalize-space(@class),' '),' designation ')]")
+        designation=clean(ds[0].text_content()) if ds else ""
+        href=urljoin(page_url,a[0].get("href")) if len(a)==1 else ""
+        url=ieee_url(href) if href else None
+        title=clean(a[0].text_content()) if len(a)==1 else ""
+        issue=None
+        if typ.casefold()=="standard" and not url:
+            # IEEE labels some historical CD-ROM bundles as "Standard", yet
+            # they have no standard designation and a blank URL path segment.
+            # Count the catalogue hit, not a non-existent individual standard.
+            known_bundle=bool(re.search(r"\bvuspec\b",title,re.I) and re.fullmatch(r"/ieee//\d+/?",urlsplit(href).path) and urlsplit(href).hostname=="standards.ieee.org")
+            issue="known non-standard VuSpec collection" if known_bundle else "unresolved document link"
+        elif typ.casefold()=="standard" and not title:
+            # Valid official link still permits a status/title check.
+            issue="missing search title; check official detail"
+        cards.append({"post":post,"type":typ,"link":url,"title":title,"designation":designation,"original_href":href,"issue":issue})
     if not cards: raise ValueError("Empty IEEE result page")
     if len({r["post"] for r in cards})!=len(cards): raise ValueError("Duplicate IEEE result post on a page")
     next_links=[urljoin(page_url,a.get("href")) for a in root.xpath(".//a[@href]") if clean(a.text_content()).casefold()=="next" and a.get("href","").strip() not in ("","#") and a.get("aria-disabled","").lower()!="true"]
@@ -315,43 +327,78 @@ def progress_report(path,**data):
         path.write_text(json.dumps(data,ensure_ascii=False,indent=2),encoding="utf-8")
 
 
-def discover(browser_page,read=load_search, delay=3.0,progress=None):
+def discover(browser_page,read=load_search,delay=5.0,progress=None,topic_delay=20.0,rng=None):
+    import math,random
+    rng=rng or random.SystemRandom()
     combined={}; stats={}
     for topic in TOPICS:
-        seen=set(); number=1; expected=None; per_page=None; unique=set()
-        while True:
+        seen=set(); unique=set(); skipped=[]; untitled=[]; completed=[]; page_order=[]
+        expected=None;per_page=None;total_pages=None
+
+        def process(number):
+            nonlocal expected,per_page,total_pages
             url=search_url(topic,number)
-            progress_report(progress,phase='search',topic=topic,page=number,url=url,completed_topics=stats,unique_discovered=len(combined))
-            total, cards, nxt=read(browser_page,url)
+            progress_report(progress,phase="search",topic=topic,page=number,url=url,
+                            completed_topics=stats,unique_discovered=len(combined),
+                            page_order=page_order,completed_pages=completed,
+                            skipped_results=skipped)
+            total,cards,nxt=read(browser_page,url)
             if expected is None:
                 expected=total;per_page=len(cards)
                 if per_page>100: raise ValueError("Unexpected IEEE page size")
+                total_pages=math.ceil(expected/per_page)
+                if total_pages>1000: raise ValueError("IEEE page limit exceeded")
             if total!=expected: raise ValueError(f"IEEE result count changed during {topic} extraction")
-            remaining=expected-len(seen)
-            if len(cards)!=min(per_page,remaining): raise ValueError(f"IEEE incomplete result page for {topic}: {number}")
+            # The short last page can be visited before earlier full pages.
+            expected_page=min(per_page,expected-(number-1)*per_page)
+            if len(cards)!=expected_page:
+                raise ValueError(f"IEEE incomplete {topic} page {number}: expected {expected_page}, got {len(cards)}")
+            if number<total_pages:
+                if not nxt: raise ValueError(f"Missing next page for IEEE {topic}, page {number}")
+                q=parse_qs(urlsplit(nxt).query)
+                if urlsplit(nxt).hostname!="standards.ieee.org" or q.get("q")!=[topic] or q.get("spage")!=[str(number+1)]:
+                    raise ValueError(f"Unexpected IEEE navigation for {topic}, page {number}")
+            elif nxt: raise ValueError(f"Unexpected additional IEEE page for {topic}")
             for card in cards:
                 if card["post"] in seen: raise ValueError(f"Repeated IEEE result for {topic}, page {number}")
                 seen.add(card["post"])
                 if card["type"].casefold()!="standard": continue
+                if not card.get("link"):
+                    skipped.append({"page":number,**card})
+                    print(f"IEEE {topic} page {number}: excluded search hit {card['post']}: {card.get('issue')} — {card['title']}",flush=True)
+                    continue
+                if not card["title"]: untitled.append({"page":number,**card})
                 key=record_key(card["link"]);unique.add(key)
                 if key not in combined:
                     combined[key]={"link":card["link"],"title":card["title"],"topics":[]}
+                elif not combined[key]["title"] and card["title"]: combined[key]["title"]=card["title"]
                 if topic not in combined[key]["topics"]: combined[key]["topics"].append(topic)
-            print(f"IEEE {topic}, page {number}: {len(seen)}/{expected} results",flush=True)
-            if len(seen)==expected:
-                if nxt: raise ValueError(f"Unexpected additional IEEE page for {topic}")
-                break
-            if not nxt: raise ValueError(f"Missing next page for IEEE {topic}")
-            q=parse_qs(urlsplit(nxt).query)
-            if urlsplit(nxt).hostname!="standards.ieee.org" or q.get("q")!=[topic] or q.get("spage")!=[str(number+1)]:
-                raise ValueError(f"Unexpected IEEE navigation for {topic}")
-            number+=1
-            if number>1000: raise ValueError("IEEE page limit exceeded")
+            completed.append(number)
+            print(f"IEEE {topic}, page {number}: {len(seen)}/{expected} results ({len(completed)}/{total_pages} pages; {len(skipped)} excluded search hits)",flush=True)
+        # The first page establishes total and page size. The rest are visited
+        # in a shuffled order, but every page and every post ID is accounted for.
+        process(1)
+        remaining=list(range(2,total_pages+1))
+        rng.shuffle(remaining)
+        page_order=[1]+remaining
+        print(f"IEEE {topic} page order: {page_order}",flush=True)
+        for number in remaining:
             if delay: time.sleep(delay)
-        stats[topic]={"reported_results":expected,"pages":number,"standard_links":len(unique)}
-        if delay: time.sleep(delay)
+            process(number)
+        if len(seen)!=expected or set(completed)!=set(range(1,total_pages+1)):
+            raise ValueError(f"IEEE {topic} search result coverage incomplete")
+        unresolved=[x for x in skipped if x.get("issue")!="known non-standard VuSpec collection"]
+        stats[topic]={"reported_results":expected,"pages":total_pages,
+                      "page_order":page_order,"standard_links":len(unique),
+                      "skipped_results":skipped,"missing_title_to_verify":untitled,
+                      "unresolved_links":len(unresolved)}
+        progress_report(progress,phase="search-topic-complete",topic=topic,completed_topics=stats,unique_discovered=len(combined))
+        if len(unresolved)>max(3,int(expected*0.02)):
+            raise ValueError(f"Too many unresolved IEEE search links for {topic}: {len(unresolved)}; inspect ieee-progress.json")
+        if topic!=TOPICS[-1] and topic_delay: time.sleep(topic_delay)
     if len(combined)<50: raise ValueError("Combined IEEE catalogue unexpectedly small")
     return combined,stats
+
 
 def parse_detail(raw, original_url, final_url):
     final=ieee_url(final_url)
@@ -396,10 +443,11 @@ def load_detail(context,url,budget=None):
         finally:
             if response is not None: response.dispose()
 
-def reconcile(old,candidates,read,output,delay=2.5,progress=None):
+def reconcile(old,candidates,read,output,delay=3.5,progress=None):
     previous={}; unresolved=[]; inactive=set(); rows={}; failed=[]; excluded=[]; aliases=[]
     title_matches=defaultdict(list)
-    for key,card in candidates.items(): title_matches[textkey(card["title"])].append(key)
+    for key,card in candidates.items():
+        if card["title"]: title_matches[textkey(card["title"])].append(key)
     for r in old:
         key=record_key(r[5]); previous.setdefault(key,r)
         link=ieee_url(r[5],legacy=True)
