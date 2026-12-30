@@ -18,7 +18,7 @@ concurrency:
 jobs:
   extract:
     if: github.repository == 'MartinCKing/Standards-Selector' && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 45
     outputs:
       changed: ${{ steps.prepare.outputs.changed }}
@@ -81,7 +81,7 @@ jobs:
   publish:
     needs: extract
     if: needs.extract.outputs.eligible == 'true' && ((github.event_name == 'workflow_dispatch' && inputs.publish == true) || (github.event_name == 'schedule' && needs.extract.outputs.approved == 'true' && needs.extract.outputs.changed == 'true'))
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - name: Check publication credential
