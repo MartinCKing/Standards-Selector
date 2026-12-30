@@ -23,7 +23,7 @@ jobs:
   extract:
     if: github.repository == 'MartinCKing/Standards-Selector' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 120
     outputs:
       changed: ${{ steps.prepare.outputs.changed }}
       eligible: ${{ steps.prepare.outputs.eligible }}
@@ -52,6 +52,7 @@ jobs:
           PY
       - name: Extract and validate CEN catalogue
         id: prepare
+        timeout-minutes: 110
         env:
           REPLACE_SCOPE: ${{ github.event_name == 'workflow_dispatch' && inputs.replace_scope == true }}
         run: |
@@ -59,7 +60,17 @@ jobs:
           echo "base_sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
           args=()
           if [ "$REPLACE_SCOPE" = "true" ]; then args+=(--replace-scope); fi
-          python automation/CEN.py --db public.sqlite3 --output "$RUNNER_TEMP/catalogue" "${args[@]}"
+          mkdir -p "$RUNNER_TEMP/catalogue"
+          # End the extraction before the entire job is cancelled so the partial
+          # committee reports can still be uploaded. Never publish a timed-out run.
+          if timeout --signal=TERM --kill-after=30s 105m python -u automation/CEN.py --db public.sqlite3 --output "$RUNNER_TEMP/catalogue" "${args[@]}"; then
+            :
+          else
+            rc=$?
+            printf '{"eligible":false,"changed":0,"exit_code":%s,"status":"extraction interrupted; existing database unchanged"}\n' "$rc" > "$RUNNER_TEMP/catalogue/extraction-interrupted.json"
+            echo "::error::CEN extraction interrupted (exit $rc). Inspect the partial catalogue reports."
+            exit "$rc"
+          fi
           python - <<'PY'
           import json, os
           from pathlib import Path
@@ -82,6 +93,7 @@ jobs:
                   f.write("\n**Preview only until a successful manual publish approves this adapter.**\n")
           PY
       - uses: actions/upload-artifact@v6
+        if: always()
         with:
           name: cen-catalogue-extraction
           path: ${{ runner.temp }}/catalogue/
