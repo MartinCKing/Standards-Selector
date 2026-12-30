@@ -12,6 +12,8 @@ FIELDS='id,acronym,designation,title,abstract,link,source'
 ABSTRACT='"Visit the link for more information"'
 APPROVED_PREFIX='[Approved – not yet published] '
 ALLOWED_STATUS={'Published','Approved'}
+INACTIVE_STATUS={'withdrawn','superseded','abandoned','deleted','preliminary stage','under draft','under approval','under enquiry'}
+SELECTOR_SENTINELS={'CEN':{'6122'},'CLC':{'1257161'}}
 # The existing 22 committees, plus related life-science and horizontal committees.
 # CLC/TC 62 already accounts for 208 legacy records and remains in the existing dropdown.
 SCOPE={
@@ -55,7 +57,7 @@ def record(designation,title,link,status='Published'):
     abstract='Approved by CEN/CENELEC; not yet published' if status=='Approved' else ABSTRACT
     return ('CEN',designation,title,abstract,link,SOURCE)
 def status_of(row): return 'Approved' if row[2].startswith(APPROVED_PREFIX) else 'Published'
-def parse_index(source,base,committee=None,ics=None):
+def parse_index(source,base,committee=None,ics=None,excluded=None):
     doc=html.fromstring(source)
     counts=doc.xpath('//*[@id="sdashsub1"]//input[contains(@class,"list-num")]/@value')
     if len(counts)!=1 or not re.fullmatch(r'\d+',counts[0]): raise ValueError('Missing catalogue count')
@@ -71,21 +73,37 @@ def parse_index(source,base,committee=None,ics=None):
         if set(values)!={ics}: raise ValueError('Response ICS mismatch: '+str(values))
     tables=doc.xpath('//*[@id="DASHBOARD_LISTTCPUBS"]//table')
     if len(tables)!=1: raise ValueError('Missing result table')
-    rows=[]
+    rows=[]; seen=set(); raw_count=0
     for tr in tables[0].xpath('.//tr[td]'):
+        raw_count+=1
         cells=tr.xpath('./td')
-        if len(cells)!=4: raise ValueError('Unexpected catalogue row')
-        anchors=cells[1].xpath('./strong/a[@href]')
-        status=clean(cells[2].text_content())
-        if len(anchors)!=1 or status not in ALLOWED_STATUS: raise ValueError('Unexpected inactive or malformed record')
-        a=anchors[0]; link=urljoin(base,a.get('href'))
-        if committee is not None and link_ids(link)[1]!=committee: raise ValueError('Standard is from a different committee')
-        breaks=cells[1].xpath('./br')
-        if len(breaks)!=1: raise ValueError('Unexpected title layout')
-        title=clean((breaks[0].tail or '')+' '+ ' '.join(x.text_content() for x in breaks[0].itersiblings()))
-        rows.append(record(clean(a.text_content()),title,link,status))
-    if expected>=1000 or len(rows)!=expected: raise ValueError(f'Incomplete/capped committee {committee}: {len(rows)}/{expected}')
-    if len({link_ids(r[4])[0] for r in rows})!=len(rows): raise ValueError('Repeated project within committee')
+        try:
+            if len(cells)!=4: raise ValueError(f'Unexpected cell count {len(cells)}')
+            status=clean(cells[2].text_content())
+            anchors=[]
+            for a in cells[1].xpath('.//a[@href]'):
+                link=urljoin(base,a.get('href'))
+                try: ids=link_ids(link)
+                except ValueError: continue
+                anchors.append((a,link,ids))
+            if len(anchors)!=1: raise ValueError(f'Expected one official project link, got {len(anchors)}')
+            a,link,(project,org)=anchors[0]
+            if committee is not None and org!=committee: raise ValueError('Standard is from a different committee')
+            if project in seen: raise ValueError('Repeated project within committee')
+            seen.add(project)
+            if status not in ALLOWED_STATUS:
+                if status.casefold() not in INACTIVE_STATUS: raise ValueError(f'Unrecognized status {status!r}')
+                if excluded is not None: excluded.append({'project_id':project,'committee':org,'status':status,'link':link})
+                continue
+            breaks=cells[1].xpath('./br')
+            if not breaks: raise ValueError('Missing reference/title separator')
+            title=clean((breaks[0].tail or '')+' '+ ' '.join(x.text_content()+' '+(x.tail or '') for x in breaks[0].itersiblings()))
+            rows.append(record(clean(a.text_content()),title,link,status))
+        except ValueError as exc:
+            excerpt=clean(tr.text_content())[:400]
+            markup=html.tostring(tr,encoding='unicode',with_tail=False)[:1800]
+            raise ValueError(f'committee={committee}, ICS={ics}, row={raw_count}: {exc}; {excerpt}; HTML={markup}') from exc
+    if expected>=1000 or raw_count!=expected: raise ValueError(f'Incomplete/capped committee {committee}: {raw_count}/{expected}')
     return rows
 def parse_detail(source,link):
     doc=html.fromstring(source)
@@ -98,7 +116,7 @@ def parse_detail(source,link):
         raise ValueError('Unable to verify legacy project status: '+link)
     status=fields['Status']
     if status in ALLOWED_STATUS: return record(fields['Reference'],fields['Title'],link,status),status
-    if status.casefold() in {'withdrawn','superseded','abandoned','deleted','preliminary stage','under draft','under approval','under enquiry'}:
+    if status.casefold() in INACTIVE_STATUS:
         return None,status
     raise ValueError('Unrecognized project status: '+status)
 def retry(label,fn):
@@ -139,7 +157,10 @@ def gather(old,out):
                 if any(page.locator(s).input_value() for s in ('#KEYWORDS_AND','#STAND_REF','#TC_CODE_LIST','#ICS_LIST','#SEC_LIST','#HEAD_LIST','#DIRECTIVES_LIST','#SDG_LIST')):
                     with page.expect_navigation(wait_until='domcontentloaded',timeout=60000):
                         page.get_by_role('link',name='RESET',exact=True).click()
-                for value in ('CEN','CLC'):
+                # Enable the desired organization before disabling the other, so
+                # the server never receives a transient empty organization choice.
+                order=('CLC','CEN') if org=='CLC' else ('CEN','CLC')
+                for value in order:
                     box=page.locator(f'input[id=CEN_CLC_CHOICE][value={value}]')
                     want=org=='BOTH' or value==org
                     if box.is_checked()!=want:
@@ -149,26 +170,45 @@ def gather(old,out):
                     page.locator(f'input[id=STATUS_CHOICE][value={value}]').set_checked(value in {'S5','S6'})
                 page.locator('input[id=BIBLIO_CHOICE][value=B1]').check()
                 page.locator('input[id=BIBLIO_CHOICE][value=B2]').uncheck()
-                return set(page.locator('#TC_CODE_LIST option').evaluate_all('(xs)=>xs.map(x=>x.value)'))
+                checked={v for v in ('CEN','CLC') if page.locator(f'input[id=CEN_CLC_CHOICE][value={v}]').is_checked()}
+                expected={'CEN','CLC'} if org=='BOTH' else {org}
+                if checked!=expected: raise ValueError(f'Organization state mismatch: expected {expected}, got {checked}')
+                ids=set(page.locator('#TC_CODE_LIST option').evaluate_all('(xs)=>xs.map(x=>x.value)'))
+                if org in SELECTOR_SENTINELS and not SELECTOR_SENTINELS[org].issubset(ids):
+                    raise ValueError(f'Incomplete {org} committee selector; missing {SELECTOR_SENTINELS[org]-ids}')
+                return ids
             def query(committee,org):
                 options=open_search(org)
-                if committee not in options: return None
+                if committee not in options: raise ValueError(f'Previously discovered committee {committee} disappeared from {org} selector')
                 page.locator('#TC_CODE_LIST').select_option(committee)
                 alerts.clear()
                 with page.expect_navigation(wait_until='domcontentloaded',timeout=60000):
                     page.get_by_role('link',name='SEARCH',exact=True).click()
                 if alerts: raise ValueError('Official search alert: '+str(alerts))
                 page.wait_for_selector('#DASHBOARD_LISTTCPUBS',timeout=30000)
-                if any(not page.locator(f'input[id=CEN_CLC_CHOICE][value={v}]').is_checked() for v in (('CEN','CLC') if org=='BOTH' else (org,))): raise ValueError('Organization filter lost')
+                if {v for v in ('CEN','CLC') if page.locator(f'input[id=CEN_CLC_CHOICE][value={v}]').is_checked()}!={org}: raise ValueError('Organization filter lost')
                 if page.locator('#TC_CODE_LIST').input_value()!=committee: raise ValueError('Committee selection lost')
-                return parse_index(page.content(),page.url,committee)
-            retry('Discover committee codes',lambda:open_search('BOTH'))
-            options=page.locator('#TC_CODE_LIST option').evaluate_all('(xs)=>xs.map(x=>[x.value,x.textContent.trim()])')
-            code_map={}
-            for ident,code in options:
-                if ident: code_map.setdefault(code,set()).add(ident)
+                excluded=[]
+                rows=parse_index(page.content(),page.url,committee,excluded=excluded)
+                return rows,excluded
+            code_map={}; committee_org={}
+            def code_key(label):
+                label=clean(label).upper()
+                match=re.search(r'(CEN|CLC|CENELEC)/\s*(TC|SS)\s*([A-Z]?\d+[A-Z]?)',label)
+                if match:
+                    org,kind,number=match.groups()
+                    return f'{"CLC" if org=="CENELEC" else org}/{kind} {number}'
+                return label
+            for org in ('CEN','CLC'):
+                retry('Discover '+org+' committee codes',lambda:open_search(org))
+                options=page.locator('#TC_CODE_LIST option').evaluate_all('(xs)=>xs.map(x=>[x.value,x.textContent.trim()])')
+                for ident,code in options:
+                    if not ident: continue
+                    committee_org.setdefault(ident,org)
+                    code_map.setdefault(code_key(code),set()).add(ident)
+                print(f'{org}: {len(options)-1} committee options verified',flush=True)
             for code in sorted(EXTRA_CODES):
-                found=code_map.get(code,set())
+                found=code_map.get(code_key(code),set())
                 if not found:
                     report.append({'committee_code':code,'status':'not listed in official selector; coverage gap','found':0})
                     print(f'WARNING: {code} is not listed in current official selector',flush=True)
@@ -176,8 +216,16 @@ def gather(old,out):
             (out/'committee-report.json').write_text(json.dumps(report,indent=2),encoding='utf-8')
             for i,(committee,name) in enumerate(scope.items(),1):
                 time.sleep(2)
-                org='BOTH'
-                rows=retry(name,lambda:query(committee,org))
+                org=committee_org.get(committee)
+                excluded=[]
+                if org:
+                    try:
+                        rows,excluded=retry(name,lambda:query(committee,org))
+                    except Exception as exc:
+                        report.append({'committee':committee,'name':name,'organization':org,'status':'failed','error':str(exc)})
+                        (out/'committee-report.json').write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding='utf-8')
+                        raise
+                else: rows=None
                 if rows is None:
                     if committee in old_groups:
                         unavailable.append(committee)
@@ -186,7 +234,7 @@ def gather(old,out):
                     # A sudden zero in an existing committee is not silently treated as a withdrawal.
                     if not rows and old_groups.get(committee): unavailable.append(committee)
                     merge(rows)
-                    report.append({'committee':committee,'name':name,'status':'validated','found':len(rows),
+                    report.append({'committee':committee,'name':name,'status':'validated','organization':org,'found':len(rows),'excluded_inactive':excluded,
                                    'published':sum(status_of(r)=='Published' for r in rows),
                                    'approved':sum(status_of(r)=='Approved' for r in rows),
                                    'new_published':sum(status_of(r)=='Published' and link_ids(r[4])[0] not in old_ids for r in rows),
