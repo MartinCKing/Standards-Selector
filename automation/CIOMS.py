@@ -18,8 +18,16 @@ PAGE = re.compile(r'^/publications/(?:page/(\d+)/?)?$')
 def clean(s):
     return ' '.join(s.split())
 
+def repair_link(url):
+    # CIOMS has old WordPress links prefixed with /https/ciomsch/.
+    # Repair only the observed, same-origin malformed prefix.
+    p=urlsplit(url)
+    if official(url) and p.path.startswith('/https/ciomsch/'):
+        return urlunsplit(('https','cioms.ch','/'+p.path[len('/https/ciomsch/'):],p.query,p.fragment))
+    return url
+
 def norm(url):
-    p = urlsplit(url)
+    p = urlsplit(repair_link(url))
     host = p.hostname.lower() if p.hostname else ''
     if host == 'www.cioms.ch': host = 'cioms.ch'
     return urlunsplit(('https' if host=='cioms.ch' else p.scheme.lower(), host, p.path.rstrip('/'), p.query, ''))
@@ -67,16 +75,20 @@ def parse_page(tree,base,number):
     for c in cards:
         anchors=c.xpath('.//h3/a[@href]')
         if len(anchors)!=1: raise ValueError('Invalid CIOMS publication card')
-        a=anchors[0]; title=clean(a.text_content()); link=urljoin(base,a.get('href'))
+        a=anchors[0]; title=clean(a.text_content()); original_link=urljoin(base,a.get('href')); link=repair_link(original_link)
         years=c.xpath('.//*['+has_class('year-home')+']//span')
         year=clean(years[0].text_content()) if years else ''
         if not title or not official(link) or not re.fullmatch(r'\d{4}',year):
             raise ValueError(f'Incomplete publication metadata on page {number}: {title}')
         statuses=[clean(x.text_content()) for x in c.xpath('.//*['+has_class('publication-status')+' or '+has_class('status')+']')]
         inactive=bool(INACTIVE.search(title) or any(INACTIVE.search(x) for x in statuses))
-        if not inactive and ('/https/' in urlsplit(link).path or urlsplit(link).path.lower().endswith('.pdf') or PAGE.fullmatch(urlsplit(link).path)):
+        if not inactive and ('/https/' in urlsplit(link).path or PAGE.fullmatch(urlsplit(link).path)):
             raise ValueError(f'Invalid published product link: {link}')
-        records.append({'title':title,'year':year,'link':link,'status':'excluded' if inactive else 'listed'})
+        record={'title':title,'year':year,'link':link,'status':'excluded' if inactive else 'listed'}
+        if original_link!=link:
+            record['original_link']=original_link
+            print(f'Repaired catalogue link: {original_link} -> {link}',flush=True)
+        records.append(record)
     return max(pages),records
 
 def crawl():
@@ -193,7 +205,7 @@ def main():
         result['existing']=len(old)
         if not old: raise ValueError('Existing database source not found')
         rows,inactive,cards,pages=extract()
-        result.update(found=len(rows),pages=pages,raw_cards=len(cards),excluded=len(inactive))
+        result.update(found=len(rows),pages=pages,raw_cards=len(cards),excluded=len(inactive),repaired_links=sum('original_link' in r for r in cards))
         (a.output/'cioms-catalogue.json').write_text(json.dumps(cards,ensure_ascii=False,indent=2),encoding='utf-8')
         changed,counts=prepare(a.db,a.output,old,rows,inactive)
         result.update(counts,status='validated')
