@@ -36,8 +36,19 @@ def family(value):
     m=re.search(r"(?i)\b([a-z])0*(\d+)(?:m)?(?=[- /.(]|$)",value)
     return (m.group(1).upper()+str(int(m.group(2)))) if m else ""
 
-def crossref_page(cursor):
-    args={"filter":"prefix:10.1520,type:standard","rows":500,"cursor":cursor}
+QUERIES = (
+    "medical", "surgical", "implant", "pharmaceutical", "biotechnology",
+    "biological", "biocompatibility", "diagnostic", "sterilization",
+    "disinfection", "packaging", "laboratory", "healthcare", "dental",
+    "prosthetic", "blood", "tissue", "cell therapy", "microbiology",
+    "respirator", "drug delivery", "vaccine",
+)
+PAGE_SIZE = 100
+MAX_PAGES_PER_QUERY = 10
+
+def crossref_page(query,offset):
+    args={"filter":"prefix:10.1520,type:standard","query.title":query,
+          "select":"DOI,title,type","rows":PAGE_SIZE,"offset":offset}
     email=os.environ.get("CROSSREF_MAILTO","").strip()
     if email: args["mailto"]=email
     req=Request(CROSSREF+"?"+urlencode(args),headers={
@@ -59,44 +70,73 @@ def crossref_page(cursor):
             if attempt==3: raise
             time.sleep(2**(attempt+2))
 
-def discover(old,out,fetch_page=crossref_page):
+def discover(old,out,fetch_page=crossref_page,queries=QUERIES,pause=time.sleep):
     previous={family(r[2]) for r in old}-{""}
-    found={}; seen=set(); cursor="*"; total=None
-    for page in range(1,251):
-        response=fetch_page(cursor)
-        if total is None: total=int(response["total-results"])
-        batch=response["items"]
-        if not isinstance(batch,list): raise ValueError("Invalid Crossref result list")
-        for record in batch:
-            doi=str(record.get("DOI","")).strip()
-            if not doi.lower().startswith("10.1520/") or record.get("type")!="standard": continue
-            ident=doi.lower()
-            if ident in seen: continue
-            seen.add(ident)
-            titles=record.get("title") or []
-            title=clean(titles[0]) if titles and isinstance(titles[0],str) else ""
-            code=doi.split("/",1)[1].upper()
-            if not title or not (family(code) in previous or LIFE_SCIENCE.search(title)): continue
-            # DOI is a registered bibliographic link, not a guessed shop URL.
-            found[ident]={"designation_hint":code,"title":title,"doi":doi,
-                          "link":"https://doi.org/"+quote(doi,safe="/"),
-                          "status":"unverified","matched_existing_family":family(code) in previous}
-        print(f"ASTM Crossref page {page}: {len(seen)} unique standard DOIs; {len(found)} candidates",flush=True)
-        if len(batch)<500: break
-        cursor=response.get("next-cursor")
-        if not cursor: raise ValueError("Crossref pagination cursor missing")
-        time.sleep(1)
-    else: raise ValueError("Crossref page limit reached; incomplete discovery")
-    if not seen or not found: raise ValueError("No candidate metadata returned")
-    if total is not None and len(seen)<total:
-        raise ValueError(f"Crossref distinct DOI count {len(seen)} is below reported total {total}")
+    found={}; seen=set(); coverage=[]
+    for query in queries:
+        group={"query":query,"reported_total":None,"unique_dois":0,"pages":0,
+               "coverage":"limited"}
+        local=set()
+        for page in range(MAX_PAGES_PER_QUERY):
+            try:
+                response=fetch_page(query,page*PAGE_SIZE)
+                batch=response["items"]
+                if not isinstance(batch,list): raise ValueError("Invalid Crossref result list")
+                if group["reported_total"] is None:
+                    group["reported_total"]=int(response["total-results"])
+            except (OSError,ValueError,KeyError,TypeError) as exc:
+                group["error"]=f"{type(exc).__name__}: {str(exc)[:200]}"
+                break
+            group["pages"]+=1; before=len(local)
+            for record in batch:
+                doi=str(record.get("DOI","")).strip()
+                if not doi.lower().startswith("10.1520/") or record.get("type")!="standard": continue
+                ident=doi.lower()
+                local.add(ident); seen.add(ident)
+                titles=record.get("title") or []
+                title=clean(titles[0]) if titles and isinstance(titles[0],str) else ""
+                code=doi.split("/",1)[1].upper()
+                if not title: continue
+                if not (family(code) in previous or LIFE_SCIENCE.search(title)): continue
+                if ident not in found:
+                    found[ident]={"designation_hint":code,"title":title,"doi":doi,
+                                  "link":"https://doi.org/"+quote(doi,safe="/"),
+                                  "status":"unverified","matched_existing_family":family(code) in previous,
+                                  "matched_queries":[]}
+                if query not in found[ident]["matched_queries"]:
+                    found[ident]["matched_queries"].append(query)
+            group["unique_dois"]=len(local)
+            print(f"ASTM Crossref {query!r} page {page+1}: {len(local)} distinct; {len(found)} total candidates",flush=True)
+            if len(batch)<PAGE_SIZE:
+                group["coverage"]="reported count matched" if len(local)==group["reported_total"] else "short response; incomplete"
+                break
+            if len(local)==before:
+                group["coverage"]="repeated page; incomplete";break
+            if len(local)>=group["reported_total"]:
+                group["coverage"]="reported count matched";break
+            pause(1)
+        else: group["coverage"]="per-query limit reached; incomplete"
+        coverage.append(group)
+        pause(1)
+    (out/"astm-discovery-coverage.json").write_text(json.dumps(coverage,ensure_ascii=False,indent=2),encoding="utf-8")
+    if not found: raise ValueError("No candidate metadata returned; inspect astm-discovery-coverage.json")
     rows=sorted(found.values(),key=lambda x:x["doi"].lower())
     (out/"astm-candidates.json").write_text(json.dumps(rows,ensure_ascii=False,indent=2),encoding="utf-8")
     with (out/"astm-candidates.csv").open("w",newline="",encoding="utf-8-sig") as f:
         w=csv.DictWriter(f,fieldnames=list(rows[0]))
-        w.writeheader(); w.writerows(rows)
-    return {"found":len(rows),"scanned_dois":len(seen),"reported_total":total,
-            "status":"discovery only; active status unverified; existing retained"}
+        w.writeheader()
+        for row in rows:
+            csvrow=dict(row,matched_queries="; ".join(row["matched_queries"]))
+            # Protect spreadsheet viewers from formula injection in external strings.
+            for key,value in csvrow.items():
+                if isinstance(value,str) and value.lstrip().startswith(("=","+","-","@")):
+                    csvrow[key]="'"+value
+            w.writerow(csvrow)
+    return {"found":len(rows),"scanned_dois":len(seen),"queries":len(coverage),
+            "complete_queries":sum(g["coverage"]=="reported count matched" for g in coverage),
+            "catalogue_complete":False,
+            "status":"targeted discovery only; active status unverified; existing retained"}
+
 
 FIELDS = "id,acronym,designation,title,abstract,link,source"
 INACTIVE = {"withdrawn", "superseded", "obsolete", "draft", "archived", "cancelled"}
