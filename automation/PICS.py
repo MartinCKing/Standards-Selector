@@ -18,7 +18,9 @@ def clean(s):
     return " ".join(s.split())
 
 def norm(url):
-    p = urlsplit(url)
+    p = urlsplit(url.strip())
+    if p.hostname in ('picscheme.org','www.picscheme.org') and re.fullmatch(r'/docview/\d+/?',p.path):
+        return 'https://picscheme.org'+p.path.rstrip('/')
     return urlunsplit((p.scheme.lower(), p.netloc.lower(), p.path.rstrip("/"), p.query, ""))
 
 def fetch(url):
@@ -188,40 +190,56 @@ def pics_rows(tree, base, tab):
     rows={}
     for tr in matches[0].xpath(".//tr[td]"):
         cells=tr.xpath("./td")
-        if len(cells)<4: continue
-        anchors=[a for a in cells[0].xpath(".//a[@href]") if re.fullmatch(r"/docview/\d+",urlsplit(urljoin(base,a.get("href"))).path)]
-        if not anchors: continue
+        if len(cells)!=4: raise ValueError("Malformed PIC/S "+tab+" row: expected four columns")
+        # The official HTML includes a literal trailing space, e.g. href="/docview/4768 ".
+        # Browsers trim it, but Python urljoin does not. Strip BEFORE URL validation.
+        anchors=[a for a in cells[0].xpath(".//a[@href]") if re.fullmatch(r"/docview/\d+/?",urlsplit(urljoin(base,a.get("href").strip())).path)]
+        if not anchors: raise ValueError("PIC/S "+tab+" row has no valid document link: "+clean(cells[0].text_content())[:120])
         if len(anchors)!=1: raise ValueError("Ambiguous PIC/S document link")
-        a=anchors[0]; url=urljoin(base,a.get("href"))
-        if urlsplit(url).hostname not in ("picscheme.org","www.picscheme.org"): raise ValueError("Unexpected PIC/S host")
+        a=anchors[0]; raw=urljoin(base,a.get("href").strip()); u=urlsplit(raw)
+        if u.scheme not in ('http','https') or u.hostname not in ("picscheme.org","www.picscheme.org") or u.username or u.password: raise ValueError("Unexpected PIC/S host")
+        url=norm(raw)
         title=clean(a.text_content()); reference=clean(cells[1].text_content()) or "Publication"
         category=clean(cells[2].text_content());section=clean(cells[3].text_content())
         if not title or not category or not section: raise ValueError("Missing PIC/S document metadata")
         key=norm(url)
-        row=("PIC/S",reference,title,"",url,SOURCE)
-        if key in rows and rows[key]!=row: raise ValueError("Conflicting PIC/S catalogue record")
+        row=("PIC/S",reference,title,"Visit the link for more information",url,SOURCE)
+        if key in rows: raise ValueError("Duplicate PIC/S catalogue document: "+url)
         rows[key]=row
     if not rows: raise ValueError("Empty PIC/S "+tab+" table")
     return rows
 
 def extract_builtin(old):
     results={}
-    for tab,suffix in (("All",""),("Draft","?tri=draft"),("Archives","?tri=archives")):
-        tree,base=fetch(CATALOGUE+suffix)
-        if not any(clean(h.text_content()).casefold()=="publications" for h in tree.xpath("//h1")):
-            raise ValueError("PIC/S publications heading absent")
-        results[tab]=pics_rows(tree,base,tab)
+    for tab,suffix in (("All","?tri=all"),("Draft","?tri=draft"),("Archives","?tri=archives")):
+        for attempt in range(3):
+            try:
+                tree,base=fetch(CATALOGUE+suffix)
+                if urlsplit(base).hostname not in ('picscheme.org','www.picscheme.org') or urlsplit(base).path.rstrip('/')!='/en/publications': raise ValueError('Unexpected PIC/S catalogue redirect')
+                if not any(clean(h.text_content()).casefold()=="publications" for h in tree.xpath("//h1")):
+                    raise ValueError("PIC/S publications heading absent")
+                results[tab]=pics_rows(tree,base,tab)
+                print(f'PIC/S {tab}: {len(results[tab])} validated document links',flush=True)
+                break
+            except Exception as exc:
+                print(f'PIC/S {tab} attempt {attempt+1}/3 failed: {exc}',flush=True)
+                if attempt==2: raise
+                time.sleep(3*(attempt+1))
     full=results["All"]
     if len(full)<100: raise ValueError("PIC/S full catalogue incomplete")
     excluded=set(results["Draft"])|set(results["Archives"])
+    if not excluded<=set(full) or set(results['Draft'])&set(results['Archives']): raise ValueError('PIC/S draft/archive tabs disagree with All; no publication')
     # Confirm explicit archive/draft lists; keep new documents only from the official public catalogue.
     active=[];inactive=set(excluded)
+    previous={norm(r[5]):r for r in old}
     for key,row in full.items():
         if key in excluded or re.search(r"^(?:draft\b|concept paper\b)|\b(?:superseded|withdrawn|obsolete|archived)\b",row[2],re.I):
             inactive.add(key);continue
+        oldrow=previous.get(key)
+        if oldrow and oldrow[4]: row=(*row[:3],oldrow[4],*row[4:])
         active.append(row)
     if len(active)<60: raise ValueError("PIC/S current catalogue incomplete")
-    return active,inactive,False
+    return active,inactive,False,{'all':len(full),'drafts':len(results['Draft']),'archives':len(results['Archives']),'excluded':len(inactive),'current':len(active)}
 
 def main():
     p=argparse.ArgumentParser(description=NAME+" independent catalogue updater")
@@ -244,7 +262,8 @@ def main():
         if feed:
             rows,inactive=parse_feed(feed_json(feed)); match_designation=False
         elif BUILTIN!="not-configured":
-            rows,inactive,match_designation=extract_builtin(old)
+            rows,inactive,match_designation,evidence=extract_builtin(old)
+            result['catalogue_counts']=evidence
         else:
             # Landing-page discovery is never proof of complete and current coverage.
             try:
