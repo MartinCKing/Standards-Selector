@@ -8,9 +8,9 @@ from urllib.error import HTTPError
 from lxml import html
 NAME = 'IEEE'
 SOURCE = 'Standards_IEEE.csv'
-CATALOGUE = 'https://standards.ieee.org/standard/'
+CATALOGUE = 'https://standards.ieee.org/search/'
 LINK_PATTERN = '/ieee/|/standard/'
-BUILTIN = 'not-configured'
+BUILTIN = 'official-ieee-sa-five-searches'
 
 EXCLUDE = re.compile(r"\b(?:withdrawn|superseded|obsolete|archived|draft|consultation|concept paper)\b", re.I)
 
@@ -130,18 +130,18 @@ def verify(out):
         if json.load(f)!=expected: raise ValueError("Fast-load index mismatch")
 
 def prepare(dbpath,out,old,rows,inactive,match_designation=False):
-    key=lambda row: row[1] if match_designation else norm(row[4])
+    key=lambda row: row[1] if match_designation else record_key(row[4])
     if not rows or any(len(row)!=6 or row[5]!=SOURCE for row in rows): raise ValueError("Invalid catalogue records")
     new={key(r):r for r in rows}
     if len(new)!=len(rows): raise ValueError("Duplicate current record identity")
     oldkeys={key(r[1:]) for r in old}
     removed=[r for r in old if key(r[1:]) not in new]
-    unconfirmed=sum(norm(r[5]) not in inactive for r in removed)
+    unconfirmed=sum(record_key(r[5]) not in inactive for r in removed)
     if unconfirmed>max(3,int(len(old)*0.15)):
         raise ValueError(f"Too many unconfirmed removals: {unconfirmed}; review required")
-    if len(new)<max(1,int((len(old)-sum(norm(r[5]) in inactive for r in old))*0.80)):
+    if len(new)<max(1,int((len(old)-sum(record_key(r[5]) in inactive for r in old))*0.80)):
         raise ValueError("Catalogue unexpectedly small")
-    report={"new":0,"updated":0,"removed":0,"unchanged":0,"explicitly_inactive":len(inactive)}
+    report={"new":0,"updated":0,"removed":0,"unchanged":0,"confirmed_exclusions":len(inactive)}
     changes=[]
     with closing(sqlite3.connect(dbpath.resolve().as_uri()+"?mode=ro",uri=True)) as src, closing(sqlite3.connect(out/"public.sqlite3")) as db:
         if src.execute("PRAGMA integrity_check").fetchall()!=[("ok",)]: raise ValueError("Input integrity failed")
@@ -178,6 +178,238 @@ def prepare(dbpath,out,old,rows,inactive,match_designation=False):
     (out/"catalogue-changes.json").write_text(json.dumps(changes,ensure_ascii=False,indent=2),encoding="utf-8")
     return changed,report
 
+# IEEE's public catalogue is rendered dynamically. Search result counts and
+# pagination are validated before checking the official status of each entry.
+from urllib.parse import urlencode, parse_qs
+from collections import defaultdict
+
+TOPICS=("Medical","Clinical","Cybersecurity","Healthcare IT","Artificial Intelligence")
+BASE="https://standards.ieee.org"
+ACTIVE={"active standard","published white paper"}
+
+def ieee_url(value, legacy=False):
+    p=urlsplit(value.strip())
+    if p.scheme not in ("http","https") or p.hostname!="standards.ieee.org" or p.username or p.password:
+        return None
+    parts=p.path.strip("/").split("/")
+    if len(parts)==3 and parts[0]=="ieee" and re.fullmatch(r"\d+",parts[2]) and parts[1]:
+        return BASE+"/ieee/"+parts[1]+"/"+parts[2]+"/"
+    # Old user CSV sometimes concatenated two /number/id segments.
+    # Only split when the designation segment repeats, then verify the detail page.
+    if legacy and len(parts)==5 and parts[0]=="ieee" and parts[1]==parts[3] and re.fullmatch(r"\d+",parts[2]) and re.fullmatch(r"\d+",parts[4]):
+        return BASE+"/ieee/"+parts[3]+"/"+parts[4]+"/"
+    return None
+
+def record_key(value):
+    link=ieee_url(value,legacy=True)
+    return "ieee:"+link.rstrip("/").split("/")[-1] if link else norm(value)
+
+def textkey(s):
+    import unicodedata
+    return "".join(c for c in unicodedata.normalize("NFKC",s.replace("™","")).casefold() if c.isalnum())
+
+def one_text(tree,xpath):
+    matches=tree.xpath(xpath)
+    if len(matches)!=1: raise ValueError("Missing or ambiguous IEEE field: "+xpath)
+    return clean(matches[0].text_content())
+
+def parse_search(raw, page_url):
+    tree=html.fromstring(raw)
+    root=tree.xpath("//*[@id='wpes-results']")
+    if len(root)!=1: raise ValueError("IEEE search results container missing")
+    root=root[0]
+    label=one_text(root,".//*[contains(concat(' ',normalize-space(@class),' '),' results-found ')]")
+    count=re.search(r"([\d,]+)\s+results? found",label,re.I)
+    if not count: raise ValueError("IEEE result count missing: "+label[:120])
+    total=int(count.group(1).replace(",",""))
+    if total<1 or total>5000: raise ValueError(f"Unexpected IEEE result count: {total}")
+    cards=[]
+    for el in root.xpath(".//*[contains(concat(' ',normalize-space(@class),' '),' hit ')]"):
+        post=el.get("data-post-id")
+        a=el.xpath(".//h4[contains(concat(' ',normalize-space(@class),' '),' title ')]/a[@href]")
+        if not post or len(a)!=1: raise ValueError("Malformed IEEE search result")
+        typ=el.get("data-ieee-type","")
+        if not typ: raise ValueError("Missing IEEE result type")
+        url=ieee_url(urljoin(page_url,a[0].get("href")))
+        title=clean(a[0].text_content())
+        if typ.casefold()=="standard" and (not url or not title): raise ValueError("Invalid IEEE standard result link/title")
+        cards.append({"post":post,"type":typ,"link":url,"title":title})
+    if not cards: raise ValueError("Empty IEEE result page")
+    if len({r["post"] for r in cards})!=len(cards): raise ValueError("Duplicate IEEE result post on a page")
+    next_links=[urljoin(page_url,a.get("href")) for a in root.xpath(".//a[@href]") if clean(a.text_content()).casefold()=="next" and a.get("href","").strip() not in ("","#") and a.get("aria-disabled","").lower()!="true"]
+    if len(set(next_links))>1: raise ValueError("Invalid IEEE next-page links")
+    return total,cards,next_links[0] if next_links else None
+
+def search_url(topic, number=1):
+    return CATALOGUE+"?"+urlencode({"q":topic,"type":"Standard","spage":number})
+
+def load_search(browser_page, url):
+    for attempt in range(3):
+        try:
+            response=browser_page.goto(url,wait_until="domcontentloaded",timeout=60000)
+            if response and response.status in (403,429): raise PermissionError(f"IEEE search HTTP {response.status}; stopping")
+            if response and response.status>=400: raise ValueError(f"IEEE search HTTP {response.status}")
+            try:
+                browser_page.get_by_role("button",name="Reject Non-Essential").click(timeout=4000)
+            except Exception: pass
+            browser_page.locator("#wpes-results .results-found").wait_for(state="visible",timeout=75000)
+            browser_page.locator("#wpes-results .hit").first.wait_for(state="attached",timeout=30000)
+            return parse_search(browser_page.content(),browser_page.url)
+        except PermissionError: raise
+        except Exception as exc:
+            print(f"IEEE search attempt {attempt+1}/3: {url}: {exc}",flush=True)
+            if attempt==2: raise
+            time.sleep(5*(attempt+1))
+
+def discover(browser_page,read=load_search, delay=1.0):
+    combined={}; stats={}
+    for topic in TOPICS:
+        seen=set(); number=1; expected=None; per_page=None; unique=set()
+        while True:
+            url=search_url(topic,number)
+            total, cards, nxt=read(browser_page,url)
+            if expected is None:
+                expected=total;per_page=len(cards)
+                if per_page>100: raise ValueError("Unexpected IEEE page size")
+            if total!=expected: raise ValueError(f"IEEE result count changed during {topic} extraction")
+            remaining=expected-len(seen)
+            if len(cards)!=min(per_page,remaining): raise ValueError(f"IEEE incomplete result page for {topic}: {number}")
+            for card in cards:
+                if card["post"] in seen: raise ValueError(f"Repeated IEEE result for {topic}, page {number}")
+                seen.add(card["post"])
+                if card["type"].casefold()!="standard": continue
+                key=record_key(card["link"]);unique.add(key)
+                if key not in combined:
+                    combined[key]={"link":card["link"],"title":card["title"],"topics":[]}
+                if topic not in combined[key]["topics"]: combined[key]["topics"].append(topic)
+            print(f"IEEE {topic}, page {number}: {len(seen)}/{expected} results",flush=True)
+            if len(seen)==expected:
+                if nxt: raise ValueError(f"Unexpected additional IEEE page for {topic}")
+                break
+            if not nxt: raise ValueError(f"Missing next page for IEEE {topic}")
+            q=parse_qs(urlsplit(nxt).query)
+            if urlsplit(nxt).hostname!="standards.ieee.org" or q.get("q")!=[topic] or q.get("spage")!=[str(number+1)]:
+                raise ValueError(f"Unexpected IEEE navigation for {topic}")
+            number+=1
+            if number>1000: raise ValueError("IEEE page limit exceeded")
+            if delay: time.sleep(delay)
+        stats[topic]={"reported_results":expected,"pages":number,"standard_links":len(unique)}
+    if len(combined)<50: raise ValueError("Combined IEEE catalogue unexpectedly small")
+    return combined,stats
+
+def parse_detail(raw, original_url, final_url):
+    final=ieee_url(final_url)
+    if not final or record_key(original_url)!=record_key(final):
+        raise ValueError("Unexpected IEEE detail redirect (different or missing document ID)")
+    tree=html.fromstring(raw)
+    designation=one_text(tree,"//*[@id='stnd-designation']")
+    title=one_text(tree,"//*[@id='stnd-title']")
+    status=one_text(tree,"//*[@id='stnd-status']")
+    if not designation or not title or not status: raise ValueError("IEEE detail metadata absent")
+    state=status.casefold().replace("–","-").replace("—","-")
+    if state in ACTIVE:
+        # White papers are explicitly labelled as such; never call them standards.
+        if ("white paper" in state)!=("white paper" in designation.casefold()): raise ValueError("IEEE white-paper status/designation mismatch")
+        kind="active"
+    elif re.search(r"\b(superseded|withdrawn|inactive|reserved|draft|project|archived|cancelled|obsolete|replaced)\b",state):
+        kind="inactive"
+    else: raise ValueError("Unrecognized IEEE publication status: "+status)
+    return {"link":final,"designation":designation,"title":title,"status":status,"kind":kind}
+
+def load_detail(context,url):
+    for attempt in range(2):
+        response=None
+        try:
+            response=context.request.get(url,timeout=35000)
+            if response.status in (403,429): raise PermissionError(f"IEEE detail HTTP {response.status}; stopping without publication")
+            if response.status!=200: raise ValueError(f"IEEE detail HTTP {response.status}")
+            body=response.body()
+            if len(body)>12_000_000: raise ValueError("IEEE detail HTML exceeds size limit")
+            return parse_detail(body,url,response.url)
+        except PermissionError: raise
+        except Exception:
+            if attempt==1: raise
+            time.sleep(4)
+        finally:
+            if response is not None: response.dispose()
+
+def reconcile(old,candidates,read,output,delay=1.0):
+    previous={}; unresolved=[]; inactive=set(); rows={}; failed=[]; excluded=[]; aliases=[]
+    title_matches=defaultdict(list)
+    for key,card in candidates.items(): title_matches[textkey(card["title"])].append(key)
+    for r in old:
+        key=record_key(r[5]); previous.setdefault(key,r)
+        link=ieee_url(r[5],legacy=True)
+        if link:
+            candidates.setdefault(key,{"link":link,"title":r[3],"topics":["existing"]})
+        else:
+            # Old search-page links cannot prove a specific document's status.
+            matches=title_matches[textkey(r[3])]
+            if len(matches)==1:
+                # Keep the actual legacy row until the replacement is verified.
+                candidates[matches[0]].setdefault("legacy_keys",[]).append(key)
+            else: unresolved.append({"link":r[5],"title":r[3],"reason":"Legacy search URL without a unique document match"})
+    count=len(candidates)
+    print(f"IEEE {count} distinct document IDs including existing records",flush=True)
+    for i,(key,card) in enumerate(sorted(candidates.items()),1):
+        try:
+            info=read(card["link"])
+            if info["kind"]=="active":
+                # Preserve already supplied abstracts; no copyrighted PDF or
+                # new long abstracts are downloaded/copied into the database.
+                prev=previous.get(key)
+                if not prev:
+                    prev=next((previous[k] for k in card.get("legacy_keys",[]) if k in previous),None)
+                abstract=prev[4] if prev and prev[4] else "Visit the link for more information"
+                rows[key]=(NAME,info["designation"],info["title"],abstract,info["link"],SOURCE)
+                for k in card.get("legacy_keys",[]): inactive.add(k)
+            else:
+                inactive.add(key); inactive.update(card.get("legacy_keys",[])); excluded.append(info)
+        except PermissionError: raise
+        except Exception as exc:
+            failed.append({"link":card["link"],"title":card["title"],"error":str(exc)})
+        if i%10==0 or i==count: print(f"IEEE details {i}/{count}: {len(rows)} active, {len(excluded)} inactive, {len(failed)} unverified",flush=True)
+        if len(failed)>max(5,int(count*0.05)):
+            (output/"ieee-status-review.json").write_text(json.dumps({"failed":failed,"inactive":excluded,"unresolved_legacy":unresolved},ensure_ascii=False,indent=2),encoding="utf-8")
+            raise ValueError("Too many inaccessible IEEE details; existing database retained")
+        if delay:time.sleep(delay)
+    # Different IEEE pages can represent the exact same designated standard.
+    # Compare both designation and title, so distinct white papers/editions remain.
+    groups=defaultdict(list)
+    for key,row in rows.items():
+        if re.search(r"\d",row[1]) and "white paper" not in row[1].casefold():
+            groups[(textkey(row[1]),textkey(row[2]))].append(key)
+    for group in groups.values():
+        if len(group)<2: continue
+        keep=min(group,key=lambda k:(k not in previous,k))
+        for duplicate in group:
+            if duplicate==keep: continue
+            aliases.append({"selected":rows[keep][4],"duplicate":rows[duplicate][4]})
+            rows.pop(duplicate);inactive.add(duplicate)
+    active_count=len(rows)
+    if active_count<30: raise ValueError("Too few verified IEEE publications; existing database retained")
+    retained=[]
+    for key,r in previous.items():
+        if key not in rows and key not in inactive:
+            rows[key]=tuple(r[1:]);retained.append({"designation":r[2],"title":r[3],"link":r[5]})
+    details={"verified_current":active_count,"inactive":excluded,"failed":failed,"unresolved_legacy":unresolved,"duplicate_aliases":aliases,"existing_unverified_retained":retained}
+    return list(rows.values()),inactive,details
+
+def extract_builtin(old,output):
+    from playwright.sync_api import sync_playwright
+    with sync_playwright() as pw:
+        browser=pw.chromium.launch(headless=True)
+        try:
+            context=browser.new_context(locale="en-US")
+            page=context.new_page()
+            candidates,stats=discover(page)
+            (output/"ieee-search-report.json").write_text(json.dumps(stats,indent=2),encoding="utf-8")
+            rows,inactive,details=reconcile(old,candidates,lambda url:load_detail(context,url),output)
+            details["searches"]=stats
+            (output/"ieee-status-review.json").write_text(json.dumps(details,ensure_ascii=False,indent=2),encoding="utf-8")
+            return rows,inactive,False
+        finally: browser.close()
+
 def main():
     p=argparse.ArgumentParser(description=NAME+" independent catalogue updater")
     p.add_argument("--db",type=Path,default=Path("public.sqlite3"))
@@ -197,9 +429,9 @@ def main():
         result["existing"]=len(old)
         if not old: raise ValueError("Existing database source not found")
         if feed:
-            rows,inactive=parse_feed(feed_json(feed)); match_designation=False
+            rows,inactive=parse_feed(feed_json(feed)); inactive={record_key(x) for x in inactive}; match_designation=False
         elif BUILTIN!="not-configured":
-            rows,inactive,match_designation=extract_builtin(old)
+            rows,inactive,match_designation=extract_builtin(old,args.output)
         else:
             # Landing-page discovery is never proof of complete and current coverage.
             try:
