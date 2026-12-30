@@ -6,6 +6,13 @@ on:
         description: 'Approve catalogue and commit validated SQLite and fast-load index to main'
         type: boolean
         default: true
+      mode:
+        description: 'Latest incremental check, or full current catalogue reconciliation'
+        type: choice
+        options:
+          - latest
+          - full
+        default: latest
   schedule:
     - cron: '22 4 * * *'
       timezone: Europe/Zurich
@@ -39,10 +46,15 @@ jobs:
         env:
           CATALOGUE_FEED_URL: ${{ vars.CATALOGUE_PICS_FEED_URL }}
           CATALOGUE_FEED_TOKEN: ${{ secrets.CATALOGUE_PICS_FEED_TOKEN }}
+          REQUESTED_MODE: ${{ inputs.mode || 'latest' }}
         run: |
           set -euo pipefail
           echo "base_sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
-          python automation/PICS.py --db public.sqlite3 --output "$RUNNER_TEMP/catalogue"
+          mode="$REQUESTED_MODE"
+          # Weekly full reconciliation ensures obsolete or archived records are removed.
+          if [ "$GITHUB_EVENT_NAME" = "schedule" ] && [ "$(TZ=Europe/Zurich date +%u)" = "7" ]; then mode=full; fi
+          echo "PIC/S extraction mode: $mode"
+          python automation/PICS.py --db public.sqlite3 --output "$RUNNER_TEMP/catalogue" --mode "$mode"
           python - <<'PY'
           import json, os
           from pathlib import Path
