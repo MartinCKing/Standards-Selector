@@ -62,6 +62,15 @@ def date_value(value):
             return dt.datetime.strptime(value, fmt).date().isoformat()
         except ValueError:
             pass
+    # The IAF/ILAC transition table also publishes dates with month or
+    # year precision. Keep that precision; never invent a day or month.
+    for fmt in ('%b %Y', '%B %Y', '%Y-%m', '%m/%Y'):
+        try:
+            return dt.datetime.strptime(value, fmt).strftime('%Y-%m')
+        except ValueError:
+            pass
+    if re.fullmatch(r'\d{4}', value) and 1 <= int(value) <= 9999:
+        return value
     raise ValueError('Unrecognised date: ' + value)
 
 
@@ -196,7 +205,10 @@ def parse_category(tree, cid, base, today):
         if key(name) in seen:
             raise ValueError(f'Category {cid}: repeated name {name}')
         seen.add(key(name))
-        issue, impl = date_value(issue_raw), date_value(impl_raw)
+        try:
+            issue, impl = date_value(issue_raw), date_value(impl_raw)
+        except ValueError as exc:
+            raise ValueError(f'Category {cid}: {name}: {exc}') from exc
         panels = detail_panels(tree, row, name)
         status = clean(row.get('data-status'))
         for panel in panels:
@@ -225,6 +237,8 @@ def parse_category(tree, cid, base, today):
             info.append('Version: ' + version)
         if impl and impl > today:
             info.append('Published; implementation pending')
+        elif impl and len(impl) < 10 and today.startswith(impl):
+            info.append('Implementation date is approximate; exact day not specified')
         if cid == 10:
             info.append('Listed by Global ACI as a current transition reference')
         records.append((NAME, designation, title, '; '.join(info), link, SOURCE))
