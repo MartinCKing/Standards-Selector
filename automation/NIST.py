@@ -8,9 +8,9 @@ from urllib.error import HTTPError
 from lxml import html
 NAME = 'NIST'
 SOURCE = 'Standards_NIST.csv'
-CATALOGUE = 'https://www.nist.gov/publications'
+CATALOGUE = 'https://github.com/usnistgov/NIST-Tech-Pubs/releases/latest'
 LINK_PATTERN = '/publications/|nvlpubs.nist.gov/'
-BUILTIN = 'not-configured'
+BUILTIN = 'official-github-mods-and-csrc-final'
 
 EXCLUDE = re.compile(r"\b(?:withdrawn|superseded|obsolete|archived|draft|consultation|concept paper)\b", re.I)
 
@@ -130,7 +130,7 @@ def verify(out):
         if json.load(f)!=expected: raise ValueError("Fast-load index mismatch")
 
 def prepare(dbpath,out,old,rows,inactive,match_designation=False):
-    key=lambda row: row[1] if match_designation else norm(row[4])
+    key=lambda row: pubkey(row[1]) if match_designation else norm(row[4])
     if not rows or any(len(row)!=6 or row[5]!=SOURCE for row in rows): raise ValueError("Invalid catalogue records")
     new={key(r):r for r in rows}
     if len(new)!=len(rows): raise ValueError("Duplicate current record identity")
@@ -178,6 +178,202 @@ def prepare(dbpath,out,old,rows,inactive,match_designation=False):
     (out/"catalogue-changes.json").write_text(json.dumps(changes,ensure_ascii=False,indent=2),encoding="utf-8")
     return changed,report
 
+# Official NIST repository + current-status catalogue.
+RELEASE = "https://api.github.com/repos/usnistgov/NIST-Tech-Pubs/releases/latest"
+CURRENT = "https://csrc.nist.gov/publications/final-pubs"
+MODS = "{http://www.loc.gov/mods/v3}"
+DOI_RE = re.compile(r"10\.6028/[A-Za-z0-9][A-Za-z0-9._()/+\-]*", re.I)
+
+def download(url, limit, accept):
+    for i in range(3):
+        try:
+            req = Request(url, headers={"User-Agent":"StandardsSelector-NIST/1.0", "Accept":accept})
+            with urlopen(req, timeout=180) as r:
+                data = r.read(limit+1)
+            if len(data)>limit or not data:
+                raise ValueError("Invalid download length")
+            return data
+        except Exception as exc:
+            print(f"NIST download attempt {i+1}/3: {type(exc).__name__}: {exc}",flush=True)
+            if i==2: raise
+            time.sleep(5*(i+1))
+
+def release_xml():
+    release=json.loads(download(RELEASE,4_000_000,"application/vnd.github+json"))
+    if release.get("draft") or release.get("prerelease"):
+        raise ValueError("NIST release is not final")
+    assets=[a for a in release.get("assets",[]) if a.get("name","").lower()=="allrecords-mods.xml"]
+    if len(assets)!=1: raise ValueError("Official allrecords-MODS.xml asset not found")
+    a=assets[0]; url=a["browser_download_url"]
+    if not url.startswith("https://github.com/usnistgov/NIST-Tech-Pubs/releases/download/"):
+        raise ValueError("Unexpected NIST release asset URL")
+    raw=download(url,250_000_000,"application/xml,application/octet-stream")
+    if a.get("size") and len(raw)!=a["size"]: raise ValueError("Incomplete release asset")
+    if (a.get("digest") or "").startswith("sha256:") and a["digest"][7:]!=hashlib.sha256(raw).hexdigest():
+        raise ValueError("Release asset digest mismatch")
+    return raw, release["tag_name"]
+
+def xmltext(el):
+    return clean(" ".join(el.itertext())) if el is not None else ""
+
+def doi_value(value):
+    match=DOI_RE.search(value or "")
+    return match.group().rstrip(".,;").lower() if match else ""
+
+def pubkey(value):
+    # Canonical identity, preserving revision/edition numbers.
+    s=value.lower().replace("revision","r").replace("rev.","r").replace("rev-","r")
+    s=re.sub(r"^10\.6028/","",s)
+    s=re.sub(r"^(?:nist|nbs)[.\s_-]+","",s)
+    return re.sub(r"[^a-z0-9]","",s)
+
+def csrc_ident(url):
+    path=urlsplit(url).path.lower().strip("/")
+    path=re.sub(r"^(?:pubs|publications/detail)/","",path)
+    path=re.sub(r"/final$","",path)
+    return pubkey(path.replace("/","-"))
+
+def titlekey(s):
+    import unicodedata
+    return "".join(c for c in unicodedata.normalize("NFKC",s).casefold() if c.isalnum())
+
+def mods_status(el,title):
+    # Only publication-level notes, genres and status elements; never interpret
+    # an abstract discussing a different withdrawn standard as this record's status.
+    if re.search(r"\b(?:public draft|draft for public comment|withdrawn publication|superseded publication)\b",title,re.I):
+        return "inactive"
+    current=False
+    for node in list(el.findall(MODS+"note"))+list(el.findall(MODS+"genre"))+list(el.findall(MODS+"recordInfo")):
+        value=xmltext(node); label=" ".join(str(node.get(k,"")) for k in ("type","displayLabel")).lower()
+        if (re.search(r"\b(?:withdrawn|superseded|retired|obsolete|archived|draft)\b",value,re.I)
+            and ("status" in label or "withdraw" in label or "supersed" in label or
+                 re.search(r"^(?:this (?:publication|report|document) (?:has been|is) )?(?:withdrawn|superseded|retired|obsolete|archived|draft|public draft)\b",value,re.I))):
+            return "inactive"
+        if "status" in label and re.fullmatch(r"(?:current|final|active|published)",value,re.I): current=True
+    for rel in el.findall(MODS+"relatedItem"):
+        label=" ".join(str(rel.get(k,"")) for k in ("type","displayLabel")).lower()
+        if re.search(r"superseded by|replaced by|withdrawn",label): return "inactive"
+    return "current" if current else "unknown"
+
+def parse_mods(raw,minimum=1000):
+    from lxml import etree
+    root=etree.fromstring(raw,parser=etree.XMLParser(resolve_entities=False,no_network=True,huge_tree=True))
+    if root.tag!=MODS+"modsCollection": raise ValueError("Expected MODS collection")
+    result={}; conflicts=set(); invalid=0
+    for el in root.findall(MODS+"mods"):
+        # Prefer primary DOI; do not use DOI in related-item records.
+        values=[doi_value(xmltext(n)) for n in el.findall(MODS+"identifier") if n.get("type","").lower()=="doi"]
+        if not any(values):
+            values=[doi_value(xmltext(n)) for n in el.findall(MODS+"location/"+MODS+"url") if "doi.org/" in xmltext(n).lower()]
+        dois=set(filter(None,values))
+        title=""
+        for t in el.findall(MODS+"titleInfo"):
+            if t.get("type") not in (None,"","uniform"): continue
+            main=clean(" ".join(filter(None,[xmltext(t.find(MODS+"nonSort")),xmltext(t.find(MODS+"title"))])))
+            sub=xmltext(t.find(MODS+"subTitle"))
+            if main:
+                title=main+(": "+sub if sub else "")
+                break
+        if len(dois)!=1 or not title:
+            invalid+=1; continue
+        doi=next(iter(dois)); suffix=doi.split("/",1)[1]
+        # DOI is a stable designation when an official series number is absent.
+        parts=suffix.split(".")
+        if len(parts)>=3 and parts[0] in ("nist","nbs"):
+            designation=parts[1].upper()+" "+".".join(parts[2:])
+            if parts[1]!="fips": designation=parts[0].upper()+" "+designation
+        else: designation=suffix
+        row={"doi":doi,"designation":designation,"title":title,
+             "abstract":"\n".join(xmltext(n) for n in el.findall(MODS+"abstract") if xmltext(n)),
+             "status":mods_status(el,title)}
+        if doi in result:
+            prev=result[doi]
+            if prev["status"]=="inactive" or row["status"]=="inactive": prev["status"]="inactive"
+            elif titlekey(prev["title"])!=titlekey(title): conflicts.add(doi)
+        else: result[doi]=row
+    if len(result)<minimum: raise ValueError(f"Unexpectedly small MODS catalogue: {len(result)}")
+    if invalid>max(10,len(result)*0.15): raise ValueError(f"Too many incomplete MODS records: {invalid}")
+    for doi in conflicts: result[doi]["status"]="conflict"
+    return result,invalid
+
+def parse_current(raw,minimum=300):
+    tree=html.fromstring(raw)
+    page=clean(tree.text_content())
+    counts=set(int(n.replace(",","")) for n in re.findall(r"Showing\s+([\d,]+)\s+matching records",page,re.I))
+    if len(counts)!=1: raise ValueError("CSRC expected result count not found")
+    expected=counts.pop()
+    records={}
+    for a in tree.xpath("//a[@href]"):
+        url=urljoin(CURRENT,a.get("href"))
+        p=urlsplit(url)
+        if p.hostname!="csrc.nist.gov" or not re.match(r"/(?:pubs|publications/detail)/.+/final/?$",p.path,re.I): continue
+        title=clean(a.text_content())
+        if len(title)<4: continue
+        url=norm(url)
+        if url not in records or len(title)>len(records[url]): records[url]=title
+    if len(records)!=expected or expected<minimum:
+        raise ValueError(f"CSRC final list incomplete: {len(records)}/{expected} unique final links")
+    return records
+
+def reconcile(mods, current, old):
+    from collections import defaultdict
+    byid=defaultdict(list); bytitle=defaultdict(list)
+    for doi, row in mods.items():
+        byid[pubkey(doi)].append(doi)
+        bytitle[titlekey(row["title"])].append(doi)
+    title_counts=defaultdict(int)
+    for title in current.values(): title_counts[titlekey(title)]+=1
+    verified={}; unmatched=[]; conflict=[]
+    for url,title in current.items():
+        ids=byid.get(csrc_ident(url),[])
+        if len(ids)!=1:
+            ids=bytitle.get(titlekey(title),[]) if title_counts[titlekey(title)]==1 else []
+        if len(ids)!=1:
+            unmatched.append({"title":title,"link":url}); continue
+        doi=ids[0]
+        if mods[doi]["status"] in ("inactive","conflict"):
+            conflict.append({"doi":doi,"link":url,"reason":"Conflicting publication status or metadata"});continue
+        if doi in verified and verified[doi]!=url:
+            raise ValueError("Multiple current links for the same DOI")
+        verified[doi]=url
+    if len(verified)<len(current)*0.60:
+        raise ValueError(f"Only {len(verified)}/{len(current)} CSRC records matched NIST metadata; refusing update")
+    for doi,row in mods.items():
+        if row["status"]=="current" and doi not in verified:
+            verified[doi]="https://doi.org/"+doi
+    rows={}; inactive=set(); review=[]; retained=[]
+    inactive_ids={pubkey(d) for d,r in mods.items() if r["status"]=="inactive"}
+    for doi,url in verified.items():
+        r=mods[doi]; key=pubkey(r["designation"])
+        if key in rows: raise ValueError("Ambiguous publication designation")
+        rows[key]=(NAME,r["designation"],r["title"],r["abstract"],url,SOURCE)
+    for doi,r in mods.items():
+        if doi not in verified and r["status"]!="inactive":
+            review.append({"designation":r["designation"],"title":r["title"],"link":"https://doi.org/"+doi,"status":r["status"]})
+    for prev in old:
+        row=tuple(prev[1:]); key=pubkey(row[1]); link=norm(row[4])
+        if key in rows: continue
+        if key in inactive_ids or (urlsplit(link).hostname=="csrc.nist.gov" and re.search(r"/final$",link) and link not in current):
+            inactive.add(link); continue
+        # Existing non-CSRC entries of unknown status are retained and flagged;
+        # no new unverified records enter the public catalogue.
+        if key in rows: continue
+        rows[key]=row;retained.append({"designation":row[1],"title":row[2],"link":row[4]})
+    return list(rows.values()),inactive,{"confirmed":len(verified),"review":review,"unmatched_csrc":unmatched,"conflicts":conflict,"existing_unverified_retained":retained,"explicitly_inactive":sum(r["status"]=="inactive" for r in mods.values())}
+
+def extract_builtin(old,output):
+    raw,tag=release_xml()
+    mods,invalid=parse_mods(raw)
+    print(f"NIST GitHub release {tag}: {len(mods)} DOI records; {invalid} invalid records",flush=True)
+    current=parse_current(download(CURRENT,30_000_000,"text/html"))
+    print(f"CSRC final list: {len(current)} validated links",flush=True)
+    rows,inactive,details=reconcile(mods,current,old)
+    details.update(release=tag,metadata_count=len(mods),invalid=invalid,csrc_count=len(current))
+    (output/"nist-status-review.json").write_text(json.dumps(details,ensure_ascii=False,indent=2),encoding="utf-8")
+    print(f"NIST confirmed {details['confirmed']}; review {len(details['review'])}; existing unverified retained {len(details['existing_unverified_retained'])}",flush=True)
+    return rows,inactive,True
+
+
 def main():
     p=argparse.ArgumentParser(description=NAME+" independent catalogue updater")
     p.add_argument("--db",type=Path,default=Path("public.sqlite3"))
@@ -199,7 +395,7 @@ def main():
         if feed:
             rows,inactive=parse_feed(feed_json(feed)); match_designation=False
         elif BUILTIN!="not-configured":
-            rows,inactive,match_designation=extract_builtin(old)
+            rows,inactive,match_designation=extract_builtin(old,args.output)
         else:
             # Landing-page discovery is never proof of complete and current coverage.
             try:
