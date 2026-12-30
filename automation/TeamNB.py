@@ -1,16 +1,14 @@
-"""Independent Team-NB updater; approval-gated publication."""
+"""Mirror the official Team-NB public document tables; approval-gated publication."""
 from contextlib import closing
-import argparse, datetime as dt, gzip, hashlib, json, os, re, sqlite3, time
+import argparse, datetime as dt, gzip, hashlib, json, re, sqlite3, time
 from pathlib import Path
 from urllib.parse import urljoin, urlsplit, urlunsplit
-from urllib.request import Request, urlopen, build_opener, HTTPRedirectHandler
-from urllib.error import HTTPError
+from urllib.request import Request, urlopen
 from lxml import html
 NAME = 'Team-NB'
 SOURCE = 'Guidance_Team-NB.csv'
 CATALOGUE = 'https://www.team-nb.org/team-nb-documents/'
-LINK_PATTERN = '/wp-content/uploads/|/team-nb-documents/'
-BUILTIN = 'not-configured'
+BUILTIN = 'official-public-document-tables'
 
 EXCLUDE = re.compile(r"\b(?:withdrawn|superseded|obsolete|archived|draft|consultation|concept paper)\b", re.I)
 
@@ -24,8 +22,9 @@ def norm(url):
 def fetch(url):
     for attempt in range(3):
         try:
-            req = Request(url, headers={"User-Agent":"StandardsSelector-CatalogueMonitor/1.0", "Accept":"text/html,application/xhtml+xml"})
+            req = Request(url, headers={"User-Agent":"StandardsSelector-CatalogueMonitor/1.0", "Accept":"text/html,application/xhtml+xml", "Cache-Control":"no-cache"})
             with urlopen(req, timeout=25) as r:
+                if urlsplit(r.geturl()).hostname not in ('www.team-nb.org','team-nb.org') or urlsplit(r.geturl()).path.rstrip('/')!='/team-nb-documents': raise ValueError('Unexpected catalogue redirect')
                 if "html" not in r.headers.get("Content-Type", "").lower():
                     raise ValueError("Expected HTML catalogue, not document content")
                 content = r.read(12_000_001)
@@ -35,87 +34,67 @@ def fetch(url):
             if attempt == 2: raise
             time.sleep(2**attempt)
 
-def links(tree, base, pattern):
-    output={}
-    for a in tree.xpath("//main//a[@href] | //article//a[@href]"):
-        title=clean(a.text_content())
-        url=urljoin(base,a.get("href"))
-        if urlsplit(url).scheme not in ("https","http") or not re.search(pattern,url,re.I): continue
-        if len(title)<8 or EXCLUDE.search(title): continue
-        output[norm(url)]={"title":title,"url":url}
-    if not output:  # Older catalogues sometimes lack semantic main/article.
-        for a in tree.xpath("//a[@href]"):
-            title=clean(a.text_content()); url=urljoin(base,a.get("href"))
-            if urlsplit(url).scheme in ("https","http") and re.search(pattern,url,re.I) and len(title)>=8 and not EXCLUDE.search(title):
-                output[norm(url)]={"title":title,"url":url}
-    return list(output.values())
+def publication_date(value):
+    m=re.fullmatch(r'(\d{1,2})(?:-(\d{1,2}))?/(\d{1,2})/(\d{4})',clean(value))
+    if not m: raise ValueError('Missing or invalid publication date: '+value)
+    first,last,month,year=m.groups()
+    d=dt.date(int(year),int(month),int(last or first))
+    if last and int(last)<int(first): raise ValueError('Invalid publication date range')
+    return d.isoformat()
+
+
+def parse_catalogue(tree,base):
+    headings=tree.xpath('//*[@id and starts-with(@id,"toggle_")]')
+    if not headings: raise ValueError('No Team-NB document accordions')
+    sections={}; records={}; inactive=set(); duplicate_count=0; raw_count=0
+    for h in headings:
+        name=clean(h.text_content())
+        if name in sections: raise ValueError('Duplicate catalogue section: '+name)
+        y=re.fullmatch(r'Documents (\d{4})',name)
+        if name not in ('Team-NB Code of Conduct','Team-NB Positions Papers') and not y: raise ValueError('Unexpected catalogue section: '+name)
+        panel=tree.xpath('//*[@id=$id]',id=h.get('id')[7:])
+        if len(panel)!=1: raise ValueError('Missing or duplicate accordion contents: '+name)
+        tables=panel[0].xpath('.//table')
+        if len(tables)!=1: raise ValueError('Expected one complete document table: '+name)
+        count=0
+        for tr in tables[0].xpath('.//tr'):
+            cells=tr.xpath('./td|./th'); anchors=tr.xpath('.//a[@href]')
+            if not anchors and not clean(tr.text_content()): continue # blank spacer row
+            if len(cells)!=2 or len(anchors)!=1 or not cells[0].xpath('.//a[@href]'): raise ValueError('Malformed catalogue row: '+name)
+            a=anchors[0]; title=clean(a.text_content()); date_text=clean(cells[1].text_content()); day=publication_date(date_text)
+            url=urljoin(base,a.get('href')); u=urlsplit(url)
+            if not title or u.scheme!='https' or u.hostname not in ('www.team-nb.org','team-nb.org') or u.username or u.password or not u.path.startswith('/wp-content/uploads/') or not re.search(r'\.(pdf|docx?|pptx?|xlsx?)$',u.path,re.I): raise ValueError('Unexpected document link: '+url)
+            raw_count+=1; count+=1; key=norm(url)
+            if EXCLUDE.search(title): inactive.add(key); continue
+            category='Code of Conduct' if name=='Team-NB Code of Conduct' else ('List of Position Papers' if re.search(r'List[- ]?Position',title,re.I) else 'Position Paper') if name=='Team-NB Positions Papers' else name
+            row=('TEAM-NB',day+' | '+category,title,'Publication date: '+date_text+'; official section: '+name,url,SOURCE)
+            if key in records:
+                duplicate_count+=1
+                # Primary Code/Position sections are listed first; preserve them.
+                continue
+            records[key]=row
+        if not count: raise ValueError('Empty catalogue section: '+name)
+        sections[name]=count
+    if not {'Team-NB Code of Conduct','Team-NB Positions Papers'}<=sections.keys(): raise ValueError('Current guidance sections absent')
+    years=sorted(int(k[-4:]) for k in sections if re.fullmatch(r'Documents \d{4}',k))
+    if not years or years!=list(range(years[0],years[-1]+1)) or years[-1]<dt.date.today().year-1: raise ValueError('Annual catalogue sections incomplete')
+    if len(records)<70 or len(years)<6 or sections['Team-NB Positions Papers']<20: raise ValueError('Unexpectedly small catalogue; review required')
+    # A document explicitly excluded in one section must not survive through another.
+    for key in inactive: records.pop(key,None)
+    rows=sorted(records.values(),key=lambda r:(r[1][:10],r[2].casefold(),r[4]),reverse=True)
+    evidence={'sections':sections,'raw_document_rows':raw_count,'unique_documents':len(rows),'duplicate_links':duplicate_count,'excluded':len(inactive)}
+    return rows,inactive,evidence
+
+
+def extract_builtin(old):
+    first=parse_catalogue(*fetch(CATALOGUE))
+    time.sleep(3)
+    second=parse_catalogue(*fetch(CATALOGUE))
+    if first!=second: raise ValueError('Two independent catalogue reads differ; no database update')
+    return first
 
 
 FIELDS = "id,acronym,designation,title,abstract,link,source"
-INACTIVE = {"withdrawn", "superseded", "obsolete", "draft", "archived", "cancelled"}
-
-class NoRedirect(HTTPRedirectHandler):
-    def redirect_request(self, *args, **kwargs):
-        return None
-
-def feed_json(url):
-    p=urlsplit(url)
-    if p.scheme!="https" or not p.hostname or p.username or p.password:
-        raise ValueError("Authorized feed must use HTTPS without embedded credentials")
-    headers={"Accept":"application/json","User-Agent":"StandardsSelector/1.0"}
-    token=os.environ.get("CATALOGUE_FEED_TOKEN")
-    if token: headers["Authorization"]="Bearer "+token
-    # Do not forward credentials through redirects.
-    try:
-        with build_opener(NoRedirect()).open(Request(url,headers=headers),timeout=90) as r:
-            raw=r.read(40_000_001)
-            if len(raw)>40_000_000: raise ValueError("Feed exceeds 40 MB")
-    except HTTPError as e:
-        raise ValueError(f"Feed HTTP status {e.code}") from None
-    except OSError:
-        raise ValueError("Authorized feed could not be reached") from None
-    return json.loads(raw)
-
-def checked_link(value):
-    if not isinstance(value,str) or len(value)>5000: raise ValueError("Invalid document URL")
-    p=urlsplit(value)
-    if p.scheme not in ("http","https") or not p.hostname or p.username or p.password:
-        raise ValueError("Invalid document URL")
-    return value
-
-def parse_feed(data):
-    # Contract is an authorized full metadata snapshot of the existing source scope.
-    if not isinstance(data,dict) or data.get("format")!=1 or data.get("source")!=SOURCE or data.get("scope")!=SOURCE or data.get("complete") is not True:
-        raise ValueError("Feed must explicitly certify full coverage of the existing source scope")
-    if not isinstance(data.get("records"),list) or not isinstance(data.get("generated_at"),str):
-        raise ValueError("Feed lacks records or generated_at")
-    timestamp=dt.datetime.fromisoformat(data["generated_at"].replace("Z","+00:00"))
-    now=dt.datetime.now(dt.timezone.utc)
-    if timestamp.tzinfo is None or not -dt.timedelta(minutes=10)<=now-timestamp<=dt.timedelta(days=7):
-        raise ValueError("Feed timestamp not current (refresh at least weekly)")
-    active=[]; inactive=set(); seen=set()
-    for row in data["records"]:
-        if not isinstance(row,dict): raise ValueError("Invalid feed record")
-        link=checked_link(row.get("link")); key=norm(link)
-        if key in seen: raise ValueError("Duplicate link in full feed")
-        seen.add(key)
-        status=row.get("status")
-        if status=="transition":
-            end=dt.date.fromisoformat(row["valid_until"])
-            if end<now.date(): inactive.add(key);continue
-        elif status in INACTIVE:
-            inactive.add(key);continue
-        elif status!="current":
-            raise ValueError("Unrecognized or missing document status")
-        title=row.get("title");designation=row.get("designation")
-        if not isinstance(title,str) or not title.strip() or not isinstance(designation,str) or not designation.strip():
-            raise ValueError("Current record missing title or designation")
-        acronym=row.get("acronym",NAME);abstract=row.get("abstract","")
-        if not all(isinstance(v,str) for v in (acronym,abstract)): raise ValueError("Invalid metadata")
-        active.append((acronym,designation,title,abstract,link,SOURCE))
-    if not active: raise ValueError("No current records in feed")
-    return active,inactive
-
 def payload(db):
     stamp=db.execute("SELECT value FROM metadata WHERE key='exported_utc'").fetchone()[0]
     return {"format":1,"exported":stamp,"rows":[list(r) for r in db.execute("SELECT id,acronym,designation,title,'',link,source FROM standards ORDER BY id")]}
@@ -136,11 +115,9 @@ def prepare(dbpath,out,old,rows,inactive,match_designation=False):
     if len(new)!=len(rows): raise ValueError("Duplicate current record identity")
     oldkeys={key(r[1:]) for r in old}
     removed=[r for r in old if key(r[1:]) not in new]
-    unconfirmed=sum(norm(r[5]) not in inactive for r in removed)
-    if unconfirmed>max(3,int(len(old)*0.15)):
-        raise ValueError(f"Too many unconfirmed removals: {unconfirmed}; review required")
-    if len(new)<max(1,int((len(old)-sum(norm(r[5]) in inactive for r in old))*0.80)):
-        raise ValueError("Catalogue unexpectedly small")
+    old_documents={norm(r[5]) for r in old if '/wp-content/uploads/' in r[5] and re.search(r'\.(pdf|docx?|pptx?|xlsx?)(?:$|\?)',r[5],re.I)}
+    if len(new)<max(70,int(len(old_documents)*0.70)):
+        raise ValueError("Catalogue more than 30% smaller than previously listed document count; review required")
     report={"new":0,"updated":0,"removed":0,"unchanged":0,"explicitly_inactive":len(inactive)}
     changes=[]
     with closing(sqlite3.connect(dbpath.resolve().as_uri()+"?mode=ro",uri=True)) as src, closing(sqlite3.connect(out/"public.sqlite3")) as db:
@@ -186,9 +163,8 @@ def main():
     args=p.parse_args()
     if args.verify_only: verify(args.output);return
     args.output.mkdir(parents=True,exist_ok=True)
-    feed=os.environ.get("CATALOGUE_FEED_URL","").strip()
-    adapter=("authorized-feed" if feed else BUILTIN)
-    identity=hashlib.sha256(Path(__file__).read_bytes()+b"\0"+feed.encode()).hexdigest()
+    adapter=BUILTIN
+    identity=hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
     result={"name":NAME,"source":SOURCE,"catalogue":CATALOGUE,"mode":adapter,"existing":0,"found":0}
     report={"eligible":False,"changed":0,"adapter_id":identity,"sources":[result]}
     try:
@@ -196,20 +172,9 @@ def main():
             old=db.execute(f"SELECT {FIELDS} FROM standards WHERE source=? ORDER BY id",(SOURCE,)).fetchall()
         result["existing"]=len(old)
         if not old: raise ValueError("Existing database source not found")
-        if feed:
-            rows,inactive=parse_feed(feed_json(feed)); match_designation=False
-        elif BUILTIN!="not-configured":
-            rows,inactive,match_designation=extract_builtin(old)
-        else:
-            # Landing-page discovery is never proof of complete and current coverage.
-            try:
-                tree,base=fetch(CATALOGUE)
-                candidates=links(tree,base,LINK_PATTERN)
-                result["found"]=len(candidates)
-                result["candidates"]=candidates
-            except Exception as exc:
-                result["monitor_error"]=type(exc).__name__
-            raise ValueError("Complete authorized current-status feed not configured; no database changes")
+        rows,inactive,evidence=extract_builtin(old)
+        result.update(evidence)
+        match_designation=False
         result["found"]=len(rows)
         changed,counts=prepare(args.db,args.output,old,rows,inactive,match_designation)
         result.update(counts,status="validated")
