@@ -7,11 +7,13 @@ on:
         type: boolean
         default: true
       mode:
-        description: 'Latest incremental check, or full current catalogue reconciliation'
+        description: 'Live latest/full, or manually uploaded fresh official HTML pages'
         type: choice
         options:
           - latest
           - full
+          - saved-latest
+          - saved-full
         default: latest
   schedule:
     - cron: '22 4 * * *'
@@ -53,8 +55,17 @@ jobs:
           mode="$REQUESTED_MODE"
           # Weekly full reconciliation ensures obsolete or archived records are removed.
           if [ "$GITHUB_EVENT_NAME" = "schedule" ] && [ "$(TZ=Europe/Zurich date +%u)" = "7" ]; then mode=full; fi
-          echo "PIC/S extraction mode: $mode"
-          python automation/PICS.py --db public.sqlite3 --output "$RUNNER_TEMP/catalogue" --mode "$mode"
+          extra=()
+          if [[ "$mode" == saved-* ]]; then
+            if [ "$GITHUB_EVENT_NAME" != "workflow_dispatch" ]; then
+              echo "::error::Saved HTML can only be selected manually"
+              exit 1
+            fi
+            mode="${mode#saved-}"
+            extra=(--saved-reference automation/PICS-reference.zip)
+          fi
+          echo "PIC/S extraction mode: $mode ${extra[*]}"
+          python automation/PICS.py --db public.sqlite3 --output "$RUNNER_TEMP/catalogue" --mode "$mode" "${extra[@]}"
           python - <<'PY'
           import json, os
           from pathlib import Path
