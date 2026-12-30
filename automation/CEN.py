@@ -1,121 +1,261 @@
-"""Independent CEN updater; approval-gated publication."""
+"""CEN life-science catalogue: official published and approved committee search and public detail metadata."""
 from contextlib import closing
-import argparse, datetime as dt, gzip, hashlib, json, os, re, sqlite3, time
+import argparse, datetime as dt, gzip, hashlib, json, re, sqlite3, time
 from pathlib import Path
-from urllib.parse import urljoin, urlsplit, urlunsplit
-from urllib.request import Request, urlopen, build_opener, HTTPRedirectHandler
-from urllib.error import HTTPError
+from urllib.parse import urljoin, urlsplit
 from lxml import html
-NAME = 'CEN'
-SOURCE = 'Standards_CEN.csv'
-CATALOGUE = 'https://standards.cencenelec.eu/'
-LINK_PATTERN = 'f\\?p=|/standard/'
-BUILTIN = 'not-configured'
 
-EXCLUDE = re.compile(r"\b(?:withdrawn|superseded|obsolete|archived|draft|consultation|concept paper)\b", re.I)
+NAME='CEN'
+SOURCE='Standards_CEN.csv'
+CATALOGUE='https://standards.cencenelec.eu/ords/f?p=CEN:105'
+FIELDS='id,acronym,designation,title,abstract,link,source'
+ABSTRACT='"Visit the link for more information"'
+APPROVED_PREFIX='[Approved – not yet published] '
+ALLOWED_STATUS={'Published','Approved'}
+# The existing 22 committees, plus related life-science and horizontal committees.
+# CLC/TC 62 already accounts for 208 legacy records and remains in the existing dropdown.
+SCOPE={
+'679535':'Cosmetics','6274':'Assistive products','581003':'Medical device quality','6085':'Sterilizers',
+'6122':'IVD','6039':'Dentistry','6186':'Non-active medical devices','6196':'Respiratory and anaesthetic',
+'6266':'Non-active implants','2837624':'Exoskeletons','6197':'Disinfectants','6214':'Biotechnology (legacy)',
+'6220':'Medical vehicles','6151':'Ophthalmic optics','622704':'Hyperbaric chambers (legacy)',
+'2401823':'Active implants','1257161':'Medical electrical equipment (CLC/TC 62)',
+'6185':'Sterilization','6187':'Biological and clinical evaluation','463105':'Infusion containers',
+'6340':'Medical equipment general','398096':'Transfusion equipment',
+'6224':'Cleanrooms','6232':'Health informatics','622707':'Healthcare quality management',
+'6313':'Laboratory equipment','508478':'Nanotechnology','1961493':'Additive manufacturing',
+'17372':'Conformity assessment','2916257':'AI','2307986':'Cybersecurity',
+'766801':'Aesthetic medical services','2934264':'Animal diagnostic analyses',
+'3645730':'Blood-brain barrier on-chip','3141871':'Digital health consent',
+'3880395':'Telehealth adoption','3934797':'Connected remote care security',
+'3102473':'Medical imaging patient pathway','916155':'Health checks',
+'6205':'Personal identification','6206':'Automatic identification and data capture (UDI)',
+'628904':'Breath-alcohol testers','2448818':'Laboratory electrical safety',
+}
+LEGACY_RETIRED={'6214','622704'}
+# Committee codes from the agreed scope plus the six committees in the latest supplied export.
+# Resolve codes from the live official selector; do not invent numeric IDs for inactive committees.
+EXTRA_CODES={'CEN/TC 258','CEN/TC 316','CEN/TC 224','CEN/TC 225','CEN/TC 367',
+             'CEN/TC 251','CLC/TC 31','CEN/TC 305','CEN/TC 137','CEN/TC 231','CEN/SS S30'}
+# TC 258 and TC 316 are absent from the currently visible committee selector.
+# Their absence is reported rather than treated as an empty, successfully verified catalogue.
 
-def clean(s):
-    return " ".join(s.split())
-
-def norm(url):
-    p = urlsplit(url)
-    return urlunsplit((p.scheme.lower(), p.netloc.lower(), p.path.rstrip("/"), p.query, ""))
-
-def fetch(url):
-    for attempt in range(3):
+PROJECT=re.compile(r'FSP_PROJECT,FSP_ORG_ID:(\d+),(\d+)',re.I)
+def clean(s): return ' '.join(s.split())
+def link_ids(link):
+    p=urlsplit(link); m=PROJECT.search(p.query)
+    if p.scheme!='https' or p.hostname!='standards.cencenelec.eu' or not m or not re.search(r'f\?p=(?:CEN|CENELEC):110:',link,re.I):
+        raise ValueError('Invalid official standard link: '+link)
+    return m.group(1),m.group(2)
+def record(designation,title,link,status='Published'):
+    link_ids(link)
+    if not designation or not title: raise ValueError('Missing standard metadata')
+    if status not in ALLOWED_STATUS: raise ValueError('Unsupported status: '+status)
+    if status=='Approved': title=APPROVED_PREFIX+title
+    abstract='Approved by CEN/CENELEC; not yet published' if status=='Approved' else ABSTRACT
+    return ('CEN',designation,title,abstract,link,SOURCE)
+def status_of(row): return 'Approved' if row[2].startswith(APPROVED_PREFIX) else 'Published'
+def parse_index(source,base,committee=None,ics=None):
+    doc=html.fromstring(source)
+    counts=doc.xpath('//*[@id="sdashsub1"]//input[contains(@class,"list-num")]/@value')
+    if len(counts)!=1 or not re.fullmatch(r'\d+',counts[0]): raise ValueError('Missing catalogue count')
+    expected=int(counts[0])
+    checked=doc.xpath('//input[@id="STATUS_CHOICE" and @checked]/@value')
+    # Browser's live filter state is checked separately; HTML attributes also verify the response.
+    if set(checked)!={'S5','S6'}: raise ValueError('Response did not enforce Approved and Published only')
+    selected=doc.xpath('//select[@id="TC_CODE_LIST"]/option[@selected]/@value')
+    if committee is not None and set(selected)!={committee}: raise ValueError('Response committee mismatch: '+str(selected))
+    if ics is not None:
+        if any(selected): raise ValueError('Unexpected committee restriction in ICS query')
+        values=doc.xpath('//select[@id="ICS_LIST"]/option[@selected]/@value')
+        if set(values)!={ics}: raise ValueError('Response ICS mismatch: '+str(values))
+    tables=doc.xpath('//*[@id="DASHBOARD_LISTTCPUBS"]//table')
+    if len(tables)!=1: raise ValueError('Missing result table')
+    rows=[]
+    for tr in tables[0].xpath('.//tr[td]'):
+        cells=tr.xpath('./td')
+        if len(cells)!=4: raise ValueError('Unexpected catalogue row')
+        anchors=cells[1].xpath('./strong/a[@href]')
+        status=clean(cells[2].text_content())
+        if len(anchors)!=1 or status not in ALLOWED_STATUS: raise ValueError('Unexpected inactive or malformed record')
+        a=anchors[0]; link=urljoin(base,a.get('href'))
+        if committee is not None and link_ids(link)[1]!=committee: raise ValueError('Standard is from a different committee')
+        breaks=cells[1].xpath('./br')
+        if len(breaks)!=1: raise ValueError('Unexpected title layout')
+        title=clean((breaks[0].tail or '')+' '+ ' '.join(x.text_content() for x in breaks[0].itersiblings()))
+        rows.append(record(clean(a.text_content()),title,link,status))
+    if expected>=1000 or len(rows)!=expected: raise ValueError(f'Incomplete/capped committee {committee}: {len(rows)}/{expected}')
+    if len({link_ids(r[4])[0] for r in rows})!=len(rows): raise ValueError('Repeated project within committee')
+    return rows
+def parse_detail(source,link):
+    doc=html.fromstring(source)
+    fields={}
+    for tr in doc.xpath('//tr[th and td]'):
+        key=clean(tr.xpath('./th')[0].text_content())
+        val=clean(tr.xpath('./td')[0].text_content())
+        if key in ('Reference','Title','Status','Work Item Number'): fields[key]=val
+    if not all(fields.get(k) for k in ('Reference','Title','Status','Work Item Number')):
+        raise ValueError('Unable to verify legacy project status: '+link)
+    status=fields['Status']
+    if status in ALLOWED_STATUS: return record(fields['Reference'],fields['Title'],link,status),status
+    if status.casefold() in {'withdrawn','superseded','abandoned','deleted','preliminary stage','under draft','under approval','under enquiry'}:
+        return None,status
+    raise ValueError('Unrecognized project status: '+status)
+def retry(label,fn):
+    for n in range(3):
+        try: return fn()
+        except Exception as e:
+            if n==2: raise
+            delay=15*(n+1); print(f'{label}: retry after {delay}s ({e})',flush=True); time.sleep(delay)
+def gather(old,out):
+    from playwright.sync_api import sync_playwright
+    old_groups={}
+    for r in old:
+        _,org=link_ids(r[5]); old_groups.setdefault(org,[]).append(r)
+    scope={**SCOPE,**{x:'Existing catalogue committee' for x in old_groups if x not in SCOPE}}
+    report=[]; items={}; unavailable=[]
+    old_ids={link_ids(r[5])[0] for r in old}
+    def merge(rows):
+        for r in rows:
+            key=link_ids(r[4])[0]
+            if key in items and (items[key][1],items[key][2])!=(r[1],r[2]):
+                raise ValueError('Conflicting project metadata: '+key)
+            items.setdefault(key,r)
+    with sync_playwright() as pw:
+        browser=pw.chromium.launch(headless=True)
+        context=browser.new_context(accept_downloads=True)
+        page=context.new_page()
+        # Surface an unexpected form alert as an error, not as an empty catalogue.
+        alerts=[]
+        def on_dialog(d):
+            alerts.append(d.message); d.dismiss()
+        page.on('dialog',on_dialog)
         try:
-            req = Request(url, headers={"User-Agent":"StandardsSelector-CatalogueMonitor/1.0", "Accept":"text/html,application/xhtml+xml"})
-            with urlopen(req, timeout=25) as r:
-                if "html" not in r.headers.get("Content-Type", "").lower():
-                    raise ValueError("Expected HTML catalogue, not document content")
-                content = r.read(12_000_001)
-                if len(content)>12_000_000: raise ValueError("Catalogue too large")
-                return html.fromstring(content), r.geturl()
-        except Exception:
-            if attempt == 2: raise
-            time.sleep(2**attempt)
-
-def links(tree, base, pattern):
-    output={}
-    for a in tree.xpath("//main//a[@href] | //article//a[@href]"):
-        title=clean(a.text_content())
-        url=urljoin(base,a.get("href"))
-        if urlsplit(url).scheme not in ("https","http") or not re.search(pattern,url,re.I): continue
-        if len(title)<8 or EXCLUDE.search(title): continue
-        output[norm(url)]={"title":title,"url":url}
-    if not output:  # Older catalogues sometimes lack semantic main/article.
-        for a in tree.xpath("//a[@href]"):
-            title=clean(a.text_content()); url=urljoin(base,a.get("href"))
-            if urlsplit(url).scheme in ("https","http") and re.search(pattern,url,re.I) and len(title)>=8 and not EXCLUDE.search(title):
-                output[norm(url)]={"title":title,"url":url}
-    return list(output.values())
-
-
-FIELDS = "id,acronym,designation,title,abstract,link,source"
-INACTIVE = {"withdrawn", "superseded", "obsolete", "draft", "archived", "cancelled"}
-
-class NoRedirect(HTTPRedirectHandler):
-    def redirect_request(self, *args, **kwargs):
-        return None
-
-def feed_json(url):
-    p=urlsplit(url)
-    if p.scheme!="https" or not p.hostname or p.username or p.password:
-        raise ValueError("Authorized feed must use HTTPS without embedded credentials")
-    headers={"Accept":"application/json","User-Agent":"StandardsSelector/1.0"}
-    token=os.environ.get("CATALOGUE_FEED_TOKEN")
-    if token: headers["Authorization"]="Bearer "+token
-    # Do not forward credentials through redirects.
-    try:
-        with build_opener(NoRedirect()).open(Request(url,headers=headers),timeout=90) as r:
-            raw=r.read(40_000_001)
-            if len(raw)>40_000_000: raise ValueError("Feed exceeds 40 MB")
-    except HTTPError as e:
-        raise ValueError(f"Feed HTTP status {e.code}") from None
-    except OSError:
-        raise ValueError("Authorized feed could not be reached") from None
-    return json.loads(raw)
-
-def checked_link(value):
-    if not isinstance(value,str) or len(value)>5000: raise ValueError("Invalid document URL")
-    p=urlsplit(value)
-    if p.scheme not in ("http","https") or not p.hostname or p.username or p.password:
-        raise ValueError("Invalid document URL")
-    return value
-
-def parse_feed(data):
-    # Contract is an authorized full metadata snapshot of the existing source scope.
-    if not isinstance(data,dict) or data.get("format")!=1 or data.get("source")!=SOURCE or data.get("scope")!=SOURCE or data.get("complete") is not True:
-        raise ValueError("Feed must explicitly certify full coverage of the existing source scope")
-    if not isinstance(data.get("records"),list) or not isinstance(data.get("generated_at"),str):
-        raise ValueError("Feed lacks records or generated_at")
-    timestamp=dt.datetime.fromisoformat(data["generated_at"].replace("Z","+00:00"))
-    now=dt.datetime.now(dt.timezone.utc)
-    if timestamp.tzinfo is None or not -dt.timedelta(minutes=10)<=now-timestamp<=dt.timedelta(days=7):
-        raise ValueError("Feed timestamp not current (refresh at least weekly)")
-    active=[]; inactive=set(); seen=set()
-    for row in data["records"]:
-        if not isinstance(row,dict): raise ValueError("Invalid feed record")
-        link=checked_link(row.get("link")); key=norm(link)
-        if key in seen: raise ValueError("Duplicate link in full feed")
-        seen.add(key)
-        status=row.get("status")
-        if status=="transition":
-            end=dt.date.fromisoformat(row["valid_until"])
-            if end<now.date(): inactive.add(key);continue
-        elif status in INACTIVE:
-            inactive.add(key);continue
-        elif status!="current":
-            raise ValueError("Unrecognized or missing document status")
-        title=row.get("title");designation=row.get("designation")
-        if not isinstance(title,str) or not title.strip() or not isinstance(designation,str) or not designation.strip():
-            raise ValueError("Current record missing title or designation")
-        acronym=row.get("acronym",NAME);abstract=row.get("abstract","")
-        if not all(isinstance(v,str) for v in (acronym,abstract)): raise ValueError("Invalid metadata")
-        active.append((acronym,designation,title,abstract,link,SOURCE))
-    if not active: raise ValueError("No current records in feed")
-    return active,inactive
-
+            def open_search(org):
+                alerts.clear()
+                page.goto(CATALOGUE,wait_until='domcontentloaded',timeout=60000)
+                page.wait_for_selector('#TC_CODE_LIST',timeout=30000)
+                # Clear only through the official reset control when a previous search has survived.
+                if any(page.locator(s).input_value() for s in ('#KEYWORDS_AND','#STAND_REF','#TC_CODE_LIST','#ICS_LIST','#SEC_LIST','#HEAD_LIST','#DIRECTIVES_LIST','#SDG_LIST')):
+                    with page.expect_navigation(wait_until='domcontentloaded',timeout=60000):
+                        page.get_by_role('link',name='RESET',exact=True).click()
+                for value in ('CEN','CLC'):
+                    box=page.locator(f'input[id=CEN_CLC_CHOICE][value={value}]')
+                    want=org=='BOTH' or value==org
+                    if box.is_checked()!=want:
+                        with page.expect_navigation(wait_until='domcontentloaded',timeout=60000):
+                            box.set_checked(want)
+                for value in ('S1','S2','S3','S4','S5','S6','S7'):
+                    page.locator(f'input[id=STATUS_CHOICE][value={value}]').set_checked(value in {'S5','S6'})
+                page.locator('input[id=BIBLIO_CHOICE][value=B1]').check()
+                page.locator('input[id=BIBLIO_CHOICE][value=B2]').uncheck()
+                return set(page.locator('#TC_CODE_LIST option').evaluate_all('(xs)=>xs.map(x=>x.value)'))
+            def query(committee,org):
+                options=open_search(org)
+                if committee not in options: return None
+                page.locator('#TC_CODE_LIST').select_option(committee)
+                alerts.clear()
+                with page.expect_navigation(wait_until='domcontentloaded',timeout=60000):
+                    page.get_by_role('link',name='SEARCH',exact=True).click()
+                if alerts: raise ValueError('Official search alert: '+str(alerts))
+                page.wait_for_selector('#DASHBOARD_LISTTCPUBS',timeout=30000)
+                if any(not page.locator(f'input[id=CEN_CLC_CHOICE][value={v}]').is_checked() for v in (('CEN','CLC') if org=='BOTH' else (org,))): raise ValueError('Organization filter lost')
+                if page.locator('#TC_CODE_LIST').input_value()!=committee: raise ValueError('Committee selection lost')
+                return parse_index(page.content(),page.url,committee)
+            retry('Discover committee codes',lambda:open_search('BOTH'))
+            options=page.locator('#TC_CODE_LIST option').evaluate_all('(xs)=>xs.map(x=>[x.value,x.textContent.trim()])')
+            code_map={}
+            for ident,code in options:
+                if ident: code_map.setdefault(code,set()).add(ident)
+            for code in sorted(EXTRA_CODES):
+                found=code_map.get(code,set())
+                if not found:
+                    report.append({'committee_code':code,'status':'not listed in official selector; coverage gap','found':0})
+                    print(f'WARNING: {code} is not listed in current official selector',flush=True)
+                for ident in sorted(found): scope.setdefault(ident,code)
+            (out/'committee-report.json').write_text(json.dumps(report,indent=2),encoding='utf-8')
+            for i,(committee,name) in enumerate(scope.items(),1):
+                time.sleep(2)
+                org='BOTH'
+                rows=retry(name,lambda:query(committee,org))
+                if rows is None:
+                    if committee in old_groups:
+                        unavailable.append(committee)
+                    report.append({'committee':committee,'name':name,'status':'not listed in committee selector','found':0})
+                else:
+                    # A sudden zero in an existing committee is not silently treated as a withdrawal.
+                    if not rows and old_groups.get(committee): unavailable.append(committee)
+                    merge(rows)
+                    report.append({'committee':committee,'name':name,'status':'validated','found':len(rows),
+                                   'published':sum(status_of(r)=='Published' for r in rows),
+                                   'approved':sum(status_of(r)=='Approved' for r in rows),
+                                   'new_published':sum(status_of(r)=='Published' and link_ids(r[4])[0] not in old_ids for r in rows),
+                                   'new_approved':sum(status_of(r)=='Approved' and link_ids(r[4])[0] not in old_ids for r in rows)})
+                print(f'CEN committee {i}/{len(scope)}: {name}: {len(rows) if rows is not None else "not listed"}; {len(items)} unique projects',flush=True)
+                (out/'committee-report.json').write_text(json.dumps(report,indent=2),encoding='utf-8')
+            # Supplementary ICS 11: use the visible classification selector. Check one
+            # primary group at a time to avoid the 1,000-row cap. If the portal refuses
+            # classification-only searches, preserve committee results and report the gap.
+            ics_report=[]; ics_items={}
+            try:
+                open_search('BOTH')
+                ics_options=page.locator('#ICS_LIST option').evaluate_all('(xs)=>xs.map(x=>[x.value,x.textContent.trim()])')
+                group_ids={label.split(' - ')[0]:ident for ident,label in ics_options
+                           if re.match(r'^11\.\d{3} - ',label)}
+                if not group_ids: raise ValueError('Missing ICS 11 subgroups')
+                def query_ics(code,ident):
+                    open_search('BOTH')
+                    page.locator('#ICS_LIST').select_option(ident)
+                    alerts.clear()
+                    # Clicking an invalid filter can show a validation alert instead of navigating.
+                    # Let the registered handler dismiss it, but never interpret it as zero results.
+                    with page.expect_navigation(wait_until='domcontentloaded',timeout=25000):
+                        page.get_by_role('link',name='SEARCH',exact=True).click()
+                    if alerts: raise ValueError('Official ICS search rejected: '+str(alerts))
+                    return parse_index(page.content(),page.url,ics=ident)
+                for code,ident in sorted(group_ids.items()):
+                    time.sleep(2)
+                    batch=query_ics(code,ident)
+                    for r in batch:
+                        key=link_ids(r[4])[0]
+                        if key in ics_items and ics_items[key][1:3]!=r[1:3]:
+                            raise ValueError('Conflicting ICS project metadata: '+key)
+                        ics_items.setdefault(key,r)
+                    ics_report.append({'ics':code,'count':len(batch),'status':'validated'})
+                # Only merge a complete pass; committee results have primary precedence.
+                if any(k in items and items[k][1:3]!=r[1:3] for k,r in ics_items.items()):
+                    raise ValueError('ICS project metadata conflicts with committee result')
+                merge(list(ics_items.values()))
+                ics_status='validated'
+            except Exception as exc:
+                ics_status='unavailable or incomplete; committee coverage retained'
+                ics_report.append({'status':ics_status,'error':str(exc)})
+                print('WARNING: '+ics_status+': '+str(exc),flush=True)
+            (out/'ics-coverage-report.json').write_text(json.dumps({'status':ics_status,'groups':ics_report,
+                         'candidate_projects':len(ics_items)},ensure_ascii=False,indent=2),encoding='utf-8')
+            report.append({'coverage':'ICS 11','status':ics_status})
+            # Retired/unlisted committees: verify legacy projects individually; never assume missing means withdrawn.
+            for org in unavailable:
+                for r in old_groups[org]:
+                    time.sleep(2)
+                    def detail():
+                        page.goto(r[5],wait_until='domcontentloaded',timeout=60000)
+                        detail_link=page.url if PROJECT.search(page.url) else r[5]
+                        if link_ids(detail_link)[0]!=link_ids(r[5])[0]: raise ValueError('Legacy project redirected to another standard')
+                        row,status=parse_detail(page.content(),detail_link)
+                        return row,status
+                    row,status=retry(r[2],detail)
+                    if row: merge([row])
+                    report.append({'committee':org,'project':link_ids(r[5])[0],'designation':r[2],'status':status})
+                    print(f'CEN legacy verification: {r[2]}: {status}',flush=True)
+                    (out/'committee-report.json').write_text(json.dumps(report,indent=2),encoding='utf-8')
+        finally: browser.close()
+    # Missing projects are compared by official project identifier, not the provisional reference.
+    missing=[{'committee':link_ids(r[4])[1],'designation':r[1],'title':r[2],
+              'status':status_of(r),'project_id':link_ids(r[4])[0],'link':r[4]}
+             for r in items.values() if link_ids(r[4])[0] not in old_ids]
+    (out/'new-published-approved.json').write_text(json.dumps(missing,ensure_ascii=False,indent=2),encoding='utf-8')
+    return list(items.values()),report
 def payload(db):
     stamp=db.execute("SELECT value FROM metadata WHERE key='exported_utc'").fetchone()[0]
     return {"format":1,"exported":stamp,"rows":[list(r) for r in db.execute("SELECT id,acronym,designation,title,'',link,source FROM standards ORDER BY id")]}
@@ -129,17 +269,17 @@ def verify(out):
     with gzip.open(out/"search-index.json.gz","rt",encoding="utf-8") as f:
         if json.load(f)!=expected: raise ValueError("Fast-load index mismatch")
 
-def prepare(dbpath,out,old,rows,inactive,match_designation=False):
-    key=lambda row: row[1] if match_designation else norm(row[4])
+def prepare(dbpath,out,old,rows,inactive,replace_scope=False):
+    key=lambda row: link_ids(row[4])[0]
     if not rows or any(len(row)!=6 or row[5]!=SOURCE for row in rows): raise ValueError("Invalid catalogue records")
     new={key(r):r for r in rows}
     if len(new)!=len(rows): raise ValueError("Duplicate current record identity")
     oldkeys={key(r[1:]) for r in old}
     removed=[r for r in old if key(r[1:]) not in new]
-    unconfirmed=sum(norm(r[5]) not in inactive for r in removed)
-    if unconfirmed>max(3,int(len(old)*0.15)):
+    unconfirmed=len(removed)
+    if not replace_scope and unconfirmed>max(3,int(len(old)*0.15)):
         raise ValueError(f"Too many unconfirmed removals: {unconfirmed}; review required")
-    if len(new)<max(1,int((len(old)-sum(norm(r[5]) in inactive for r in old))*0.80)):
+    if not replace_scope and len(new)<max(1,int((len(old))*0.80)):
         raise ValueError("Catalogue unexpectedly small")
     report={"new":0,"updated":0,"removed":0,"unchanged":0,"explicitly_inactive":len(inactive)}
     changes=[]
@@ -178,49 +318,62 @@ def prepare(dbpath,out,old,rows,inactive,match_designation=False):
     (out/"catalogue-changes.json").write_text(json.dumps(changes,ensure_ascii=False,indent=2),encoding="utf-8")
     return changed,report
 
-def main():
-    p=argparse.ArgumentParser(description=NAME+" independent catalogue updater")
-    p.add_argument("--db",type=Path,default=Path("public.sqlite3"))
-    p.add_argument("--output",type=Path,required=True)
-    p.add_argument("--verify-only",action="store_true")
-    args=p.parse_args()
-    if args.verify_only: verify(args.output);return
-    args.output.mkdir(parents=True,exist_ok=True)
-    feed=os.environ.get("CATALOGUE_FEED_URL","").strip()
-    adapter=("authorized-feed" if feed else BUILTIN)
-    identity=hashlib.sha256(Path(__file__).read_bytes()+b"\0"+feed.encode()).hexdigest()
-    result={"name":NAME,"source":SOURCE,"catalogue":CATALOGUE,"mode":adapter,"existing":0,"found":0}
-    report={"eligible":False,"changed":0,"adapter_id":identity,"sources":[result]}
-    try:
-        with closing(sqlite3.connect(args.db.resolve().as_uri()+"?mode=ro",uri=True)) as db:
-            old=db.execute(f"SELECT {FIELDS} FROM standards WHERE source=? ORDER BY id",(SOURCE,)).fetchall()
-        result["existing"]=len(old)
-        if not old: raise ValueError("Existing database source not found")
-        if feed:
-            rows,inactive=parse_feed(feed_json(feed)); match_designation=False
-        elif BUILTIN!="not-configured":
-            rows,inactive,match_designation=extract_builtin(old)
-        else:
-            # Landing-page discovery is never proof of complete and current coverage.
-            try:
-                tree,base=fetch(CATALOGUE)
-                candidates=links(tree,base,LINK_PATTERN)
-                result["found"]=len(candidates)
-                result["candidates"]=candidates
-            except Exception as exc:
-                result["monitor_error"]=type(exc).__name__
-            raise ValueError("Complete authorized current-status feed not configured; no database changes")
-        result["found"]=len(rows)
-        changed,counts=prepare(args.db,args.output,old,rows,inactive,match_designation)
-        result.update(counts,status="validated")
-        report.update(eligible=True,changed=changed)
-        (args.output/"approval.json").write_text(json.dumps({"source":SOURCE,"adapter_id":identity},sort_keys=True)+"\n",encoding="utf-8")
-    except Exception as exc:
-        result.update(status="blocked; existing retained",error=str(exc))
-        # Do not leave publishable data files after a failed check.
-        for n in ("public.sqlite3","search-index.json.gz","approval.json"):
-            (args.output/n).unlink(missing_ok=True)
-    (args.output/"update-report.json").write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding="utf-8")
-    print(json.dumps({k:v for k,v in result.items() if k!="candidates"},ensure_ascii=False,indent=2))
 
-if __name__=="__main__": main()
+
+def harmonised_crosscheck(dbpath,rows,out):
+    with closing(sqlite3.connect(dbpath.resolve().as_uri()+'?mode=ro',uri=True)) as db:
+        eu=db.execute('SELECT designation,title,link FROM standards WHERE source=? ORDER BY designation',('Standards_EUHS.csv',)).fetchall()
+    def norm(s): return re.sub(r'[^a-z0-9]','',s.casefold())
+    keys={norm(r[1]) for r in rows if status_of(r)=='Published'}
+    gaps=[{'designation':r[0],'title':r[1],'official_eu_link':r[2]} for r in eu if norm(r[0]) not in keys]
+    info={'status':'compared existing EUHS source' if eu else 'EUHS source not in input database',
+          'eu_records':len(eu),'exact_reference_gaps':len(gaps),'missing':gaps,
+          'note':'Reference normalization only; combined amendments may require review. No unverified EU rows added to CEN.'}
+    (out/'eu-harmonised-crosscheck.json').write_text(json.dumps(info,ensure_ascii=False,indent=2),encoding='utf-8')
+    return info
+def main():
+    p=argparse.ArgumentParser(description='CEN official current life-science catalogue updater')
+    p.add_argument('--db',type=Path,default=Path('public.sqlite3'))
+    p.add_argument('--output',type=Path,required=True)
+    p.add_argument('--verify-only',action='store_true')
+    p.add_argument('--replace-scope',action='store_true',help='Approve a large reduction after reviewing the preview')
+    a=p.parse_args()
+    if a.verify_only: verify(a.output);return
+    a.output.mkdir(parents=True,exist_ok=True)
+    identity=hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
+    result={'name':NAME,'source':SOURCE,'catalogue':CATALOGUE,'mode':'official-published-approved-committee-catalogues','existing':0,'found':0}
+    report={'eligible':False,'changed':0,'adapter_id':identity,'sources':[result]}
+    try:
+        with closing(sqlite3.connect(a.db.resolve().as_uri()+'?mode=ro',uri=True)) as db:
+            old=db.execute(f'SELECT {FIELDS} FROM standards WHERE source=? ORDER BY id',(SOURCE,)).fetchall()
+        result['existing']=len(old)
+        rows,committees=gather(old,a.output)
+        result.update(found=len(rows),committees=sum(x.get('status')=='validated' for x in committees),
+                      published=sum(status_of(r)=='Published' for r in rows),
+                      approved=sum(status_of(r)=='Approved' for r in rows),
+                      coverage_gaps=[x for x in committees if 'not listed' in x.get('status','')])
+        eu=harmonised_crosscheck(a.db,rows,a.output)
+        result['eu_harmonised_exact_reference_gaps']=eu['exact_reference_gaps']
+        result['eu_harmonised_crosscheck_status']=eu['status']
+        result['ics_coverage']=next((x['status'] for x in committees if x.get('coverage')=='ICS 11'),'not checked')
+        if len(rows)<100: raise ValueError('Unexpectedly few current records')
+        (a.output/'cen-current-records.json').write_text(json.dumps(rows,ensure_ascii=False,indent=2),encoding='utf-8')
+        keys={link_ids(r[4])[0] for r in rows}
+        missing=[dict(designation=r[2],title=r[3],link=r[5]) for r in old if link_ids(r[5])[0] not in keys]
+        (a.output/'legacy-not-in-current-scope.json').write_text(json.dumps(missing,ensure_ascii=False,indent=2),encoding='utf-8')
+        result['legacy_not_in_current_scope']=len(missing)
+        previous={link_ids(r[5])[0]:r for r in old}
+        result['new_published']=sum(status_of(r)=='Published' and link_ids(r[4])[0] not in previous for r in rows)
+        result['new_approved']=sum(status_of(r)=='Approved' and link_ids(r[4])[0] not in previous for r in rows)
+        result['approved_to_published']=sum(status_of(r)=='Published' and link_ids(r[4])[0] in previous and previous[link_ids(r[4])[0]][3].startswith(APPROVED_PREFIX) for r in rows)
+        changed,counts=prepare(a.db,a.output,old,rows,set(),a.replace_scope)
+        result.update(counts,status='validated')
+        report.update(eligible=True,changed=changed)
+        (a.output/'approval.json').write_text(json.dumps({'source':SOURCE,'adapter_id':identity},sort_keys=True)+'\n',encoding='utf-8')
+    except Exception as exc:
+        result.update(status='blocked; existing retained',error=str(exc))
+        for n in ('public.sqlite3','search-index.json.gz','approval.json'): (a.output/n).unlink(missing_ok=True)
+    (a.output/'update-report.json').write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding='utf-8')
+    print(json.dumps(result,ensure_ascii=False,indent=2))
+if __name__=='__main__': main()
+
