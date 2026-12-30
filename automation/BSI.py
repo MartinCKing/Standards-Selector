@@ -12,7 +12,7 @@ from openpyxl import load_workbook
 
 SOURCE = "Standards_BSI.csv"
 ARCHIVE = "https://knowledge.bsigroup.com/pages/update-standards-magazine"
-START = "2026-01"
+START = "2026-12"
 SCOPE = "all"
 MONTHS = {v.upper():i for i,v in enumerate(calendar.month_name) if i}
 HEADERS = ("Sector","Section","Designator","Title","Committee","Supersession info","ISBN","Member pricing","Non-member pricing","Contact name/email","Notes")
@@ -365,6 +365,100 @@ def archive_links(start,out):
         raise ValueError("No new-year Excel links discovered; check bsi-archive-discovery.json")
     return result
 
+REFERENCE_NAME="bsi-reference.json.gz"
+def digest_rows(rows):
+    normalized=sorted(json.dumps(r,sort_keys=True,ensure_ascii=False,separators=(",",":")) for r in rows)
+    return hashlib.sha256(json.dumps(normalized,ensure_ascii=False,separators=(",",":")).encode()).hexdigest()
+def make_snapshot(raw,source,expected=None):
+    edition,rows,sections=parse_workbook(raw,expected)
+    # Store only metadata needed for the catalogue. No pricing, contacts, draft
+    # titles, or complete Excel files are retained in the public reference.
+    selected=[r for r in rows if r["section"] in PUBLISHED|INTERNATIONAL|WITHDRAWN and BRITISH.match(r["code"]) and DATED.search(r["code"]) and not DRAFT.search(r["code"])]
+    snapshot={"edition":edition,"source":source,"workbook_rows":len(rows),"sections":sections,
+              "data_digest":digest_rows(rows),"catalogue_digest":digest_rows(selected),
+              "entries":selected}
+    return edition,snapshot
+def validate_snapshot(period,snapshot):
+    if snapshot.get("edition")!=period or not isinstance(snapshot.get("entries"),list) or snapshot.get("workbook_rows",0)<100:
+        raise ValueError(f"Invalid reference edition {period}")
+    if digest_rows(snapshot["entries"])!=snapshot.get("catalogue_digest"):
+        raise ValueError(f"Reference digest mismatch for {period}")
+    for r in snapshot["entries"]:
+        if r.get("section") not in PUBLISHED|INTERNATIONAL|WITHDRAWN or not BRITISH.match(r.get("code","")) or not DATED.search(r.get("code","")) or DRAFT.search(r["code"]):
+            raise ValueError(f"Invalid reference entry for {period}")
+    if not isinstance(snapshot.get("source"),str):raise ValueError("Reference source missing")
+def load_reference(path):
+    if not path.is_file():return {}
+    with gzip.open(path,"rt",encoding="utf-8") as f:
+        data=json.load(f)
+    if data.get("format")!=1 or not isinstance(data.get("editions"),dict):raise ValueError("Unsupported BSI reference file")
+    for period,snapshot in data["editions"].items():
+        month_index(period);validate_snapshot(period,snapshot)
+    return data["editions"]
+def write_reference(path,editions):
+    for period,snapshot in editions.items():validate_snapshot(period,snapshot)
+    path.write_bytes(gzip.compress(json.dumps({"format":1,"editions":editions},ensure_ascii=False,sort_keys=True,separators=(",",":")).encode(),mtime=0))
+def compare_reference(prior,new):
+    if not prior:return "new edition"
+    if prior["data_digest"]==new["data_digest"]:return "unchanged"
+    if prior["catalogue_digest"]==new["catalogue_digest"]:return "other metadata changed"
+    return "catalogue change"
+def reconcile_reference(reference,links,manual,start,out,fetch=download,archive_ok=True,local_only=False):
+    known={p:s for p,s in reference.items() if month_index(p)>=month_index(start)}
+    known.update({p:s for p,s in manual.items() if month_index(p)>=month_index(start)})
+    periods_available=set(known)|{p for p in links if month_index(p)>=month_index(start)}
+    if not periods_available:raise ValueError("No workbook editions or validated reference")
+    last=max(periods_available)
+    periods=[month_str(n) for n in range(month_index(start),month_index(last)+1)]
+    result={};details=[];auto_ok=archive_ok and not local_only
+    blocking=[]
+    for period in periods:
+        old=reference.get(period); provided=manual.get(period); url=links.get(period)
+        item={"edition":period,"status":"","source":url or (old or provided or {}).get("source","")}
+        if provided:
+            current=provided
+            item["status"]=compare_reference(old,current)+" (manually supplied)"
+            item["manual"]=True
+            # User-supplied workbook can support manual publication; never silently
+            # auto-publish when an upstream workbook did not download.
+            auto_ok=False
+            if old and old["data_digest"]==current["data_digest"]:
+                current=old
+            if url:current=dict(current,source=url)
+        elif old and period!=last and (not url or url==old["source"]):
+            current=old;item["status"]="validated historical reference reused"
+        elif url and not local_only:
+            try:
+                _,current=make_snapshot(fetch(url),url,period)
+                item["status"]=compare_reference(old,current)
+                if old and old["data_digest"]==current["data_digest"] and old["source"]==url:
+                    current=old
+            except Exception as exc:
+                auto_ok=False
+                item["download_error"]=str(exc)[:500]
+                if old and url==old.get("source"):
+                    current=old;item["status"]="download unavailable; reference retained; review required"
+                else:
+                    current=None;item["status"]="new or changed edition unavailable; review required";blocking.append(period)
+        elif old:
+            current=old
+            item["status"]="archive unavailable; reference retained; review required"
+            auto_ok=False
+        else:
+            current=None;item["status"]="missing edition; review required";blocking.append(period);auto_ok=False
+        if current:
+            validate_snapshot(period,current);result[period]=current
+            item["workbook_rows"]=current["workbook_rows"];item["catalogue_digest"]=current["catalogue_digest"]
+        details.append(item)
+        print(f"BSI {period}: {item['status']}",flush=True)
+    if not archive_ok: auto_ok=False
+    report={"first":periods[0],"last":last,"automatic_publish_allowed":auto_ok and not blocking,
+            "review_required":not auto_ok or bool(blocking),"missing_or_unverified_new_editions":blocking,"editions":details}
+    (out/"bsi-reference-comparison.json").write_text(json.dumps(report,indent=2,ensure_ascii=False),encoding="utf-8")
+    # Do not accept gaps in the source timeline or disappear a cached edition.
+    if blocking:raise ValueError("Manual review/download needed for edition(s): "+", ".join(blocking))
+    return result,report
+
 def payload(db):
     stamp=db.execute("SELECT value FROM metadata WHERE key='exported_utc'").fetchone()[0]
     return {"format":1,"exported":stamp,"rows":[list(r) for r in db.execute("SELECT id,acronym,designation,title,'',link,source FROM standards ORDER BY id")]}
@@ -433,54 +527,68 @@ def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("--db",type=Path,default=Path("public.sqlite3"))
     p.add_argument("--output",type=Path,required=True)
-    p.add_argument("--input-xlsx",type=Path,nargs="+",help="Offline preview; requires every edition in the selected interval")
+    p.add_argument("--input-xlsx",type=Path,nargs="+",help="Manual workbook(s) for offline review")
+    p.add_argument("--reference",type=Path,default=Path("automation")/REFERENCE_NAME)
+    p.add_argument("--input-dir",type=Path,default=Path("automation/bsi-input"),help="Optional manually supplied official workbooks")
     p.add_argument("--start",default=os.environ.get("BSI_START_EDITION") or START)
     p.add_argument("--scope",choices=("lifescience","all"),default=os.environ.get("BSI_SCOPE") or SCOPE)
     p.add_argument("--verify-only",action="store_true")
     p.add_argument("--link-limit",type=int,default=120,help="Maximum public product checks per online run; stops on 403/429")
     args=p.parse_args()
-    if args.verify_only:verify(args.output);return
+    if args.verify_only:
+        verify(args.output)
+        if not load_reference(args.output/REFERENCE_NAME):raise ValueError("Validated workbook reference missing")
+        return
     out=args.output;out.mkdir(parents=True,exist_ok=True)
     identity=hashlib.sha256(Path(__file__).read_bytes()+args.start.encode()+args.scope.encode()).hexdigest()
     result={"source":SOURCE,"existing":0,"found":0,"status":"blocked","scope":args.scope}
-    report={"eligible":False,"changed":0,"adapter_id":identity,"sources":[result]}
+    report={"eligible":False,"changed":0,"automatic_publish_allowed":False,"review_required":True,"adapter_id":identity,"sources":[result]}
     try:
         month_index(args.start)
         with closing(sqlite3.connect(args.db.resolve().as_uri()+"?mode=ro",uri=True)) as src:
             result["existing"]=src.execute("SELECT COUNT(*) FROM standards WHERE source=?",(SOURCE,)).fetchone()[0]
             saved_links=src.execute("SELECT value FROM metadata WHERE key=?",(LINK_KEY,)).fetchone()
             cached_links=json.loads(saved_links[0]) if saved_links else {}
-        files={}
-        if args.input_xlsx:
-            for path in args.input_xlsx:
-                raw=path.read_bytes(); edition,entries,sections=parse_workbook(raw)
-                if edition in files:raise ValueError("Duplicate offline edition")
-                files[edition]=(entries,sections)
-            links={k:"provided workbook" for k in files}
-        else:links=archive_links(args.start,out)
-        if not links:raise ValueError("No BSI Excel editions found")
-        end=max(links)
-        periods=[month_str(n) for n in range(month_index(args.start),month_index(end)+1)]
-        if not periods or set(periods)-links.keys():raise ValueError(f"Missing editions: {sorted(set(periods)-links.keys())}")
+        reference=load_reference(args.reference)
+        manual={}
+        paths=list(args.input_xlsx or [])
+        if args.input_dir.is_dir():paths.extend(sorted(args.input_dir.glob("*.xlsx")))
+        for path in paths:
+            raw=path.read_bytes();edition,snapshot=make_snapshot(raw,"manually supplied workbook")
+            if edition in manual and manual[edition]["data_digest"]!=snapshot["data_digest"]:
+                raise ValueError("Conflicting manual workbook editions: "+edition)
+            manual[edition]=snapshot
+        archive_ok=not bool(args.input_xlsx)
+        links={}
+        if archive_ok:
+            try:
+                links=archive_links(args.start,out)
+                diagnostic=json.loads((out/"bsi-archive-discovery.json").read_text(encoding="utf-8"))
+                if diagnostic.get("live_error") or not diagnostic.get("live_editions"):archive_ok=False
+            except Exception as exc:
+                result["archive_warning"]=str(exc)[:400];archive_ok=False
+        # Even if archive discovery failed, its known public 2026 links can be
+        # attempted; a validated reference can be retained if they fail.
         if not args.input_xlsx:
-            now=dt.date.today()
-            if month_index(end)<month_index(f"{now.year}-{now.month:02d}")-2:raise ValueError("BSI archive appears stale")
+            for period,url in KNOWN_2026.items():
+                if month_index(period)>=month_index(args.start):links.setdefault(period,url)
+        resolved,comparison=reconcile_reference(reference,links,manual,args.start,out,archive_ok=archive_ok,local_only=bool(args.input_xlsx))
+        report.update(automatic_publish_allowed=comparison["automatic_publish_allowed"],review_required=comparison["review_required"])
+        result["reference_comparison"]={k:v for k,v in comparison.items() if k!="editions"}
+        periods=sorted(resolved)
         active={};events=[];stats=Counter();coverage=[]
         for period in periods:
-            if args.input_xlsx:entries,sections=files[period]
-            else:
-                print(f"Downloading BSI workbook {period}...",flush=True)
-                try:
-                    _,entries,sections=parse_workbook(download(links[period]),period)
-                except Exception as exc:
-                    raise ValueError(f"BSI workbook {period}: {exc}") from exc
-                time.sleep(1)
-            apply_month(active,entries,args.scope,period,events,stats)
-            coverage.append({"edition":period,"source":links[period],"records":len(entries),"sections":sections,"active_after":len(active)})
-            print(f"BSI {period}: {len(entries)} workbook rows; {len(active)} cumulative catalogue records",flush=True)
-            (out/"bsi-editions.json").write_text(json.dumps(coverage,indent=2),encoding="utf-8")
+            snapshot=resolved[period]
+            apply_month(active,snapshot["entries"],args.scope,period,events,stats)
+            coverage.append({"edition":period,"source":snapshot["source"],"records":snapshot["workbook_rows"],"sections":snapshot["sections"],"active_after":len(active)})
+            print(f"BSI {period}: {snapshot['workbook_rows']} workbook rows; {len(active)} cumulative catalogue records",flush=True)
         (out/"bsi-editions.json").write_text(json.dumps(coverage,indent=2),encoding="utf-8")
         (out/"bsi-retirements.json").write_text(json.dumps(events,indent=2),encoding="utf-8")
+        # Preserve pre-start snapshots for optional future backfill without
+        # changing the requested catalogue scope.
+        full_reference={**reference,**resolved}
+        write_reference(out/REFERENCE_NAME,full_reference)
+        reference_changed=full_reference!=reference
         if not args.input_xlsx:
             link_state,link_stats=resolve_links(active,cached_links,out,max(0,min(args.link_limit,120)))
             result["knowledge_links"]=link_stats
@@ -492,7 +600,7 @@ def main():
         result.update(found=len(active),first_edition=periods[0],last_edition=periods[-1],workbook_statistics=dict(stats))
         changed,counts,existing=prepare(args.db,out,active,periods[0],periods[-1],args.scope,link_state)
         result.update(counts,status="validated workbook catalogue",existing=existing)
-        report.update(eligible=True,changed=changed)
+        report.update(eligible=True,changed=max(changed,int(reference_changed)))
         (out/"approval.json").write_text(json.dumps({"source":SOURCE,"adapter_id":identity},sort_keys=True)+"\n",encoding="utf-8")
     except Exception as exc:
         result.update(status="blocked; existing retained",error=str(exc))
