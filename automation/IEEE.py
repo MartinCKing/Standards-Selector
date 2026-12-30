@@ -243,30 +243,85 @@ def parse_search(raw, page_url):
 def search_url(topic, number=1):
     return CATALOGUE+"?"+urlencode({"q":topic,"type":"Standard","spage":number})
 
-def load_search(browser_page, url):
+def retry_seconds(headers, now=None):
+    from email.utils import parsedate_to_datetime
+    import math
+    raw=next((str(v) for k,v in (headers or {}).items() if k.lower()=="retry-after"),"").strip()
+    if not raw: return 90
+    if raw.isdigit(): return max(60,int(raw))
+    try:
+        when=parsedate_to_datetime(raw)
+        if when.tzinfo is None: when=when.replace(tzinfo=dt.timezone.utc)
+        now=now or dt.datetime.now(dt.timezone.utc)
+        return max(60,math.ceil((when-now).total_seconds()))
+    except (ValueError,TypeError,OverflowError): return 90
+
+class RateBudget:
+    """One shared, bounded Retry-After retry across a complete extraction."""
+    def __init__(self): self.hits=0
+    def wait(self,phase,url,headers):
+        self.hits+=1
+        seconds=retry_seconds(headers)
+        message=f"IEEE {phase} HTTP 429 at {url}; required wait {seconds}s"
+        if self.hits>1:
+            raise PermissionError(message+"; repeated rate limit, no further requests or database update")
+        if seconds>300:
+            raise PermissionError(message+"; server requested a longer wait, stop and retry later")
+        print(message+"; pausing before one retry",flush=True)
+        time.sleep(seconds)
+
+def load_search(browser_page,url,budget=None):
+    budget=budget or RateBudget()
     for attempt in range(3):
+        blocked=[]
+        def observe(response):
+            # Only IEEE navigation and search data responses, not ads/analytics.
+            p=urlsplit(response.url)
+            if (p.hostname=="standards.ieee.org" and response.request.resource_type in ("document","xhr","fetch") and response.status in (403,429)):
+                blocked.append((response.status,response.headers))
+        browser_page.on("response",observe)
         try:
             response=browser_page.goto(url,wait_until="domcontentloaded",timeout=60000)
-            if response and response.status in (403,429): raise PermissionError(f"IEEE search HTTP {response.status}; stopping")
-            if response and response.status>=400: raise ValueError(f"IEEE search HTTP {response.status}")
+            if response and response.status in (403,429):
+                if not blocked: blocked.append((response.status,response.headers))
+                raise RuntimeError("IEEE search access response")
+            if response and response.status>=400: raise ValueError(f"IEEE search HTTP {response.status} at {url}")
             try:
                 browser_page.get_by_role("button",name="Reject Non-Essential").click(timeout=4000)
             except Exception: pass
             browser_page.locator("#wpes-results .results-found").wait_for(state="visible",timeout=75000)
             browser_page.locator("#wpes-results .hit").first.wait_for(state="attached",timeout=30000)
+            if blocked: raise RuntimeError("IEEE search data access response")
             return parse_search(browser_page.content(),browser_page.url)
-        except PermissionError: raise
         except Exception as exc:
+            if blocked:
+                if any(code==403 for code,_ in blocked):
+                    raise PermissionError(f"IEEE search HTTP 403 at {url}; stopping")
+                # Collapse multiple rate-limited responses on a single page.
+                headers=max((h for code,h in blocked if code==429),key=retry_seconds)
+                if attempt==2:
+                    raise PermissionError(f"IEEE search HTTP 429 at {url}; retry budget exhausted")
+                budget.wait("search",url,headers)
+                continue
+            if isinstance(exc,PermissionError): raise
             print(f"IEEE search attempt {attempt+1}/3: {url}: {exc}",flush=True)
             if attempt==2: raise
-            time.sleep(5*(attempt+1))
+            time.sleep(10*(attempt+1))
+        finally:
+            browser_page.remove_listener("response",observe)
 
-def discover(browser_page,read=load_search, delay=1.0):
+def progress_report(path,**data):
+    if path is not None:
+        path.write_text(json.dumps(data,ensure_ascii=False,indent=2),encoding="utf-8")
+
+
+def discover(browser_page,read=load_search, delay=3.0,progress=None):
     combined={}; stats={}
     for topic in TOPICS:
         seen=set(); number=1; expected=None; per_page=None; unique=set()
         while True:
             url=search_url(topic,number)
+            progress_report(progress,phase='search',topic=topic,page=number,url=url,completed_topics=stats,unique_discovered=len(combined))
             total, cards, nxt=read(browser_page,url)
             if expected is None:
                 expected=total;per_page=len(cards)
@@ -294,6 +349,7 @@ def discover(browser_page,read=load_search, delay=1.0):
             if number>1000: raise ValueError("IEEE page limit exceeded")
             if delay: time.sleep(delay)
         stats[topic]={"reported_results":expected,"pages":number,"standard_links":len(unique)}
+        if delay: time.sleep(delay)
     if len(combined)<50: raise ValueError("Combined IEEE catalogue unexpectedly small")
     return combined,stats
 
@@ -316,24 +372,31 @@ def parse_detail(raw, original_url, final_url):
     else: raise ValueError("Unrecognized IEEE publication status: "+status)
     return {"link":final,"designation":designation,"title":title,"status":status,"kind":kind}
 
-def load_detail(context,url):
+def load_detail(context,url,budget=None):
+    budget=budget or RateBudget()
     for attempt in range(2):
         response=None
         try:
             response=context.request.get(url,timeout=35000)
-            if response.status in (403,429): raise PermissionError(f"IEEE detail HTTP {response.status}; stopping without publication")
-            if response.status!=200: raise ValueError(f"IEEE detail HTTP {response.status}")
+            if response.status==403: raise PermissionError(f"IEEE detail HTTP 403 at {url}; stopping")
+            if response.status==429:
+                headers=response.headers
+                response.dispose();response=None
+                if attempt==1: raise PermissionError(f"IEEE detail HTTP 429 at {url}; repeated rate limit, stopping")
+                budget.wait("detail",url,headers)
+                continue
+            if response.status!=200: raise ValueError(f"IEEE detail HTTP {response.status} at {url}")
             body=response.body()
             if len(body)>12_000_000: raise ValueError("IEEE detail HTML exceeds size limit")
             return parse_detail(body,url,response.url)
         except PermissionError: raise
         except Exception:
             if attempt==1: raise
-            time.sleep(4)
+            time.sleep(10)
         finally:
             if response is not None: response.dispose()
 
-def reconcile(old,candidates,read,output,delay=1.0):
+def reconcile(old,candidates,read,output,delay=2.5,progress=None):
     previous={}; unresolved=[]; inactive=set(); rows={}; failed=[]; excluded=[]; aliases=[]
     title_matches=defaultdict(list)
     for key,card in candidates.items(): title_matches[textkey(card["title"])].append(key)
@@ -352,6 +415,7 @@ def reconcile(old,candidates,read,output,delay=1.0):
     count=len(candidates)
     print(f"IEEE {count} distinct document IDs including existing records",flush=True)
     for i,(key,card) in enumerate(sorted(candidates.items()),1):
+        progress_report(progress,phase='detail',document=i,total=count,url=card['link'],verified_current=len(rows),excluded=len(excluded),failed=len(failed))
         try:
             info=read(card["link"])
             if info["kind"]=="active":
@@ -402,9 +466,12 @@ def extract_builtin(old,output):
         try:
             context=browser.new_context(locale="en-US")
             page=context.new_page()
-            candidates,stats=discover(page)
+            budget=RateBudget()
+            progress=output/'ieee-progress.json'
+            candidates,stats=discover(page,read=lambda page,url:load_search(page,url,budget),progress=progress)
             (output/"ieee-search-report.json").write_text(json.dumps(stats,indent=2),encoding="utf-8")
-            rows,inactive,details=reconcile(old,candidates,lambda url:load_detail(context,url),output)
+            rows,inactive,details=reconcile(old,candidates,lambda url:load_detail(context,url,budget),output,progress=progress)
+            progress_report(progress,phase='complete',rows=len(rows),rate_limit_events=budget.hits)
             details["searches"]=stats
             (output/"ieee-status-review.json").write_text(json.dumps(details,ensure_ascii=False,indent=2),encoding="utf-8")
             return rows,inactive,False
