@@ -1,226 +1,214 @@
-"""Independent GHS updater; approval-gated publication."""
+"""Current official UNECE GHS and Manual of Tests and Criteria metadata."""
+import argparse, datetime as dt, gzip, hashlib, json, re, sqlite3, time
 from contextlib import closing
-import argparse, datetime as dt, gzip, hashlib, json, os, re, sqlite3, time
 from pathlib import Path
-from urllib.parse import urljoin, urlsplit, urlunsplit
-from urllib.request import Request, urlopen, build_opener, HTTPRedirectHandler
+from urllib.parse import urljoin, urlsplit
+from urllib.request import Request, urlopen
 from urllib.error import HTTPError
 from lxml import html
+
 NAME = 'GHS'
 SOURCE = 'Guidance_GHS.csv'
-CATALOGUE = 'https://unece.org/transport/dangerous-goods/ghs'
-LINK_PATTERN = 'ghs-rev|/transport/documents/|/DAM/'
-BUILTIN = 'not-configured'
+CATALOGUE = 'https://unece.org/publications/transport/dangerous-goods'
+FIELDS = 'id,acronym,designation,title,abstract,link,source'
+HOSTS = {'unece.org', 'www.unece.org'}
+BASELINE = {'GHS': (11, 0), 'Manual': (8, 1)}
+EXCLUDED = re.compile(r'\b(?:draft|withdrawn|superseded|corrigendum|proposal|obsolete)\b', re.I)
 
-EXCLUDE = re.compile(r"\b(?:withdrawn|superseded|obsolete|archived|draft|consultation|concept paper)\b", re.I)
+def clean(value):
+    return ' '.join((value or '').split())
 
-def clean(s):
-    return " ".join(s.split())
+def dump(path, value):
+    path.write_text(json.dumps(value, ensure_ascii=False, indent=2), encoding='utf-8')
 
-def norm(url):
+def official(url):
     p = urlsplit(url)
-    return urlunsplit((p.scheme.lower(), p.netloc.lower(), p.path.rstrip("/"), p.query, ""))
+    return p.scheme == 'https' and p.hostname in HOSTS and not p.username and not p.password and p.port in (None, 443)
+
+def publication(url):
+    return official(url) and re.match(r'^/(?:info/Transport/Dangerous-Goods/pub/\d+/?$|transport/publications/[^/]+/?$|transport/(?:standards/transport/)?dangerous-goods/ghs-rev\d+-\d{4}/?$)', urlsplit(url).path, re.I)
 
 def fetch(url):
-    for attempt in range(3):
+    if not official(url):
+        raise ValueError('Not an official UNECE URL')
+    for trial in range(3):
         try:
-            req = Request(url, headers={"User-Agent":"StandardsSelector-CatalogueMonitor/1.0", "Accept":"text/html,application/xhtml+xml"})
-            with urlopen(req, timeout=25) as r:
-                if "html" not in r.headers.get("Content-Type", "").lower():
-                    raise ValueError("Expected HTML catalogue, not document content")
-                content = r.read(12_000_001)
-                if len(content)>12_000_000: raise ValueError("Catalogue too large")
-                return html.fromstring(content), r.geturl()
-        except Exception:
-            if attempt == 2: raise
-            time.sleep(2**attempt)
+            req = Request(url, headers={'User-Agent':'StandardsSelector-CatalogueMonitor/1.0','Accept':'text/html,application/xhtml+xml'})
+            with urlopen(req, timeout=45) as response:
+                if not official(response.geturl()) or 'html' not in response.headers.get('Content-Type','').lower():
+                    raise ValueError('Unexpected UNECE response or redirect')
+                raw = response.read(10_000_001)
+                if len(raw)>10_000_000: raise ValueError('Response too large')
+                return html.fromstring(raw), response.geturl()
+        except HTTPError as exc:
+            if exc.code in (401,403,429) or exc.code < 500: raise
+            if trial==2: raise
+        except OSError:
+            if trial==2: raise
+        time.sleep(10*(trial+1))
 
-def links(tree, base, pattern):
-    output={}
-    for a in tree.xpath("//main//a[@href] | //article//a[@href]"):
-        title=clean(a.text_content())
-        url=urljoin(base,a.get("href"))
-        if urlsplit(url).scheme not in ("https","http") or not re.search(pattern,url,re.I): continue
-        if len(title)<8 or EXCLUDE.search(title): continue
-        output[norm(url)]={"title":title,"url":url}
-    if not output:  # Older catalogues sometimes lack semantic main/article.
-        for a in tree.xpath("//a[@href]"):
-            title=clean(a.text_content()); url=urljoin(base,a.get("href"))
-            if urlsplit(url).scheme in ("https","http") and re.search(pattern,url,re.I) and len(title)>=8 and not EXCLUDE.search(title):
-                output[norm(url)]={"title":title,"url":url}
-    return list(output.values())
+def classify(title):
+    t=clean(title)
+    if EXCLUDED.search(t): return None
+    if re.search(r'Globally Harmonized System of Classification and Labelling of Chemicals', t, re.I):
+        kind='GHS'
+    elif re.search(r'Manual of Tests and Criteria',t,re.I):
+        kind='Manual'
+    else: return None
+    rev=re.search(r'\brev(?:ision|ised edition)?\.?\s*(\d+)\b',t,re.I)
+    if not rev: return None
+    amend=re.search(r'\bamend(?:ment)?\.?\s*(\d+)\b',t,re.I)
+    years=re.findall(r'\b(?:19|20)\d{2}\b',t)
+    if not years: return None
+    return kind,(int(rev[1]),int(amend[1]) if amend else 0),max(map(int,years))
 
+def cards(tree, base):
+    found=[]
+    for a in tree.xpath('//a[@href]'):
+        title=clean(a.text_content()) or clean(a.get('title'))
+        url=urljoin(base,a.get('href'))
+        info=classify(title)
+        if info and publication(url):
+            found.append((info,title,url))
+    return found
 
-FIELDS = "id,acronym,designation,title,abstract,link,source"
-INACTIVE = {"withdrawn", "superseded", "obsolete", "draft", "archived", "cancelled"}
+def next_page(tree, base):
+    for a in tree.xpath('//a[@href]'):
+        rel=(a.get('rel') or '').lower().split()
+        label=' '.join([clean(a.text_content()), a.get('title',''),a.get('aria-label','')]).lower()
+        if 'next' not in rel and not re.search(r'\bnext(?: page)?\b',label): continue
+        url=urljoin(base,a.get('href'))
+        if official(url) and urlsplit(url).path.rstrip('/')==urlsplit(CATALOGUE).path and urlsplit(url).query:
+            return url
+    return None
 
-class NoRedirect(HTTPRedirectHandler):
-    def redirect_request(self, *args, **kwargs):
-        return None
+def choose(found):
+    selected={}
+    for kind,minimum in BASELINE.items():
+        group=[(info,title,url) for info,title,url in found if info[0]==kind]
+        if not group: raise ValueError('Missing current '+kind+' publication')
+        highest=max(info[1] for info,_,_ in group)
+        if highest<minimum: raise ValueError('Catalogue returned outdated '+kind+' revision')
+        choices=[x for x in group if x[0][1]==highest]
+        # Prefer the official publication landing page, and combined amendment
+        # edition. Equal revision labels can be language variants.
+        choices.sort(key=lambda x: (x[0][2], '/info/Transport/' in x[2], len(x[1])),reverse=True)
+        selected[kind]=choices[0]
+    return selected
 
-def feed_json(url):
-    p=urlsplit(url)
-    if p.scheme!="https" or not p.hostname or p.username or p.password:
-        raise ValueError("Authorized feed must use HTTPS without embedded credentials")
-    headers={"Accept":"application/json","User-Agent":"StandardsSelector/1.0"}
-    token=os.environ.get("CATALOGUE_FEED_TOKEN")
-    if token: headers["Authorization"]="Bearer "+token
-    # Do not forward credentials through redirects.
-    try:
-        with build_opener(NoRedirect()).open(Request(url,headers=headers),timeout=90) as r:
-            raw=r.read(40_000_001)
-            if len(raw)>40_000_000: raise ValueError("Feed exceeds 40 MB")
-    except HTTPError as e:
-        raise ValueError(f"Feed HTTP status {e.code}") from None
-    except OSError:
-        raise ValueError("Authorized feed could not be reached") from None
-    return json.loads(raw)
-
-def checked_link(value):
-    if not isinstance(value,str) or len(value)>5000: raise ValueError("Invalid document URL")
-    p=urlsplit(value)
-    if p.scheme not in ("http","https") or not p.hostname or p.username or p.password:
-        raise ValueError("Invalid document URL")
-    return value
-
-def parse_feed(data):
-    # Contract is an authorized full metadata snapshot of the existing source scope.
-    if not isinstance(data,dict) or data.get("format")!=1 or data.get("source")!=SOURCE or data.get("scope")!=SOURCE or data.get("complete") is not True:
-        raise ValueError("Feed must explicitly certify full coverage of the existing source scope")
-    if not isinstance(data.get("records"),list) or not isinstance(data.get("generated_at"),str):
-        raise ValueError("Feed lacks records or generated_at")
-    timestamp=dt.datetime.fromisoformat(data["generated_at"].replace("Z","+00:00"))
-    now=dt.datetime.now(dt.timezone.utc)
-    if timestamp.tzinfo is None or not -dt.timedelta(minutes=10)<=now-timestamp<=dt.timedelta(days=7):
-        raise ValueError("Feed timestamp not current (refresh at least weekly)")
-    active=[]; inactive=set(); seen=set()
-    for row in data["records"]:
-        if not isinstance(row,dict): raise ValueError("Invalid feed record")
-        link=checked_link(row.get("link")); key=norm(link)
-        if key in seen: raise ValueError("Duplicate link in full feed")
-        seen.add(key)
-        status=row.get("status")
-        if status=="transition":
-            end=dt.date.fromisoformat(row["valid_until"])
-            if end<now.date(): inactive.add(key);continue
-        elif status in INACTIVE:
-            inactive.add(key);continue
-        elif status!="current":
-            raise ValueError("Unrecognized or missing document status")
-        title=row.get("title");designation=row.get("designation")
-        if not isinstance(title,str) or not title.strip() or not isinstance(designation,str) or not designation.strip():
-            raise ValueError("Current record missing title or designation")
-        acronym=row.get("acronym",NAME);abstract=row.get("abstract","")
-        if not all(isinstance(v,str) for v in (acronym,abstract)): raise ValueError("Invalid metadata")
-        active.append((acronym,designation,title,abstract,link,SOURCE))
-    if not active: raise ValueError("No current records in feed")
-    return active,inactive
+def extract(out):
+    found=[]; seen=set(); url=CATALOGUE
+    for page in range(1,16):
+        if url in seen: raise ValueError('Repeated UNECE pagination link')
+        seen.add(url); tree,base=fetch(url)
+        if not any('dangerous goods publications' in clean(x.text_content()).lower() for x in tree.xpath('//h1|//h2|//title')):
+            raise ValueError('Unexpected UNECE catalogue heading')
+        batch=cards(tree,base); found.extend(batch)
+        print(f'UNECE page {page}: {len(batch)} matching revision links',flush=True)
+        dump(out/'unece-candidates.json',[{'family':x[0][0],'version':x[0][1],'title':x[1],'link':x[2]} for x in found])
+        # Official catalogue is newest-first. Once both baseline editions are
+        # found, older catalogue pages are not needed for current-only scope.
+        try:
+            selected=choose(found)
+            break
+        except ValueError:
+            url=next_page(tree,base)
+            if not url: raise
+        time.sleep(4)
+    else: raise ValueError('Current editions not located within 15 catalogue pages')
+    rows=[]
+    for kind,(info,title,url) in selected.items():
+        time.sleep(4)
+        detail,final=fetch(url)
+        if not publication(final): raise ValueError('Unexpected publication redirect: '+final)
+        headings=[classify(clean(h.text_content())) for h in detail.xpath('//h1|//h2|//title')]
+        if not any(h and h[:2]==info[:2] for h in headings):
+            raise ValueError('Publication page does not confirm edition: '+url)
+        rev,amend=info[1]
+        designation=('GHS' if kind=='GHS' else 'UN Manual of Tests and Criteria')+f' Rev. {rev}'
+        if amend: designation+=f' + Amendment {amend}'
+        abstract='Official UNECE publication. See the linked edition for the current text.'
+        if kind=='GHS': abstract+=' Includes Annex 4: guidance on the preparation of Safety Data Sheets (SDS).'
+        rows.append((NAME,designation,title,abstract,final,SOURCE))
+    dump(out/'unece-selected.json', [dict(zip(FIELDS.split(',')[1:],r)) for r in rows])
+    return rows
 
 def payload(db):
     stamp=db.execute("SELECT value FROM metadata WHERE key='exported_utc'").fetchone()[0]
-    return {"format":1,"exported":stamp,"rows":[list(r) for r in db.execute("SELECT id,acronym,designation,title,'',link,source FROM standards ORDER BY id")]}
+    return {'format':1,'exported':stamp,'rows':[list(r) for r in db.execute("SELECT id,acronym,designation,title,'',link,source FROM standards ORDER BY id")]}
 
 def verify(out):
-    for name in ("public.sqlite3","search-index.json.gz"):
-        if (out/name).stat().st_size>=95_000_000: raise ValueError("File approaching GitHub size limit")
-    with closing(sqlite3.connect((out/"public.sqlite3").resolve().as_uri()+"?mode=ro",uri=True)) as db:
-        if db.execute("PRAGMA integrity_check").fetchall()!=[("ok",)]: raise ValueError("SQLite integrity failed")
-        expected=payload(db)
-    with gzip.open(out/"search-index.json.gz","rt",encoding="utf-8") as f:
-        if json.load(f)!=expected: raise ValueError("Fast-load index mismatch")
+    for name in ('public.sqlite3','search-index.json.gz'):
+        if (out/name).stat().st_size>=95_000_000: raise ValueError('File approaching GitHub size limit')
+    with closing(sqlite3.connect((out/'public.sqlite3').resolve().as_uri()+'?mode=ro',uri=True)) as db:
+        if db.execute('PRAGMA integrity_check').fetchall()!=[('ok',)]: raise ValueError('SQLite integrity failed')
+        data=payload(db)
+    with gzip.open(out/'search-index.json.gz','rt',encoding='utf-8') as f:
+        if json.load(f)!=data: raise ValueError('Fast-load index mismatch')
 
-def prepare(dbpath,out,old,rows,inactive,match_designation=False):
-    key=lambda row: row[1] if match_designation else norm(row[4])
-    if not rows or any(len(row)!=6 or row[5]!=SOURCE for row in rows): raise ValueError("Invalid catalogue records")
-    new={key(r):r for r in rows}
-    if len(new)!=len(rows): raise ValueError("Duplicate current record identity")
-    oldkeys={key(r[1:]) for r in old}
-    removed=[r for r in old if key(r[1:]) not in new]
-    unconfirmed=sum(norm(r[5]) not in inactive for r in removed)
-    if unconfirmed>max(3,int(len(old)*0.15)):
-        raise ValueError(f"Too many unconfirmed removals: {unconfirmed}; review required")
-    if len(new)<max(1,int((len(old)-sum(norm(r[5]) in inactive for r in old))*0.80)):
-        raise ValueError("Catalogue unexpectedly small")
-    report={"new":0,"updated":0,"removed":0,"unchanged":0,"explicitly_inactive":len(inactive)}
-    changes=[]
-    with closing(sqlite3.connect(dbpath.resolve().as_uri()+"?mode=ro",uri=True)) as src, closing(sqlite3.connect(out/"public.sqlite3")) as db:
-        if src.execute("PRAGMA integrity_check").fetchall()!=[("ok",)]: raise ValueError("Input integrity failed")
+def prepare(dbpath,out,rows):
+    if len(rows)!=2 or len({r[4] for r in rows})!=2 or any(r[0]!=NAME or r[5]!=SOURCE or not publication(r[4]) for r in rows):
+        raise ValueError('Exactly two verified official current publication records required')
+    versions={classify(r[2])[0]:classify(r[2])[1] for r in rows}
+    if set(versions)!=set(BASELINE) or any(versions[k]<v for k,v in BASELINE.items()):
+        raise ValueError('Current editions not validated')
+    counts={'new':0,'updated':0,'removed':0,'unchanged':0}; changes=[]
+    with closing(sqlite3.connect(dbpath.resolve().as_uri()+'?mode=ro',uri=True)) as src, closing(sqlite3.connect(out/'public.sqlite3')) as db:
+        if src.execute('PRAGMA integrity_check').fetchall()!=[('ok',)]: raise ValueError('Input SQLite integrity failed')
         src.backup(db)
-        other=db.execute("SELECT * FROM standards WHERE source<>? ORDER BY id",(SOURCE,)).fetchall()
-        # Keep stable IDs for matching current records; deduplicate legacy rows.
-        used=set()
+        old=db.execute(f'SELECT {FIELDS} FROM standards WHERE source=? ORDER BY id',(SOURCE,)).fetchall()
+        other=db.execute(f'SELECT {FIELDS} FROM standards WHERE source<>? ORDER BY id',(SOURCE,)).fetchall()
+        for r in old:
+            info=classify(r[3])
+            if info and info[1]>versions[info[0]]:
+                raise ValueError('Refusing to downgrade existing '+info[0]+' edition')
+        maxid=db.execute('SELECT coalesce(max(id),0) FROM standards').fetchone()[0]
+        pending={r[1]:r for r in rows}
         for prev in old:
-            ident=key(prev[1:])
-            if ident not in new or ident in used:
-                db.execute("DELETE FROM standards WHERE id=? AND source=?",(prev[0],SOURCE))
-                report["removed"]+=1
-                changes.append({"change":"removed","before":list(prev[1:])})
+            row=pending.pop(prev[2],None)
+            if row is None:
+                counts['removed']+=1; changes.append({'change':'removed','before':list(prev)})
+                db.execute('DELETE FROM standards WHERE id=? AND source=?',(prev[0],SOURCE))
+            elif tuple(prev[1:])==row:
+                counts['unchanged']+=1
             else:
-                used.add(ident); row=new[ident]
-                if tuple(prev[1:])!=row:
-                    db.execute("UPDATE standards SET acronym=?,designation=?,title=?,abstract=?,link=? WHERE id=? AND source=?",(*row[:5],prev[0],SOURCE))
-                    report["updated"]+=1;changes.append({"change":"updated","before":list(prev[1:]),"after":list(row)})
-                else: report["unchanged"]+=1
-        for ident,row in new.items():
-            if ident not in used:
-                db.execute("INSERT INTO standards(acronym,designation,title,abstract,link,source) VALUES(?,?,?,?,?,?)",row)
-                report["new"]+=1;changes.append({"change":"new","after":list(row)})
-        if db.execute("SELECT * FROM standards WHERE source<>? ORDER BY id",(SOURCE,)).fetchall()!=other:
-            raise ValueError("Another catalogue changed")
-        active=db.execute("SELECT acronym,designation,title,abstract,link,source FROM standards WHERE source=?",(SOURCE,)).fetchall()
-        if len(active)!=len(new) or {key(r):r for r in active}!=new: raise ValueError("Source reconciliation failed")
-        changed=sum(report[x] for x in ("new","updated","removed"))
-        if changed:
-            db.execute("INSERT OR REPLACE INTO metadata(key,value) VALUES('exported_utc',?)",(dt.datetime.now(dt.timezone.utc).isoformat(),))
+                counts['updated']+=1;changes.append({'change':'updated','before':list(prev),'after':list(row)})
+                db.execute('UPDATE standards SET acronym=?,designation=?,title=?,abstract=?,link=?,source=? WHERE id=?',(*row,prev[0]))
+        for row in pending.values():
+            maxid+=1;counts['new']+=1;changes.append({'change':'new','after':list(row)})
+            db.execute(f'INSERT INTO standards({FIELDS}) VALUES(?,?,?,?,?,?,?)',(maxid,*row))
+        if db.execute(f'SELECT {FIELDS} FROM standards WHERE source<>? ORDER BY id',(SOURCE,)).fetchall()!=other:
+            raise ValueError('Other catalogues changed')
+        if set(db.execute('SELECT acronym,designation,title,abstract,link,source FROM standards WHERE source=?',(SOURCE,)))!=set(rows):
+            raise ValueError('GHS reconciliation failed')
+        changed=sum(counts[k] for k in ('new','updated','removed'))
+        if changed: db.execute("INSERT OR REPLACE INTO metadata(key,value) VALUES('exported_utc',?)",(dt.datetime.now(dt.timezone.utc).isoformat(),))
         db.commit()
-        (out/"search-index.json.gz").write_bytes(gzip.compress(json.dumps(payload(db),ensure_ascii=False,separators=(",",":")).encode(),mtime=0))
-    verify(out)
-    (out/"catalogue-changes.json").write_text(json.dumps(changes,ensure_ascii=False,indent=2),encoding="utf-8")
-    return changed,report
+        (out/'search-index.json.gz').write_bytes(gzip.compress(json.dumps(payload(db),ensure_ascii=False,separators=(',',':')).encode(),mtime=0))
+    verify(out);dump(out/'catalogue-changes.json',changes)
+    return changed,counts
 
 def main():
-    p=argparse.ArgumentParser(description=NAME+" independent catalogue updater")
-    p.add_argument("--db",type=Path,default=Path("public.sqlite3"))
-    p.add_argument("--output",type=Path,required=True)
-    p.add_argument("--verify-only",action="store_true")
-    args=p.parse_args()
-    if args.verify_only: verify(args.output);return
-    args.output.mkdir(parents=True,exist_ok=True)
-    feed=os.environ.get("CATALOGUE_FEED_URL","").strip()
-    adapter=("authorized-feed" if feed else BUILTIN)
-    identity=hashlib.sha256(Path(__file__).read_bytes()+b"\0"+feed.encode()).hexdigest()
-    result={"name":NAME,"source":SOURCE,"catalogue":CATALOGUE,"mode":adapter,"existing":0,"found":0}
-    report={"eligible":False,"changed":0,"adapter_id":identity,"sources":[result]}
+    p=argparse.ArgumentParser(description=__doc__)
+    p.add_argument('--db',type=Path,default=Path('public.sqlite3'))
+    p.add_argument('--output',type=Path,required=True)
+    p.add_argument('--verify-only',action='store_true')
+    args=p.parse_args();out=args.output
+    if args.verify_only: verify(out);return
+    out.mkdir(parents=True,exist_ok=True)
+    identifier=hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
+    result={'name':NAME,'source':SOURCE,'catalogue':CATALOGUE,'mode':'official-current-unece-catalogue','existing':0,'found':0}
+    report={'eligible':False,'changed':0,'adapter_id':identifier,'sources':[result]}
     try:
-        with closing(sqlite3.connect(args.db.resolve().as_uri()+"?mode=ro",uri=True)) as db:
-            old=db.execute(f"SELECT {FIELDS} FROM standards WHERE source=? ORDER BY id",(SOURCE,)).fetchall()
-        result["existing"]=len(old)
-        if not old: raise ValueError("Existing database source not found")
-        if feed:
-            rows,inactive=parse_feed(feed_json(feed)); match_designation=False
-        elif BUILTIN!="not-configured":
-            rows,inactive,match_designation=extract_builtin(old)
-        else:
-            # Landing-page discovery is never proof of complete and current coverage.
-            try:
-                tree,base=fetch(CATALOGUE)
-                candidates=links(tree,base,LINK_PATTERN)
-                result["found"]=len(candidates)
-                result["candidates"]=candidates
-            except Exception as exc:
-                result["monitor_error"]=type(exc).__name__
-            raise ValueError("Complete authorized current-status feed not configured; no database changes")
-        result["found"]=len(rows)
-        changed,counts=prepare(args.db,args.output,old,rows,inactive,match_designation)
-        result.update(counts,status="validated")
+        with closing(sqlite3.connect(args.db.resolve().as_uri()+'?mode=ro',uri=True)) as db:
+            result['existing']=db.execute('SELECT count(*) FROM standards WHERE source=?',(SOURCE,)).fetchone()[0]
+        rows=extract(out);result['found']=len(rows)
+        changed,stats=prepare(args.db,out,rows);result.update(stats,status='validated')
         report.update(eligible=True,changed=changed)
-        (args.output/"approval.json").write_text(json.dumps({"source":SOURCE,"adapter_id":identity},sort_keys=True)+"\n",encoding="utf-8")
+        dump(out/'approval.json',{'source':SOURCE,'adapter_id':identifier})
     except Exception as exc:
-        result.update(status="blocked; existing retained",error=str(exc))
-        # Do not leave publishable data files after a failed check.
-        for n in ("public.sqlite3","search-index.json.gz","approval.json"):
-            (args.output/n).unlink(missing_ok=True)
-    (args.output/"update-report.json").write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding="utf-8")
-    print(json.dumps({k:v for k,v in result.items() if k!="candidates"},ensure_ascii=False,indent=2))
+        result.update(status='blocked; existing retained',error=str(exc))
+        for name in ('public.sqlite3','search-index.json.gz','approval.json'): (out/name).unlink(missing_ok=True)
+    dump(out/'update-report.json',report);print(json.dumps(report,ensure_ascii=False,indent=2),flush=True)
 
-if __name__=="__main__": main()
+if __name__=='__main__': main()
