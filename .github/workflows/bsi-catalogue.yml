@@ -24,6 +24,7 @@ jobs:
       changed: ${{ steps.prepare.outputs.changed }}
       eligible: ${{ steps.prepare.outputs.eligible }}
       approved: ${{ steps.prepare.outputs.approved }}
+      auto_ok: ${{ steps.prepare.outputs.auto_ok }}
       base_sha: ${{ steps.prepare.outputs.base_sha }}
     steps:
       - uses: actions/checkout@v6
@@ -55,13 +56,15 @@ jobs:
               try: approved=json.loads(marker.read_text())==json.loads((out/"approval.json").read_text())
               except (ValueError,OSError): pass
           with open(os.environ["GITHUB_OUTPUT"], "a") as f:
-              for k,v in {"eligible":r["eligible"],"changed":bool(r["changed"]),"approved":approved}.items():
+              for k,v in {"eligible":r["eligible"],"changed":bool(r["changed"]),"approved":approved,"auto_ok":r.get("automatic_publish_allowed",False)}.items():
                   f.write(f"{k}={str(v).lower()}\n")
           s=r["sources"][0]
           with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as f:
               f.write(f"## BSI catalogue\n\n- Source: {s['source']}\n- Existing: {s['existing']}\n- Found: {s['found']}\n- Status: {s['status']}\n- Approved for nightly publication: {approved}\n- Validated changes: {r['changed']}\n")
               if r["eligible"]:
                   f.write(f"\n- Workbook coverage: {s['first_edition']} to {s['last_edition']}\n- New: {s['new']}\n- Updated: {s['updated']}\n- Removed legacy or retired: {s['removed']}\n")
+              if r.get("review_required"):
+                  f.write("\n**Review required: archive/workbook unavailable, changed link, or manual reference used. Scheduled publication blocked. Check bsi-reference-comparison.json.**\n")
               if not r["eligible"]:
                   f.write("\n**Publication blocked. Inspect the report.**\n")
               elif not approved:
@@ -73,6 +76,9 @@ jobs:
           path: ${{ runner.temp }}/catalogue/
           retention-days: 14
           if-no-files-found: error
+      - name: Flag reference review
+        if: steps.prepare.outputs.auto_ok != 'true'
+        run: echo "::warning::BSI reference review required; scheduled publication blocked. Inspect bsi-reference-comparison.json."
       - name: Reject an unvalidated catalogue
         if: steps.prepare.outputs.eligible != 'true'
         run: |
@@ -80,7 +86,7 @@ jobs:
           exit 1
   publish:
     needs: extract
-    if: needs.extract.outputs.eligible == 'true' && ((github.event_name == 'workflow_dispatch' && inputs.publish == true) || (github.event_name == 'schedule' && needs.extract.outputs.approved == 'true' && needs.extract.outputs.changed == 'true'))
+    if: needs.extract.outputs.eligible == 'true' && ((github.event_name == 'workflow_dispatch' && inputs.publish == true) || (github.event_name == 'schedule' && needs.extract.outputs.approved == 'true' && needs.extract.outputs.changed == 'true' && needs.extract.outputs.auto_ok == 'true'))
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -113,7 +119,8 @@ jobs:
           if [ "$CHANGED" = "true" ]; then
             cp "$RUNNER_TEMP/catalogue/public.sqlite3" public.sqlite3
             cp "$RUNNER_TEMP/catalogue/search-index.json.gz" search-index.json.gz
-            git add -- public.sqlite3 search-index.json.gz
+            cp "$RUNNER_TEMP/catalogue/bsi-reference.json.gz" automation/bsi-reference.json.gz
+            git add -- public.sqlite3 search-index.json.gz automation/bsi-reference.json.gz
           fi
           if [ "$MANUAL_APPROVAL" = "true" ]; then
             mkdir -p .catalogue-approvals
