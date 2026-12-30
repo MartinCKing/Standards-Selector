@@ -17,9 +17,9 @@ concurrency:
   queue: max
 jobs:
   extract:
-    if: github.repository == 'MartinCKing/Standards-Selector' && github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || vars.CATALOGUE_ASTM_FEED_URL != '')
+    if: github.repository == 'MartinCKing/Standards-Selector' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 50
     outputs:
       changed: ${{ steps.prepare.outputs.changed }}
       eligible: ${{ steps.prepare.outputs.eligible }}
@@ -33,10 +33,10 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
-      - run: python -m pip install lxml==6.1.1
       - name: Extract and validate ASTM catalogue
         id: prepare
         env:
+          CROSSREF_MAILTO: ${{ vars.CROSSREF_MAILTO }}
           CATALOGUE_FEED_URL: ${{ vars.CATALOGUE_ASTM_FEED_URL }}
           CATALOGUE_FEED_TOKEN: ${{ secrets.CATALOGUE_ASTM_FEED_TOKEN }}
         run: |
@@ -54,12 +54,14 @@ jobs:
               try: approved=json.loads(marker.read_text())==json.loads((out/"approval.json").read_text())
               except (ValueError,OSError): pass
           with open(os.environ["GITHUB_OUTPUT"], "a") as f:
-              for k,v in {"eligible":r["eligible"],"changed":bool(r["changed"]),"approved":approved}.items():
+              for k,v in {"eligible":r["eligible"],"changed":bool(r["changed"]),"approved":approved,"discovery_only":r.get("discovery_only",False)}.items():
                   f.write(f"{k}={str(v).lower()}\n")
           s=r["sources"][0]
           with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as f:
               f.write(f"## ASTM catalogue\n\n- Source: {s['source']}\n- Existing: {s['existing']}\n- Found: {s['found']}\n- Status: {s['status']}\n- Approved for nightly publication: {approved}\n- Validated changes: {r['changed']}\n")
-              if not r["eligible"]:
+              if r.get("discovery_only"):
+                  f.write("\n**Discovery report only: active ASTM status is unverified. No database changes.**\n")
+              elif not r["eligible"]:
                   f.write("\n**Publication blocked. Inspect the report.**\n")
               elif not approved:
                   f.write("\n**Preview only until a successful manual publish approves this adapter.**\n")
@@ -71,9 +73,9 @@ jobs:
           retention-days: 14
           if-no-files-found: error
       - name: Reject an unvalidated catalogue
-        if: steps.prepare.outputs.eligible != 'true'
+        if: steps.prepare.outputs.eligible != 'true' && steps.prepare.outputs.discovery_only != 'true'
         run: |
-          echo "::error::Catalogue incomplete, unavailable, or authorized feed not configured. See update-report.json. No database update."
+          echo "::error::Catalogue extraction failed or validation rejected. See update-report.json. No database update."
           exit 1
   publish:
     needs: extract
@@ -93,7 +95,6 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
-      - run: python -m pip install lxml==6.1.1
       - uses: actions/download-artifact@v7
         with:
           name: astm-catalogue-extraction
