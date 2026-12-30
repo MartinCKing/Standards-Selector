@@ -12,7 +12,7 @@ CATALOGUE = 'https://picscheme.org/en/publications'
 LINK_PATTERN = '/docview/'
 BUILTIN = 'PIC/S official public catalogue'
 
-EXCLUDE = re.compile(r"\b(?:withdrawn|superseded|obsolete|archived|draft|consultation|concept paper)\b", re.I)
+EXCLUDE = re.compile(r"\b(?:withdrawn|superseded|obsolete|archived|draft|consultation)\b", re.I)
 
 def clean(s):
     return " ".join(s.split())
@@ -239,7 +239,10 @@ def read_tab(tab,suffix):
 
 
 def excluded_title(row):
-    return bool(re.search(r"^(?:draft\b|concept paper\b)|\b(?:superseded|withdrawn|obsolete|archived)\b",row[2],re.I))
+    # Concept papers outside the official Drafts/Archives tabs are published
+    # regulatory-development documents, not final GMP requirements. Keep the
+    # source title/reference so users can identify them as concept papers.
+    return bool(re.search(r"^draft\b|\b(?:superseded|withdrawn|obsolete|archived)\b",row[2],re.I))
 
 
 def extract_builtin(old,mode='full'):
