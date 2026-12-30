@@ -1,16 +1,14 @@
 """Independent ASTM updater; approval-gated publication."""
 from contextlib import closing
-import argparse, datetime as dt, gzip, hashlib, json, os, re, sqlite3, time
+import argparse, csv, datetime as dt, gzip, hashlib, json, os, re, sqlite3, time
 from pathlib import Path
-from urllib.parse import urljoin, urlsplit, urlunsplit
+from urllib.parse import urlencode, quote, urlsplit, urlunsplit
 from urllib.request import Request, urlopen, build_opener, HTTPRedirectHandler
 from urllib.error import HTTPError
-from lxml import html
 NAME = 'ASTM'
 SOURCE = 'Standards_ASTM.csv'
 CATALOGUE = 'https://www.astm.org/'
-LINK_PATTERN = '/(?:[a-z][0-9]{3,}|standards)/'
-BUILTIN = 'not-configured'
+BUILTIN = 'crossref-discovery'
 
 EXCLUDE = re.compile(r"\b(?:withdrawn|superseded|obsolete|archived|draft|consultation|concept paper)\b", re.I)
 
@@ -21,35 +19,84 @@ def norm(url):
     p = urlsplit(url)
     return urlunsplit((p.scheme.lower(), p.netloc.lower(), p.path.rstrip("/"), p.query, ""))
 
-def fetch(url):
-    for attempt in range(3):
+CROSSREF = "https://api.crossref.org/works"
+LIFE_SCIENCE = re.compile(
+    r"medical|surgic|implant|prosthe|orthop|orthot|dental|dentistr|"
+    r"pharma|biopharma|biotech|biologic|biomaterial|biocompat|bioassay|"
+    r"diagnostic|in vitro|clinical|laboratory|microbiolog|sterili[sz]|"
+    r"disinfect|antimicrobial|aseptic|wound|catheter|syringe|needle|"
+    r"blood|tissue|cell therap|gene therap|vaccine|health ?care|"
+    r"medical device|sterile barrier|packaging|drug deliver|"
+    r"personal protective|respirator|surgical mask|cleanroom|"
+    r"endotoxin|bioburden|toxicolog|nanomedicine|dialysis|ophthalm",
+    re.I,
+)
+
+def family(value):
+    m=re.search(r"(?i)\b([a-z])0*(\d+)(?:m)?(?=[- /.(]|$)",value)
+    return (m.group(1).upper()+str(int(m.group(2)))) if m else ""
+
+def crossref_page(cursor):
+    args={"filter":"prefix:10.1520,type:standard","rows":500,"cursor":cursor}
+    email=os.environ.get("CROSSREF_MAILTO","").strip()
+    if email: args["mailto"]=email
+    req=Request(CROSSREF+"?"+urlencode(args),headers={
+        "Accept":"application/json",
+        "User-Agent":"StandardsSelector-ASTM/1.0"+(" (mailto:"+email+")" if email else "")})
+    for attempt in range(4):
         try:
-            req = Request(url, headers={"User-Agent":"StandardsSelector-CatalogueMonitor/1.0", "Accept":"text/html,application/xhtml+xml"})
-            with urlopen(req, timeout=25) as r:
-                if "html" not in r.headers.get("Content-Type", "").lower():
-                    raise ValueError("Expected HTML catalogue, not document content")
-                content = r.read(12_000_001)
-                if len(content)>12_000_000: raise ValueError("Catalogue too large")
-                return html.fromstring(content), r.geturl()
-        except Exception:
-            if attempt == 2: raise
-            time.sleep(2**attempt)
+            with urlopen(req,timeout=65) as r:
+                raw=r.read(30_000_001)
+                if len(raw)>30_000_000: raise ValueError("Crossref page too large")
+                data=json.loads(raw)
+            if data.get("status")!="ok": raise ValueError("Crossref response not OK")
+            return data["message"]
+        except HTTPError as exc:
+            if exc.code not in {429,500,502,503,504} or attempt==3: raise
+            delay=exc.headers.get("Retry-After","")
+            time.sleep(max(2**(attempt+2),min(int(delay),120)) if delay.isdigit() else 2**(attempt+2))
+        except OSError:
+            if attempt==3: raise
+            time.sleep(2**(attempt+2))
 
-def links(tree, base, pattern):
-    output={}
-    for a in tree.xpath("//main//a[@href] | //article//a[@href]"):
-        title=clean(a.text_content())
-        url=urljoin(base,a.get("href"))
-        if urlsplit(url).scheme not in ("https","http") or not re.search(pattern,url,re.I): continue
-        if len(title)<8 or EXCLUDE.search(title): continue
-        output[norm(url)]={"title":title,"url":url}
-    if not output:  # Older catalogues sometimes lack semantic main/article.
-        for a in tree.xpath("//a[@href]"):
-            title=clean(a.text_content()); url=urljoin(base,a.get("href"))
-            if urlsplit(url).scheme in ("https","http") and re.search(pattern,url,re.I) and len(title)>=8 and not EXCLUDE.search(title):
-                output[norm(url)]={"title":title,"url":url}
-    return list(output.values())
-
+def discover(old,out,fetch_page=crossref_page):
+    previous={family(r[2]) for r in old}-{""}
+    found={}; seen=set(); cursor="*"; total=None
+    for page in range(1,251):
+        response=fetch_page(cursor)
+        if total is None: total=int(response["total-results"])
+        batch=response["items"]
+        if not isinstance(batch,list): raise ValueError("Invalid Crossref result list")
+        for record in batch:
+            doi=str(record.get("DOI","")).strip()
+            if not doi.lower().startswith("10.1520/") or record.get("type")!="standard": continue
+            ident=doi.lower()
+            if ident in seen: continue
+            seen.add(ident)
+            titles=record.get("title") or []
+            title=clean(titles[0]) if titles and isinstance(titles[0],str) else ""
+            code=doi.split("/",1)[1].upper()
+            if not title or not (family(code) in previous or LIFE_SCIENCE.search(title)): continue
+            # DOI is a registered bibliographic link, not a guessed shop URL.
+            found[ident]={"designation_hint":code,"title":title,"doi":doi,
+                          "link":"https://doi.org/"+quote(doi,safe="/"),
+                          "status":"unverified","matched_existing_family":family(code) in previous}
+        print(f"ASTM Crossref page {page}: {len(seen)} unique standard DOIs; {len(found)} candidates",flush=True)
+        if len(batch)<500: break
+        cursor=response.get("next-cursor")
+        if not cursor: raise ValueError("Crossref pagination cursor missing")
+        time.sleep(1)
+    else: raise ValueError("Crossref page limit reached; incomplete discovery")
+    if not seen or not found: raise ValueError("No candidate metadata returned")
+    if total is not None and len(seen)<total:
+        raise ValueError(f"Crossref distinct DOI count {len(seen)} is below reported total {total}")
+    rows=sorted(found.values(),key=lambda x:x["doi"].lower())
+    (out/"astm-candidates.json").write_text(json.dumps(rows,ensure_ascii=False,indent=2),encoding="utf-8")
+    with (out/"astm-candidates.csv").open("w",newline="",encoding="utf-8-sig") as f:
+        w=csv.DictWriter(f,fieldnames=list(rows[0]))
+        w.writeheader(); w.writerows(rows)
+    return {"found":len(rows),"scanned_dois":len(seen),"reported_total":total,
+            "status":"discovery only; active status unverified; existing retained"}
 
 FIELDS = "id,acronym,designation,title,abstract,link,source"
 INACTIVE = {"withdrawn", "superseded", "obsolete", "draft", "archived", "cancelled"}
@@ -79,7 +126,7 @@ def feed_json(url):
 def checked_link(value):
     if not isinstance(value,str) or len(value)>5000: raise ValueError("Invalid document URL")
     p=urlsplit(value)
-    if p.scheme not in ("http","https") or not p.hostname or p.username or p.password:
+    if p.scheme!="https" or not p.hostname or p.username or p.password or not (p.hostname=="astm.org" or p.hostname.endswith(".astm.org")):
         raise ValueError("Invalid document URL")
     return value
 
@@ -110,7 +157,7 @@ def parse_feed(data):
         title=row.get("title");designation=row.get("designation")
         if not isinstance(title,str) or not title.strip() or not isinstance(designation,str) or not designation.strip():
             raise ValueError("Current record missing title or designation")
-        acronym=row.get("acronym",NAME);abstract=row.get("abstract","")
+        acronym=row.get("acronym",NAME);abstract=""
         if not all(isinstance(v,str) for v in (acronym,abstract)): raise ValueError("Invalid metadata")
         active.append((acronym,designation,title,abstract,link,SOURCE))
     if not active: raise ValueError("No current records in feed")
@@ -198,18 +245,12 @@ def main():
         if not old: raise ValueError("Existing database source not found")
         if feed:
             rows,inactive=parse_feed(feed_json(feed)); match_designation=False
-        elif BUILTIN!="not-configured":
-            rows,inactive,match_designation=extract_builtin(old)
         else:
-            # Landing-page discovery is never proof of complete and current coverage.
-            try:
-                tree,base=fetch(CATALOGUE)
-                candidates=links(tree,base,LINK_PATTERN)
-                result["found"]=len(candidates)
-                result["candidates"]=candidates
-            except Exception as exc:
-                result["monitor_error"]=type(exc).__name__
-            raise ValueError("Complete authorized current-status feed not configured; no database changes")
+            result.update(discover(old,args.output))
+            report["discovery_only"]=True
+            (args.output/"update-report.json").write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding="utf-8")
+            print(json.dumps(result,ensure_ascii=False,indent=2))
+            return
         result["found"]=len(rows)
         changed,counts=prepare(args.db,args.output,old,rows,inactive,match_designation)
         result.update(counts,status="validated")
