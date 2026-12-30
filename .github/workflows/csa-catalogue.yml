@@ -37,10 +37,7 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
-      - run: python -m pip install lxml==6.1.1
-      - run: python -m pip install playwright==1.51.0
-      - run: python -m playwright install --with-deps chromium
-      - name: Extract and validate CSA catalogue
+      - name: Validate CSA browser reference
         id: prepare
         env:
           REPLACE_SCOPE: ${{ github.event_name == 'workflow_dispatch' && inputs.replace_scope == true }}
@@ -49,7 +46,7 @@ jobs:
           echo "base_sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
           args=()
           if [ "$REPLACE_SCOPE" = "true" ]; then args+=(--replace-scope); fi
-          python automation/CSA.py --db public.sqlite3 --output "$RUNNER_TEMP/catalogue" "${args[@]}"
+          python automation/CSA.py --db public.sqlite3 --reference CSA-reference.json --output "$RUNNER_TEMP/catalogue" "${args[@]}"
           python - <<'PY'
           import json, os
           from pathlib import Path
@@ -80,7 +77,7 @@ jobs:
       - name: Reject an unvalidated catalogue
         if: steps.prepare.outputs.eligible != 'true'
         run: |
-          echo "::error::CSA catalogue unavailable, incomplete, or scope change needs review. See update-report.json. No database update."
+          echo "::error::CSA browser reference missing, stale, incomplete, or scope change needs review. See update-report.json. No database update."
           exit 1
   publish:
     needs: extract
@@ -100,7 +97,6 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
-      - run: python -m pip install lxml==6.1.1
       - uses: actions/download-artifact@v7
         with:
           name: csa-catalogue-extraction
