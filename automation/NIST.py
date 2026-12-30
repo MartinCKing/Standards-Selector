@@ -179,7 +179,7 @@ def prepare(dbpath,out,old,rows,inactive,match_designation=False):
     return changed,report
 
 # Official NIST repository + current-status catalogue.
-RELEASE = "https://api.github.com/repos/usnistgov/NIST-Tech-Pubs/releases/latest"
+RELEASE = "https://github.com/usnistgov/NIST-Tech-Pubs/releases/latest/download/allrecords-MODS.xml"
 CURRENT = "https://csrc.nist.gov/publications/final-pubs"
 MODS = "{http://www.loc.gov/mods/v3}"
 DOI_RE = re.compile(r"10\.6028/[A-Za-z0-9][A-Za-z0-9._()/+\-]*", re.I)
@@ -194,24 +194,63 @@ def download(url, limit, accept):
                 raise ValueError("Invalid download length")
             return data
         except Exception as exc:
-            print(f"NIST download attempt {i+1}/3: {type(exc).__name__}: {exc}",flush=True)
-            if i==2: raise
+            print(f"NIST download attempt {i+1}/3 for {url}: {type(exc).__name__}: {exc}",flush=True)
+            if i==2: raise ValueError(f"Download failed for {url}: {exc}") from exc
             time.sleep(5*(i+1))
 
+def release_asset_host(url):
+    p=urlsplit(url)
+    host=(p.hostname or "").lower()
+    return (p.scheme=="https" and not p.username and not p.password and
+            (host=="github.com" or host.endswith(".githubusercontent.com") or
+             host=="github-production-release-asset-2e65be.s3.amazonaws.com"))
+
+class ReleaseRedirect(HTTPRedirectHandler):
+    def __init__(self):
+        self.tag=None
+        super().__init__()
+    def redirect_request(self,req,fp,code,msg,headers,newurl):
+        from urllib.parse import unquote
+        if not release_asset_host(newurl):
+            raise ValueError("Unexpected NIST release download redirect host")
+        p=urlsplit(newurl)
+        if p.hostname=="github.com":
+            match=re.fullmatch(r"/usnistgov/NIST-Tech-Pubs/releases/download/([^/]+)/allrecords-MODS\.xml",p.path)
+            if not match: raise ValueError("Unexpected NIST release redirect path")
+            self.tag=unquote(match.group(1))
+        return super().redirect_request(req,fp,code,msg,headers,newurl)
+
 def release_xml():
-    release=json.loads(download(RELEASE,4_000_000,"application/vnd.github+json"))
-    if release.get("draft") or release.get("prerelease"):
-        raise ValueError("NIST release is not final")
-    assets=[a for a in release.get("assets",[]) if a.get("name","").lower()=="allrecords-mods.xml"]
-    if len(assets)!=1: raise ValueError("Official allrecords-MODS.xml asset not found")
-    a=assets[0]; url=a["browser_download_url"]
-    if not url.startswith("https://github.com/usnistgov/NIST-Tech-Pubs/releases/download/"):
-        raise ValueError("Unexpected NIST release asset URL")
-    raw=download(url,250_000_000,"application/xml,application/octet-stream")
-    if a.get("size") and len(raw)!=a["size"]: raise ValueError("Incomplete release asset")
-    if (a.get("digest") or "").startswith("sha256:") and a["digest"][7:]!=hashlib.sha256(raw).hexdigest():
-        raise ValueError("Release asset digest mismatch")
-    return raw, release["tag_name"]
+    # GitHub's documented latest-release asset URL avoids unauthenticated
+    # REST API quotas. It resolves dynamically; never hardcode a release tag.
+    limit=250_000_000
+    for attempt in range(3):
+        try:
+            redirect=ReleaseRedirect()
+            opener=build_opener(redirect)
+            req=Request(RELEASE,headers={"User-Agent":"StandardsSelector-NIST/1.1","Accept":"application/xml,application/octet-stream"})
+            with opener.open(req,timeout=180) as r:
+                if not release_asset_host(r.geturl()):
+                    raise ValueError("Unexpected final NIST release asset host")
+                ct=r.headers.get("Content-Type","").lower()
+                if "html" in ct or "json" in ct: raise ValueError("Expected XML asset, not an HTML or JSON response")
+                claimed=r.headers.get("Content-Length")
+                if claimed and (int(claimed)<1 or int(claimed)>limit):
+                    raise ValueError("Invalid NIST release asset Content-Length")
+                raw=r.read(limit+1)
+                if not raw or len(raw)>limit: raise ValueError("Invalid NIST release asset length")
+                if claimed and len(raw)!=int(claimed): raise ValueError("Incomplete NIST release asset")
+            tag=redirect.tag or "latest (tag not exposed by redirect)"
+            print(f"NIST direct release download: {tag}; {len(raw)} bytes; SHA256 {hashlib.sha256(raw).hexdigest()}",flush=True)
+            # XML parsing and minimum catalogue count provide further checks.
+            return raw,tag
+        except Exception as exc:
+            # Do not print signed CDN URLs or headers.
+            reason=f"HTTP {exc.code}: {exc.reason}" if isinstance(exc,HTTPError) else (str(exc) if isinstance(exc,ValueError) else type(exc).__name__)
+            print(f"NIST direct release attempt {attempt+1}/3 failed: {reason}",flush=True)
+            if attempt==2:
+                raise ValueError(f"NIST direct release download failed: {reason}") from exc
+            time.sleep(10*(attempt+1))
 
 def xmltext(el):
     return clean(" ".join(el.itertext())) if el is not None else ""
@@ -400,7 +439,7 @@ def extract_builtin(old,output):
     current=parse_current(download(CURRENT,30_000_000,"text/html"))
     print(f"CSRC final list: {len(current)} validated links",flush=True)
     rows,inactive,details=reconcile(mods,current,old)
-    details.update(release=tag,metadata_count=len(mods),invalid=invalid,csrc_count=len(current))
+    details.update(release=tag,asset_sha256=hashlib.sha256(raw).hexdigest(),asset_bytes=len(raw),metadata_count=len(mods),invalid=invalid,csrc_count=len(current))
     (output/"nist-status-review.json").write_text(json.dumps(details,ensure_ascii=False,indent=2),encoding="utf-8")
     print(f"NIST deduplicated {len(details['deduplicated_csrc_links'])} DOI link groups; conflicts {len(details['conflicts'])}",flush=True)
     print(f"NIST confirmed {details['confirmed']}; review {len(details['review'])}; existing unverified retained {len(details['existing_unverified_retained'])}",flush=True)
