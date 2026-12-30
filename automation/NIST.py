@@ -323,29 +323,64 @@ def reconcile(mods, current, old):
         bytitle[titlekey(row["title"])].append(doi)
     title_counts=defaultdict(int)
     for title in current.values(): title_counts[titlekey(title)]+=1
-    verified={}; unmatched=[]; conflict=[]
+    verified={}; unmatched=[]; conflict=[]; aliases=[]; candidates=defaultdict(list)
     for url,title in current.items():
         ids=byid.get(csrc_ident(url),[])
-        if len(ids)!=1:
+        method="identifier"
+        if len(ids)>1:
+            # A normalized identifier can collide; require the title to disambiguate.
+            ids=[d for d in ids if titlekey(mods[d]["title"])==titlekey(title)]
+        elif not ids:
             ids=bytitle.get(titlekey(title),[]) if title_counts[titlekey(title)]==1 else []
+            method="title"
         if len(ids)!=1:
             unmatched.append({"title":title,"link":url}); continue
         doi=ids[0]
         if mods[doi]["status"] in ("inactive","conflict"):
             conflict.append({"doi":doi,"link":url,"reason":"Conflicting publication status or metadata"});continue
-        if doi in verified and verified[doi]!=url:
-            raise ValueError("Multiple current links for the same DOI")
-        verified[doi]=url
-    if len(verified)<len(current)*0.60:
-        raise ValueError(f"Only {len(verified)}/{len(current)} CSRC records matched NIST metadata; refusing update")
+        candidates[doi].append({"link":url,"title":title,"method":method})
+
+    for doi, matches in sorted(candidates.items()):
+        # The same DOI can appear at a legacy CSRC URL and a newer /pubs URL.
+        # Prefer publication identifier matches over title-only matches, and
+        # prefer exact metadata title when multiple identifier links are present.
+        exact=[x for x in matches if x["method"]=="identifier"]
+        ranked=exact or matches
+        titled=[x for x in ranked if titlekey(x["title"])==titlekey(mods[doi]["title"])]
+        if titled: ranked=titled
+        if len({titlekey(x["title"]) for x in ranked})>1:
+            conflict.append({"doi":doi,"reason":"Current links have inconsistent titles; not imported","candidates":matches})
+            continue
+        # If title-only matches ever share a DOI but have different IDs, do
+        # not pick one arbitrarily. Identifier-confirmed records are preferred.
+        if not exact and len({csrc_ident(x["link"]) for x in ranked})>1:
+            conflict.append({"doi":doi,"reason":"Ambiguous title-only links; not imported","candidates":matches})
+            continue
+        chosen=min(ranked,key=lambda x:(not urlsplit(x["link"]).path.startswith("/pubs/"),x["link"]))
+        verified[doi]=chosen["link"]
+        if len(matches)>1:
+            aliases.append({"doi":doi,"selected":chosen["link"],"matches":matches})
+    confirmed_csrc=len(verified)
+    matched_links=sum(len(candidates[d]) for d in verified)
+    # Assess coverage on the official result links, not unique DOIs.
+    if matched_links<len(current)*0.60:
+        raise ValueError(f"Only {matched_links}/{len(current)} CSRC links matched NIST metadata ({confirmed_csrc} unique DOIs); refusing update")
     for doi,row in mods.items():
         if row["status"]=="current" and doi not in verified:
             verified[doi]="https://doi.org/"+doi
     rows={}; inactive=set(); review=[]; retained=[]
-    inactive_ids={pubkey(d) for d,r in mods.items() if r["status"]=="inactive"}
+    # Never remove a legacy record merely because its normalized key also
+    # belongs to an unrelated withdrawn DOI.
+    inactive_ids={k for k,ds in byid.items() if all(mods[d]["status"]=="inactive" for d in ds)}
+    groups=defaultdict(list)
     for doi,url in verified.items():
-        r=mods[doi]; key=pubkey(r["designation"])
-        if key in rows: raise ValueError("Ambiguous publication designation")
+        groups[pubkey(mods[doi]["designation"])].append(doi)
+    for key,dois in groups.items():
+        if len(dois)>1:
+            conflict.append({"reason":"Different DOIs share a normalized designation; not imported","dois":dois})
+            for doi in dois: verified.pop(doi)
+            continue
+        doi=dois[0];r=mods[doi];url=verified[doi]
         rows[key]=(NAME,r["designation"],r["title"],r["abstract"],url,SOURCE)
     for doi,r in mods.items():
         if doi not in verified and r["status"]!="inactive":
@@ -355,11 +390,8 @@ def reconcile(mods, current, old):
         if key in rows: continue
         if key in inactive_ids or (urlsplit(link).hostname=="csrc.nist.gov" and re.search(r"/final$",link) and link not in current):
             inactive.add(link); continue
-        # Existing non-CSRC entries of unknown status are retained and flagged;
-        # no new unverified records enter the public catalogue.
-        if key in rows: continue
         rows[key]=row;retained.append({"designation":row[1],"title":row[2],"link":row[4]})
-    return list(rows.values()),inactive,{"confirmed":len(verified),"review":review,"unmatched_csrc":unmatched,"conflicts":conflict,"existing_unverified_retained":retained,"explicitly_inactive":sum(r["status"]=="inactive" for r in mods.values())}
+    return list(rows.values()),inactive,{"confirmed":len(verified),"review":review,"unmatched_csrc":unmatched,"conflicts":conflict,"deduplicated_csrc_links":aliases,"matched_csrc_links":matched_links,"confirmed_csrc_unique_dois":confirmed_csrc,"existing_unverified_retained":retained,"explicitly_inactive":sum(r["status"]=="inactive" for r in mods.values())}
 
 def extract_builtin(old,output):
     raw,tag=release_xml()
@@ -370,6 +402,7 @@ def extract_builtin(old,output):
     rows,inactive,details=reconcile(mods,current,old)
     details.update(release=tag,metadata_count=len(mods),invalid=invalid,csrc_count=len(current))
     (output/"nist-status-review.json").write_text(json.dumps(details,ensure_ascii=False,indent=2),encoding="utf-8")
+    print(f"NIST deduplicated {len(details['deduplicated_csrc_links'])} DOI link groups; conflicts {len(details['conflicts'])}",flush=True)
     print(f"NIST confirmed {details['confirmed']}; review {len(details['review'])}; existing unverified retained {len(details['existing_unverified_retained'])}",flush=True)
     return rows,inactive,True
 
