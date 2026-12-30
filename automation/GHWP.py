@@ -71,16 +71,23 @@ def parse_list(tree):
     for card in main.xpath('.//*[@aria-label="Click to view more details" and @role="button"]'):
         title = card.xpath('.//*[contains(@class,"__result__text__title")]')
         dates = card.xpath('.//*[contains(@class,"__result__text__subtitle")]')
-        statuses = [clean(s.text_content()) for s in card.xpath('.//label')]
-        if len(title) != 1 or len(dates) != 1 or statuses != ['Final']:
-            raise ValueError('Unexpected GHWP card metadata or non-Final result')
+        labels = [clean(s.text_content()) for s in card.xpath('.//label')]
+        # Older records include authoring-group badges beside the status.
+        # A Final badge is mandatory; only known non-status group labels
+        # are allowed in addition to it. Verify Status again on the detail page.
+        groups = {'Others', 'Capacity Building', 'Secretariat'}
+        unexpected = [label for label in labels if label != 'Final' and label not in groups
+                      and not re.fullmatch(r'Work Group\s+\d+', label, re.I)]
+        if len(title) != 1 or len(dates) != 1 or labels.count('Final') != 1 or unexpected:
+            caption = clean(title[0].text_content()) if title else '(missing title)'
+            raise ValueError(f'Unexpected GHWP card metadata or non-Final result: {caption}; labels={labels}; title nodes={len(title)}; date nodes={len(dates)}')
         name = clean(title[0].text_content())
         day = clean(dates[0].text_content())
         if not name or not day.startswith('Publish Date:'):
             raise ValueError('Invalid GHWP title/date')
         cards.append((name, date_value(day.split(':', 1)[1])))
-    if not cards or len(set(cards)) != len(cards):
-        raise ValueError('Empty or duplicated catalogue card batch')
+    if not cards:
+        raise ValueError('Empty catalogue card batch')
     return total, final_count, cards
 
 
@@ -185,18 +192,25 @@ def catalogue_pass(page, out, detail=True, audit=None, delay=3.0):
     pages = math.ceil(total / per_page)
     if pages > 100 or per_page < 1:
         raise ValueError('Unexpected pagination size')
-    seen, snapshots, details, rows, detail_urls = set(), [], [], [], set()
+    seen_pages, snapshots, details, rows, detail_urls = set(), [], [], [], set()
+    listed = 0
     for n in range(1, pages + 1):
+        dump(out/'ghwp-progress.json', {'phase':'listing','page':n,'pages':pages,'verified':len(rows),'listed':listed,'expected':total})
         size = min(per_page, total - (n-1)*per_page)
         previous = [c[0] for c in snapshots[-1]] if snapshots else None
         reported, final_count, cards = wait_list(page, n, size, previous=previous)
         if (reported, final_count) != (total, final):
             raise ValueError('Catalogue counts changed during extraction')
-        if any(card in seen for card in cards):
-            raise ValueError(f'Repeated catalogue card on page {n}; no update')
-        seen.update(cards)
+        # GHWP publishes multiple distinct documents with identical titles
+        # and publication dates. Count card positions and check uniqueness
+        # by actual detail URL, rather than falsely rejecting them here.
+        signature = tuple(cards)
+        if signature in seen_pages:
+            raise ValueError(f'Repeated entire catalogue page {n}; no update')
+        seen_pages.add(signature)
+        listed += len(cards)
         snapshots.append(cards)
-        print(f'GHWP page {n}/{pages}: {len(seen)}/{total} final listings', flush=True)
+        print(f'GHWP page {n}/{pages}: {listed}/{total} final listings', flush=True)
         if detail:
             for i, card in enumerate(cards):
                 dump(out/'ghwp-progress.json', {'phase':'detail','page':n,'pages':pages,'card':i+1,'title':card[0],'verified':len(rows),'expected':total})
@@ -216,6 +230,7 @@ def catalogue_pass(page, out, detail=True, audit=None, delay=3.0):
                 rows.append(row); details.append(report)
                 if audit: audit()
                 dump(out/'ghwp-documents.json', details)
+                dump(out/'ghwp-progress.json', {'phase':'return-to-list','page':n,'pages':pages,'card':i+1,'title':card[0],'verified':len(rows),'expected':total})
                 if delay: time.sleep(delay)
                 page.go_back(wait_until='domcontentloaded', timeout=60000)
                 r, f, same = wait_list(page, n, size, [c[0] for c in cards])
@@ -228,7 +243,7 @@ def catalogue_pass(page, out, detail=True, audit=None, delay=3.0):
             if not button.is_enabled():
                 raise ValueError(f'Next button disabled at page {n}/{pages}')
             button.click(timeout=30000)
-    if len(seen) != total or (detail and len(rows) != total):
+    if listed != total or (detail and (len(rows) != total or len(detail_urls) != total)):
         raise ValueError('Catalogue incomplete')
     return snapshots, rows, details
 
