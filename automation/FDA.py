@@ -9,6 +9,7 @@ import re
 import sqlite3
 import sys
 import tempfile
+import time
 import zipfile
 from contextlib import closing
 from datetime import datetime, timezone
@@ -55,27 +56,79 @@ def verify_fda_excel(path, expected):
         raise ValueError(f'FDA Excel export has unexpected row counts {counts}; expected {expected} data rows plus headers.')
 
 
+TABLE_READY = r"""expected => {
+    // Discover the catalogue by its actual headings, not a generated table ID.
+    const matches = [...document.querySelectorAll('table')].filter(t => {
+        const h = [...t.querySelectorAll('thead th')].map(x => x.innerText.trim());
+        return h.includes('Summary') && h.includes('Document') &&
+               h.includes('Issue Date') && h.includes('Guidance Status');
+    });
+    if (matches.length !== 1) return false;
+    const t = matches[0];
+    const w = t.closest('.dataTables_wrapper,.dt-container') ||
+              document.getElementById(t.id + '_wrapper');
+    if (!w || !t.id || !w.id) return false;
+    const info = document.getElementById(t.id + '_info') ||
+                 w.querySelector('.dataTables_info,.dt-info');
+    const m = (info?.innerText || '').trim().match(/^Showing\s+([\d,]+)\s+to\s+([\d,]+)\s+of\s+([\d,]+)\s+entries$/i);
+    if (!m) return false;
+    const [first,last,total] = m.slice(1).map(x => Number(x.replace(/,/g,'')));
+    // The FDA initially renders "Showing 0 to 0 of 0 entries" and "Loading...".
+    // Only proceed when actual guidance links and a positive count are present.
+    const rows = [...t.querySelectorAll('tbody tr')];
+    const column = [...t.querySelectorAll('thead th')].findIndex(x => x.innerText.trim()==='Summary');
+    const control = [...w.querySelectorAll('select')].find(x => [...x.options].some(o => o.text.trim()==='All'));
+    if (!control || !control.name || first !== 1 || total < 1 || last < 1 ||
+        rows.length !== last || !rows[0]?.cells[column]?.querySelector('a[href]')) return false;
+    if (expected !== null && (total !== expected || last !== expected ||
+        control.selectedOptions[0]?.text.trim() !== 'All')) return false;
+    return {table_id:t.id, wrapper_id:w.id, length_name:control.name, first,last,total};
+}"""
+
+
+def wait_for_table(page, expected=None, timeout=180_000):
+    return page.wait_for_function(TABLE_READY, arg=expected, timeout=timeout).json_value()
+
+
+def table_diagnostics(page, messages):
+    try:
+        state = page.evaluate("""() => ({
+            title: document.title,
+            count_text: [...document.querySelectorAll('[id$="_info"],.dataTables_info,.dt-info')].map(x=>x.innerText.trim()),
+            tables: [...document.querySelectorAll('table')].map(t=>({id:t.id,rows:t.tBodies[0]?.rows.length||0})),
+            body_start: (document.body?.innerText||'').slice(0,350)
+        })""")
+    except Exception as e:
+        state = {'diagnostic_error': str(e)}
+    return {'url':page.url,'page':state,'browser_errors':messages[-10:]}
+
+
 def extract(output, headless=False):
     from playwright.sync_api import sync_playwright
 
     with sync_playwright() as p:
         browser = p.chromium.launch(headless=headless)
+        diagnostics = []
         try:
-            page = browser.new_page(accept_downloads=True)
-            page.goto(URL, wait_until='domcontentloaded', timeout=120_000)
-            page.locator(INFO).wait_for(state='visible', timeout=120_000)
-            page.wait_for_function("id => /Showing [\\d,]+ to [\\d,]+ of [\\d,]+ entries/.test(document.querySelector(id)?.innerText || '')", arg=INFO, timeout=120_000)
-            _, _, expected = parse_count(page.locator(INFO).inner_text())
-            if expected < 1:
-                raise ValueError('FDA returned no guidance records')
-            print(f'FDA reports {expected:,} guidance entries. Selecting All...', flush=True)
-            page.locator('select[name="DataTables_Table_0_length"]').select_option(label='All')
-            page.wait_for_function("""({id, expected}) => {
-                const s = document.querySelector(id)?.innerText || '';
-                const m = s.match(/^Showing ([\\d,]+) to ([\\d,]+) of ([\\d,]+) entries\\s*$/);
-                return m && m.slice(1).map(x => Number(x.replace(/,/g,''))).join(',') === `1,${expected},${expected}`;
-            }""", arg={'id': INFO, 'expected': expected}, timeout=180_000)
-            rows = page.locator(TABLE).evaluate("""table => {
+            for attempt in range(1,4):
+                page = browser.new_page(accept_downloads=True)
+                messages = []
+                page.on('pageerror',lambda exc: messages.append(str(exc)[:300]))
+                page.on('requestfailed',lambda req: messages.append(f'{req.resource_type}: {req.failure}'))
+                blocked = False
+                try:
+                    print(f'FDA attempt {attempt}/3: waiting for actual guidance rows...', flush=True)
+                    response = page.goto(URL, wait_until='domcontentloaded', timeout=90_000)
+                    if response and response.status >= 400:
+                        blocked = response.status in (401,403,429)
+                        raise ValueError(f'FDA returned HTTP {response.status}')
+                    initial = wait_for_table(page)
+                    expected = initial['total']
+                    print(f'FDA reports {expected:,} guidance entries. Selecting All...', flush=True)
+                    page.locator(f'select[name={json.dumps(initial["length_name"])}]').select_option(label='All',timeout=30_000)
+                    full = wait_for_table(page,expected)
+                    print(f'FDA table fully loaded: {full["last"]:,}/{expected:,} rows.',flush=True)
+                    rows = page.locator(f'table[id={json.dumps(full["table_id"])}]').evaluate("""table => {
                 const headings = Array.from(table.querySelectorAll('thead th'), th => th.innerText.trim());
                 const summary = headings.indexOf('Summary');
                 if (summary < 0) throw Error('FDA Summary column not found');
@@ -84,19 +137,28 @@ def extract(output, headless=False):
                     return {title: a?.innerText, link: a?.href};
                 });
             }""")
-            if len(rows) != expected:
-                raise ValueError(f'Incomplete HTML extraction: expected {expected}, got {len(rows)}')
-            records = validate_records(rows)
-            print('Downloading the FDA Export Excel file...', flush=True)
-            with page.expect_download(timeout=180_000) as download:
-                page.get_by_role('button', name='Export Excel', exact=True).click(timeout=60_000)
-            workbook = output / 'FDA-original.xlsx'
-            download.value.save_as(str(workbook))
-            verify_fda_excel(workbook, expected)
-            if parse_count(page.locator(INFO).inner_text()) != (1, expected, expected):
-                raise ValueError('FDA table selection changed during export')
-            print(f'Excel verified; captured {len(records):,} guidance links.', flush=True)
-            return records
+                    if len(rows) != expected:
+                        raise ValueError(f'Incomplete HTML extraction: expected {expected}, got {len(rows)}')
+                    records = validate_records(rows)
+                    print('Downloading the FDA Export Excel file...', flush=True)
+                    with page.expect_download(timeout=120_000) as download:
+                        page.get_by_role('button', name='Export Excel', exact=True).click(timeout=30_000)
+                    workbook = output / 'FDA-original.xlsx'
+                    download.value.save_as(str(workbook))
+                    verify_fda_excel(workbook, expected)
+                    wait_for_table(page,expected,timeout=15_000)
+                    print(f'Excel verified; captured {len(records):,} guidance links.', flush=True)
+                    return records
+                except Exception as exc:
+                    snapshot=table_diagnostics(page,messages)
+                    diagnostics.append({'attempt':attempt,'error':str(exc),**snapshot})
+                    (output/'fda-loading-report.json').write_text(json.dumps(diagnostics,indent=2),encoding='utf-8')
+                    print(f'FDA attempt {attempt} failed: {exc}\n{json.dumps(snapshot,ensure_ascii=False)}',flush=True)
+                    (output/'FDA-original.xlsx').unlink(missing_ok=True)
+                    if blocked or attempt==3: raise
+                finally:
+                    page.close()
+                time.sleep(20*attempt)
         finally:
             browser.close()
 
