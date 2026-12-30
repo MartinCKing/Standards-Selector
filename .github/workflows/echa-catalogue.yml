@@ -5,7 +5,7 @@ on:
       publish:
         description: 'Approve catalogue and commit validated SQLite and fast-load index to main'
         type: boolean
-        default: false
+        default: true
   schedule:
     - cron: '37 2 * * *'
       timezone: Europe/Zurich
@@ -17,9 +17,9 @@ concurrency:
   queue: max
 jobs:
   extract:
-    if: github.repository == 'MartinCKing/Standards-Selector' && github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || vars.CATALOGUE_ECHA_FEED_URL != '')
-    runs-on: ubuntu-latest
-    timeout-minutes: 25
+    if: github.repository == 'MartinCKing/Standards-Selector' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
     outputs:
       changed: ${{ steps.prepare.outputs.changed }}
       eligible: ${{ steps.prepare.outputs.eligible }}
@@ -33,12 +33,10 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
-      - run: python -m pip install lxml==6.1.1
+      - run: python -m pip install lxml==6.1.1 "playwright>=1.51,<2"
+      - run: python -m playwright install --with-deps chromium
       - name: Extract and validate ECHA catalogue
         id: prepare
-        env:
-          CATALOGUE_FEED_URL: ${{ vars.CATALOGUE_ECHA_FEED_URL }}
-          CATALOGUE_FEED_TOKEN: ${{ secrets.CATALOGUE_ECHA_FEED_TOKEN }}
         run: |
           set -euo pipefail
           echo "base_sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
@@ -73,12 +71,12 @@ jobs:
       - name: Reject an unvalidated catalogue
         if: steps.prepare.outputs.eligible != 'true'
         run: |
-          echo "::error::Catalogue incomplete, unavailable, or authorized feed not configured. See update-report.json. No database update."
+          echo "::error::Official ECHA catalogue incomplete or unavailable. See update-report.json. No database update."
           exit 1
   publish:
     needs: extract
     if: needs.extract.outputs.eligible == 'true' && ((github.event_name == 'workflow_dispatch' && inputs.publish == true) || (github.event_name == 'schedule' && needs.extract.outputs.approved == 'true' && needs.extract.outputs.changed == 'true'))
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - name: Check publication credential
@@ -120,3 +118,4 @@ jobs:
           git diff --cached --quiet && exit 0
           git commit -m 'Automated ECHA catalogue update/approval'
           git push origin HEAD:refs/heads/main
+
