@@ -1,0 +1,203 @@
+name: EDQM catalogue update
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: 'Approve catalogue and commit validated SQLite and fast-load index to main'
+        type: boolean
+        default: true
+  schedule:
+    - cron: '47 4 * * *'
+      timezone: Europe/Zurich
+
+permissions:
+  contents: read
+concurrency:
+  group: standards-selector-fda-update
+  queue: max
+jobs:
+  extract:
+    if: github.repository == 'MartinCKing/Standards-Selector' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    outputs:
+      changed: ${{ steps.prepare.outputs.changed }}
+      eligible: ${{ steps.prepare.outputs.eligible }}
+      approved: ${{ steps.prepare.outputs.approved }}
+      base_sha: ${{ steps.prepare.outputs.base_sha }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: python -m pip install 'lxml>=5,<7'
+      - name: Monitor and validate EDQM RSS publications
+        id: prepare
+        run: |
+          set -euo pipefail
+          echo "base_sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          python automation/EDQM.py --db public.sqlite3 --output "$RUNNER_TEMP/catalogue"
+          python - <<'PY'
+          import json, os
+          from pathlib import Path
+          out=Path(os.environ["RUNNER_TEMP"])/"catalogue"
+          r=json.loads((out/"update-report.json").read_text())
+          marker=Path(".catalogue-approvals/edqm.json")
+          approved=False
+          if r["eligible"] and marker.exists():
+              try: approved=json.loads(marker.read_text())==json.loads((out/"approval.json").read_text())
+              except (ValueError,OSError): pass
+          with open(os.environ["GITHUB_OUTPUT"], "a") as f:
+              for k,v in {"eligible":r["eligible"],"changed":bool(r["changed"]),"approved":approved}.items():
+                  f.write(f"{k}={str(v).lower()}\n")
+          s=r["sources"][0]
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as f:
+              f.write(f"## EDQM incremental RSS catalogue\n\n- Source: {s['source']}\n- Existing: {s['existing']}\n- Found: {s['found']}\n- Status: {s['status']}\n- Approved for nightly publication: {approved}\n- Validated changes: {r['changed']}\n")
+              if not r["eligible"]:
+                  f.write("\n**Publication blocked. Inspect the report.**\n")
+              elif not approved:
+                  f.write("\n**Preview only until a successful manual publish approves this adapter.**\n")
+          PY
+      - uses: actions/upload-artifact@v6
+        with:
+          name: edqm-catalogue-extraction
+          path: ${{ runner.temp }}/catalogue/
+          retention-days: 14
+          if-no-files-found: error
+      - name: Reject an unvalidated catalogue
+        if: steps.prepare.outputs.eligible != 'true'
+        run: |
+          echo "::error::No official EDQM RSS feed validated. See update-report.json. No database update."
+          exit 1
+  publish:
+    needs: extract
+    if: needs.extract.outputs.eligible == 'true' && ((github.event_name == 'workflow_dispatch' && inputs.publish == true) || (github.event_name == 'schedule' && needs.extract.outputs.approved == 'true' && needs.extract.outputs.changed == 'true'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Check publication credential
+        env:
+          FDA_UPDATE_TOKEN: ${{ secrets.FDA_UPDATE_TOKEN }}
+        run: |
+          test -n "$FDA_UPDATE_TOKEN" || { echo "::error::Configure FDA_UPDATE_TOKEN with Contents read/write"; exit 1; }
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ needs.extract.outputs.base_sha }}
+          token: ${{ secrets.FDA_UPDATE_TOKEN }}
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: python -m pip install 'lxml>=5,<7'
+      - uses: actions/download-artifact@v7
+        with:
+          name: edqm-catalogue-extraction
+          path: ${{ runner.temp }}/catalogue
+      - name: Reconcile validated EDQM snapshot against latest main and publish
+        env:
+          MANUAL_APPROVAL: ${{ github.event_name == 'workflow_dispatch' && inputs.publish == true }}
+        run: |
+          set -euo pipefail
+          artifact="$RUNNER_TEMP/catalogue"
+          python automation/EDQM.py --output "$artifact" --verify-only
+
+          # Preserve the validated source rows and original base state, not
+          # the old complete database. Use them for every publish attempt.
+          python - <<'PY'
+          import hashlib, json, os, sqlite3
+          from pathlib import Path
+          from contextlib import closing
+          from automation import EDQM as g
+          out=Path(os.environ['RUNNER_TEMP'])/'catalogue'
+          approval=json.loads((out/'approval.json').read_text())
+          report=json.loads((out/'update-report.json').read_text())
+          adapter=hashlib.sha256(Path('automation/EDQM.py').read_bytes()).hexdigest()
+          assert approval=={'source':g.SOURCE,'adapter_id':adapter}, 'Adapter/approval mismatch'
+          assert report['eligible'] is True and report['adapter_id']==adapter, 'Unvalidated artifact'
+          s=report['sources'][0]
+          assert s['source']==g.SOURCE and s['status']=='validated', 'Invalid source report'
+          def rows(path):
+              with closing(sqlite3.connect(path.resolve().as_uri()+'?mode=ro',uri=True)) as db:
+                  return sorted([list(r) for r in db.execute('SELECT acronym,designation,title,abstract,link,source FROM standards WHERE source=?',(g.SOURCE,))],key=lambda r:json.dumps(r,ensure_ascii=False))
+          old=rows(Path('public.sqlite3'))
+          new=rows(out/'public.sqlite3')
+          assert len(old)==s['existing'] and len(new)==s['final_count'], 'Snapshot count mismatch'
+          assert len(new)==len(old)+s['new']-s['removed'], 'Source count mismatch'
+          (out/'publish-snapshot.json').write_text(json.dumps({'base':old,'new':new,'approval':approval},ensure_ascii=False),encoding='utf-8')
+          PY
+
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+
+          for attempt in 1 2 3 4; do
+            # Start from whatever main contains at this moment. No force push,
+            # binary merge, or rebase of the stale generated database.
+            git fetch --no-tags origin refs/heads/main
+            git checkout --detach FETCH_HEAD
+            base=$(git rev-parse HEAD)
+            export RECONCILE_OUT="$RUNNER_TEMP/edqm-reconcile-$attempt"
+            mkdir -p "$RECONCILE_OUT"
+            python - <<'PY'
+          import hashlib,json,os,sqlite3
+          from pathlib import Path
+          from contextlib import closing
+          from automation import EDQM as g
+          root=Path(os.environ['RUNNER_TEMP'])/'catalogue'
+          snap=json.loads((root/'publish-snapshot.json').read_text())
+          approval=snap['approval']
+          current_hash=hashlib.sha256(Path('automation/EDQM.py').read_bytes()).hexdigest()
+          if approval!={'source':g.SOURCE,'adapter_id':current_hash}:
+              raise SystemExit('EDQM adapter changed on main; run the current workflow again.')
+          marker=Path('.catalogue-approvals/edqm.json')
+          if os.environ['MANUAL_APPROVAL']!='true':
+              if not marker.exists() or json.loads(marker.read_text())!=approval:
+                  raise SystemExit('Nightly EDQM approval changed on main; manual approval required.')
+          with closing(sqlite3.connect(Path('public.sqlite3').resolve().as_uri()+'?mode=ro',uri=True)) as db:
+              current=sorted([list(r) for r in db.execute('SELECT acronym,designation,title,abstract,link,source FROM standards WHERE source=?',(g.SOURCE,))],key=lambda r:json.dumps(r,ensure_ascii=False))
+          if current!=snap['base'] and current!=snap['new']:
+              raise SystemExit('EDQM itself changed since extraction; refusing to overwrite newer EDQM records. Rerun.')
+          out=Path(os.environ['RECONCILE_OUT'])
+          scopes=json.loads((root/'edqm-snapshot.json').read_text())
+          changed,stats=g.prepare(Path('public.sqlite3'),out,scopes)
+          g.verify(out)
+          (out/'publish-result.json').write_text(json.dumps({'changed':changed,**stats}),encoding='utf-8')
+          print('Reconciled against latest main:',stats,flush=True)
+          PY
+            changed=$(python -c 'import json,os,pathlib; print(json.loads((pathlib.Path(os.environ["RECONCILE_OUT"])/"publish-result.json").read_text())["changed"])')
+            if [ "$changed" -gt 0 ]; then
+              cp "$RECONCILE_OUT/public.sqlite3" public.sqlite3
+              cp "$RECONCILE_OUT/search-index.json.gz" search-index.json.gz
+              git add -- public.sqlite3 search-index.json.gz
+            fi
+            if [ "$MANUAL_APPROVAL" = "true" ]; then
+              mkdir -p .catalogue-approvals
+              cp "$artifact/approval.json" .catalogue-approvals/edqm.json
+              git add -- .catalogue-approvals/edqm.json
+            fi
+            if git diff --cached --quiet; then
+              echo "Latest main already has validated EDQM and approval."
+              exit 0
+            fi
+            git commit -m 'Automated EDQM catalogue update/approval'
+            if git push origin HEAD:refs/heads/main; then
+              exit 0
+            fi
+            # Retry only if the remote really advanced; permission failures
+            # and other errors do not merit repeating the same push.
+            git fetch --no-tags origin refs/heads/main
+            remote=$(git rev-parse FETCH_HEAD)
+            if [ "$remote" = "$base" ]; then
+              echo "::error::Push failed without a concurrent update; check permissions or branch protection."
+              exit 1
+            fi
+            echo "main advanced during publication (attempt $attempt/4); rebuilding against latest main."
+            sleep $((attempt*5))
+          done
+          echo "::error::main kept changing; EDQM publication did not finish. Existing database retained."
+          exit 1
+
+
+
+
