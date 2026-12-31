@@ -14,7 +14,7 @@ from lxml import html
 NAME = 'MTE'
 SOURCE = 'Guidance_MTE.csv'
 CATALOGUE = 'https://www.medtecheurope.org/resource-library/'
-BUILTIN = 'mte-library-v1'
+BUILTIN = 'mte-library-v2'
 AGENT = 'StandardsSelectorCatalogueMonitor'
 MAX_BYTES = 8_000_000
 HOSTS = {'medtecheurope.org', 'www.medtecheurope.org'}
@@ -119,7 +119,7 @@ def extract(result,max_pages,html_dir=None):
             rate=robot.request_rate(AGENT) or robot.request_rate('*')
             if rate and rate.requests: delay=max(delay,rate.seconds/rate.requests)
             if delay>60: raise ValueError('robots.txt requests a longer delay than supported; review manually')
-        requested=max_pages; advertised=None
+        requested=max_pages; advertised=None; truncated=False
         for n in range(1,requested+1):
             if advertised is not None and n>advertised: break
             url=listing_url(n); status=dict(page=n,url=url); statuses.append(status)
@@ -127,7 +127,17 @@ def extract(result,max_pages,html_dir=None):
                 if html_dir is None:
                     if not robot.can_fetch(AGENT,url): raise ValueError('robots.txt disallows this listing')
                     time.sleep(delay)
-                    raw,http_status=fetch(session,url)
+                    try:
+                        raw,http_status=fetch(session,url)
+                    except (requests.RequestException, ValueError) as exc:
+                        # Never follow an unsafe redirect. A failed later fetch
+                        # does not invalidate a contiguous, already validated prefix.
+                        if not docs:
+                            raise
+                        status.update(status='blocked; stopped',error=str(exc))
+                        result['stop_reason']=f'Page {n}: {exc}'
+                        truncated=True
+                        break
                     status['http_status']=http_status
                 else:
                     f=html_dir/f'page-{n}.html'
@@ -146,7 +156,11 @@ def extract(result,max_pages,html_dir=None):
                 status.update(status='blocked',error=str(exc)); raise
     if not docs: raise ValueError('No selected industry publications: check filters and page layout')
     result.update(found=len(docs),cards_seen=len(all_seen),pages_scanned=len(statuses),
-                  pages_advertised=advertised,pages_requested=max_pages,excluded=len(all_seen)-len(docs))
+                  pages_validated=sum(p['status']=='validated' for p in statuses),
+                  pages_advertised=advertised,pages_requested=max_pages,excluded=len(all_seen)-len(docs),
+                  retrieval_truncated=truncated)
+    if truncated:
+        result['coverage']='partial; validated prefix only; later page unavailable; no completeness claim'
     return list(docs.values())
 def prepare(dbpath,out,candidates,result):
     changes=[]; updates={}; additions=0
@@ -172,7 +186,8 @@ def prepare(dbpath,out,candidates,result):
         (out/'search-index.json.gz').write_bytes(gzip.compress(json.dumps(payload(db),ensure_ascii=False,separators=(',',':')).encode(),mtime=0))
     verify(out)
     (out/'catalogue-changes.json').write_text(json.dumps(changes,ensure_ascii=False,indent=2))
-    result.update(new=additions,updated=len(updates),removed=0,unchanged=len(old)-len(updates),status='validated')
+    result.update(new=additions,updated=len(updates),removed=0,unchanged=len(old)-len(updates),
+                  status=('validated; partial retrieval' if result.get('retrieval_truncated') else 'validated'))
     return len(changes)
 
 def payload(db):
