@@ -1,6 +1,6 @@
 """Independent IPEC updater; approval-gated publication."""
 from contextlib import closing
-import argparse, datetime as dt, gzip, hashlib, json, os, re, sqlite3, time
+import argparse, datetime as dt, gzip, hashlib, json, os, re, sqlite3, time, subprocess, tempfile
 from pathlib import Path
 from urllib.parse import urljoin, urlsplit, urlunsplit
 from urllib.request import Request, urlopen, build_opener, HTTPRedirectHandler
@@ -10,7 +10,7 @@ NAME = 'IPEC'
 SOURCE = 'Guidance_IPEC.csv'
 CATALOGUE = 'https://www.ipec-europe.org/guidelines.html'
 LINK_PATTERN = '/articles/|/uploads/|\\.pdf'
-BUILTIN = 'public-guidelines-additive-v1'
+BUILTIN = 'public-guidelines-additive-v2'
 
 EXCLUDE = re.compile(r"\b(?:withdrawn|superseded|obsolete|archived|draft|consultation|concept paper)\b", re.I)
 
@@ -21,19 +21,65 @@ def norm(url):
     p = urlsplit(url)
     return urlunsplit((p.scheme.lower(), p.netloc.lower(), p.path.rstrip("/"), p.query, ""))
 
-def fetch(url):
-    for attempt in range(3):
-        try:
-            req = Request(url, headers={"User-Agent":"StandardsSelector-CatalogueMonitor/1.0", "Accept":"text/html,application/xhtml+xml"})
-            with urlopen(req, timeout=25) as r:
-                if "html" not in r.headers.get("Content-Type", "").lower():
-                    raise ValueError("Expected HTML catalogue, not document content")
-                content = r.read(12_000_001)
-                if len(content)>12_000_000: raise ValueError("Catalogue too large")
-                return html.fromstring(content), r.geturl()
-        except Exception:
-            if attempt == 2: raise
-            time.sleep(2**attempt)
+def fetch(url, diagnostics=None):
+    import requests
+    diagnostics = diagnostics if diagnostics is not None else []
+    headers = {"User-Agent": "StandardsSelector-CatalogueMonitor/2.0",
+               "Accept": "text/html,application/xhtml+xml",
+               "Accept-Language": "en", "Cache-Control": "no-cache"}
+    def validate(content, final, content_type, status):
+        if status != 200: raise ValueError(f"HTTP {status}")
+        if urlsplit(final).scheme != "https" or urlsplit(final).hostname not in ("www.ipec-europe.org", "ipec-europe.org"):
+            raise ValueError("Unexpected catalogue destination")
+        if "html" not in content_type.lower(): raise ValueError("Expected HTML catalogue")
+        if not content or len(content)>12_000_000: raise ValueError("Empty or oversized catalogue")
+        return html.fromstring(content), final
+    for method in ("requests", "curl"):
+        for attempt in range(1, 4):
+            entry = {"method": method, "attempt": attempt}
+            diagnostics.append(entry)
+            start = time.monotonic()
+            try:
+                if method == "requests":
+                    with requests.get(url, headers=headers, timeout=(10, 25), stream=True) as r:
+                        status = r.status_code
+                        entry["http_status"] = status
+                        if status in (401, 403, 429, 451):
+                            raise PermissionError(f"HTTP {status}; access restricted or rate limited")
+                        r.raise_for_status()
+                        content = bytearray()
+                        for chunk in r.iter_content(65536):
+                            content.extend(chunk)
+                            if len(content)>12_000_000: raise ValueError("Catalogue too large")
+                        result = validate(bytes(content), r.url, r.headers.get("Content-Type", ""), status)
+                else:
+                    with tempfile.TemporaryDirectory() as tmp:
+                        target = Path(tmp)/"catalogue.html"
+                        cmd = ["curl", "--silent", "--show-error", "--location", "--max-redirs", "5",
+                               "--proto", "=https", "--proto-redir", "=https", "--connect-timeout", "10",
+                               "--max-time", "40", "--max-filesize", "12000000", "--compressed",
+                               "--output", str(target), "--write-out", "%{http_code}\n%{content_type}\n%{url_effective}"]
+                        for key, value in headers.items(): cmd.extend(["--header", f"{key}: {value}"])
+                        proc = subprocess.run(cmd+[url], capture_output=True, text=True, timeout=45)
+                        entry["curl_exit"] = proc.returncode
+                        parts = proc.stdout.splitlines()
+                        if parts and parts[0].isdigit():
+                            status = int(parts[0]); entry["http_status"] = status
+                            if status in (401,403,429,451): raise PermissionError(f"HTTP {status}; access restricted or rate limited")
+                        if proc.returncode: raise OSError(proc.stderr.strip()[:500] or "curl failed")
+                        status, ctype, final = parts
+                        result = validate(target.read_bytes(), final, ctype, int(status))
+                entry["outcome"] = "success"
+                return result
+            except PermissionError as exc:
+                entry["error"] = str(exc)
+                raise
+            except Exception as exc:
+                entry["error"] = f"{type(exc).__name__}: {exc}"[:500]
+                if attempt < 3: time.sleep(2**attempt)
+            finally:
+                entry["elapsed_seconds"] = round(time.monotonic()-start, 2)
+    raise ValueError("Catalogue retrieval failed with requests and curl; inspect retrieval_attempts")
 
 def links(tree, base, pattern):
     output={}
@@ -175,7 +221,7 @@ def parse_public(tree, base):
     return found
 
 def extract_builtin(old, result):
-    tree, base = fetch(CATALOGUE)
+    tree, base = fetch(CATALOGUE, result.setdefault("retrieval_attempts", []))
     candidates = parse_public(tree, base)
     result['candidates'] = candidates
     result['found'] = len(candidates)
