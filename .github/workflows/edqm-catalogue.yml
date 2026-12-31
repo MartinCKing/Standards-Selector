@@ -10,6 +10,8 @@ on:
     branches: [main]
     paths:
       - 'references/edqm/*.xml'
+      - 'cep.xml'
+      - 'pheur.xml'
 
 permissions:
   contents: read
@@ -126,7 +128,7 @@ jobs:
           new=rows(out/'public.sqlite3')
           assert len(old)==s['existing'] and len(new)==s['final_count'], 'Snapshot count mismatch'
           assert len(new)==len(old)+s['new']-s['removed'], 'Source count mismatch'
-          refs={str(p):hashlib.sha256(p.read_bytes()).hexdigest() for p in Path('references/edqm').glob('*.xml')}
+          refs={str(p):hashlib.sha256(p.read_bytes()).hexdigest() for p in g.reference_files(Path('references/edqm'))}
           (out/'publish-snapshot.json').write_text(json.dumps({'base':old,'new':new,'approval':approval,'references':refs},ensure_ascii=False),encoding='utf-8')
           PY
 
@@ -149,7 +151,7 @@ jobs:
           root=Path(os.environ['RUNNER_TEMP'])/'catalogue'
           snap=json.loads((root/'publish-snapshot.json').read_text())
           approval=snap['approval']
-          refs={str(p):hashlib.sha256(p.read_bytes()).hexdigest() for p in Path('references/edqm').glob('*.xml')}
+          refs={str(p):hashlib.sha256(p.read_bytes()).hexdigest() for p in g.reference_files(Path('references/edqm'))}
           if refs!=snap['references']:raise SystemExit('EDQM references changed since extraction; rerun with current files.')
           current_hash=hashlib.sha256(Path('automation/EDQM.py').read_bytes()).hexdigest()
           if approval!={'source':g.SOURCE,'adapter_id':current_hash}:
