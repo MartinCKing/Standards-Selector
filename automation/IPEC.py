@@ -10,7 +10,7 @@ NAME = 'IPEC'
 SOURCE = 'Guidance_IPEC.csv'
 CATALOGUE = 'https://www.ipec-europe.org/guidelines.html'
 LINK_PATTERN = '/articles/|/uploads/|\\.pdf'
-BUILTIN = 'not-configured'
+BUILTIN = 'public-guidelines-additive-v1'
 
 EXCLUDE = re.compile(r"\b(?:withdrawn|superseded|obsolete|archived|draft|consultation|concept paper)\b", re.I)
 
@@ -116,6 +116,85 @@ def parse_feed(data):
     if not active: raise ValueError("No current records in feed")
     return active,inactive
 
+
+# Public catalogue is a discovery source, not a complete current-status feed.
+# Never delete or overwrite legacy metadata using this source.
+RESOURCE = re.compile(r"^/ajax_calls/request-resource\.php$")
+VERSION = re.compile(r"\bVersion\s*:\s*(\d+(?:\.\d+)*)\b", re.I)
+FIRST = re.compile(r"\bFirst publication date\s*:\s*(\d{4})\b", re.I)
+
+def title_key(value):
+    return re.sub(r"[^\w]+", " ", value.casefold()).strip()
+
+def resource_url(value, base):
+    url = urljoin(base, value)
+    p = urlsplit(url)
+    if (p.scheme == 'https' and p.netloc.lower() == 'www.ipec-europe.org'
+            and RESOURCE.fullmatch(p.path) and re.fullmatch(r'id=\d+', p.query)):
+        return norm(url)
+    return None
+
+def parse_public(tree, base):
+    if urlsplit(base).hostname != 'www.ipec-europe.org':
+        raise ValueError('Unexpected public catalogue host')
+    headings = tree.xpath('//h1 | //h2 | //h3 | //h4 | //h5 | //h6')
+    found = []
+    for heading in headings:
+        anchors = [(a, resource_url(a.get('href'), base)) for a in heading.xpath('.//a[@href]')]
+        anchors = [(a, u) for a, u in anchors if u]
+        if not anchors:
+            continue
+        if len(anchors) != 1:
+            raise ValueError('Ambiguous resource heading')
+        a, url = anchors[0]
+        title = clean(a.text_content())
+        # Find the smallest enclosing card with exactly one resource heading.
+        context = None
+        for parent in heading.iterancestors():
+            resource_headings = [h for h in parent.xpath('.//h1 | .//h2 | .//h3 | .//h4 | .//h5 | .//h6')
+                if any(resource_url(x.get('href'), base) for x in h.xpath('.//a[@href]'))]
+            if len(resource_headings) != 1:
+                break
+            body = clean(" ".join(parent.itertext()))
+            if VERSION.search(body) and FIRST.search(body):
+                context = body
+        if not context or not title:
+            raise ValueError('Resource heading missing catalogue metadata: ' + title)
+        versions = VERSION.findall(context)
+        first = FIRST.findall(context)
+        if len(versions) != 1 or len(first) != 1:
+            raise ValueError('Ambiguous version metadata: ' + title)
+        # No claim that member-only, ToC or superseded items are current.
+        review = bool(EXCLUDE.search(context) or re.search(
+            r'new version|general availability|table of contents|\bToC\b|members only|IPEC Europe Members',
+            context, re.I))
+        found.append(dict(title=title, link=url, version=versions[0],
+                          first_publication=first[0], review=review))
+    if len(found) < 15 or len({r['link'] for r in found}) != len(found):
+        raise ValueError('Public catalogue unexpectedly small or contains duplicate resources')
+    return found
+
+def extract_builtin(old, result):
+    tree, base = fetch(CATALOGUE)
+    candidates = parse_public(tree, base)
+    result['candidates'] = candidates
+    result['found'] = len(candidates)
+    rows = [tuple(r[1:]) for r in old]
+    links_seen = {norm(r[4]) for r in rows}
+    titles_seen = {title_key(r[2]) for r in rows}
+    for c in candidates:
+        if c['review']:
+            c['decision'] = 'manual review: access or status ambiguity'
+        elif c['link'] in links_seen or title_key(c['title']) in titles_seen:
+            c['decision'] = 'existing match: retain metadata; review revision manually'
+        else:
+            c['decision'] = 'proposed addition: public catalogue listing'
+            rows.append((NAME, 'Version ' + c['version'], c['title'], '', c['link'], SOURCE))
+            links_seen.add(c['link'])
+            titles_seen.add(title_key(c['title']))
+    result['coverage'] = 'public guidelines only; additive; no current-status certification'
+    return rows, set(), False
+
 def payload(db):
     stamp=db.execute("SELECT value FROM metadata WHERE key='exported_utc'").fetchone()[0]
     return {"format":1,"exported":stamp,"rows":[list(r) for r in db.execute("SELECT id,acronym,designation,title,'',link,source FROM standards ORDER BY id")]}
@@ -199,7 +278,7 @@ def main():
         if feed:
             rows,inactive=parse_feed(feed_json(feed)); match_designation=False
         elif BUILTIN!="not-configured":
-            rows,inactive,match_designation=extract_builtin(old)
+            rows,inactive,match_designation=extract_builtin(old, result)
         else:
             # Landing-page discovery is never proof of complete and current coverage.
             try:
@@ -210,8 +289,10 @@ def main():
             except Exception as exc:
                 result["monitor_error"]=type(exc).__name__
             raise ValueError("Complete authorized current-status feed not configured; no database changes")
-        result["found"]=len(rows)
+        if feed: result["found"]=len(rows)
         changed,counts=prepare(args.db,args.output,old,rows,inactive,match_designation)
+        if not feed and (counts["removed"] or counts["updated"]):
+            raise ValueError("Public adapter attempted a non-additive change")
         result.update(counts,status="validated")
         report.update(eligible=True,changed=changed)
         (args.output/"approval.json").write_text(json.dumps({"source":SOURCE,"adapter_id":identity},sort_keys=True)+"\n",encoding="utf-8")
