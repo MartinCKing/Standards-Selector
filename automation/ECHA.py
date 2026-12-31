@@ -1,225 +1,149 @@
-"""ECHA: monitor the five public English current-guidance catalogue tabs."""
+"""Incremental ECHA guidance monitor via the EU Publications Office CELLAR public API."""
 import argparse, datetime as dt, gzip, hashlib, json, re, sqlite3, time
 from contextlib import closing
 from pathlib import Path
-from urllib.parse import urljoin,urlsplit,urlunsplit,parse_qsl,urlencode
-from lxml import html
+from urllib.parse import urlencode, urlsplit
+from urllib.request import Request, urlopen
+from urllib.error import HTTPError
 
 NAME='ECHA'
 SOURCE='Guidance_ECHA.csv'
-CATALOGUE='https://echa.europa.eu/en/guidance-documents'
-ROOT='https://echa.europa.eu'
-PAGES={'REACH':'guidance-on-reach','CLP':'guidance-on-clp','BPR':'guidance-on-biocides-legislation','PIC':'guidance-on-pic','DWD':'guidance-on-dwd'}
-# Counts observed in the official English UI on 30 December 2026.
-MINIMUM={'REACH':21,'CLP':6,'BPR':16,'PIC':1,'DWD':5}
+ENDPOINT='https://publications.europa.eu/webapi/rdf/sparql'
+CATALOGUE='https://op.europa.eu/en/web/eu-vocabularies/cellar'
+MARKER='ECHA CELLAR publication metadata: '
 FIELDS='id,acronym,designation,title,abstract,link,source'
-MARKER='ECHA current guidance catalogue: '
-CLS=lambda n: 'contains(concat(" ",normalize-space(@class)," ")," '+n+' ")'
-OFFICIAL={'echa.europa.eu','www.echa.europa.eu'}
-EXTERNAL={'efsa.onlinelibrary.wiley.com','data.jrc.ec.europa.eu','www.efsa.europa.eu','efsa.europa.eu','doi.org'}
-STOP=re.compile(r'(?:this\s+(?:guidance\s+)?document\s+has\s+been\s+(?:withdrawn|made obsolete|superseded)|this\s+guidance\s+has\s+been\s+(?:withdrawn|superseded)|^\s*(?:withdrawn|obsolete|superseded|draft)\b)', re.I)
-GENERIC=re.compile(r'^(?:download\s+(?:the\s+)?(?:full\s+)?(?:pdf\s+)?(?:guidance\s+)?(?:document)?|download guidance|link to the guidance)(?:\s*\[pdf\])?$',re.I)
+START='2023-01-01' # Incremental monitoring, not a historical catalogue replacement.
+LIMIT=500
+WORK=re.compile(r'^http://publications\.europa\.eu/resource/cellar/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$',re.I)
+INACTIVE=re.compile(r'\b(?:draft|withdrawn|superseded|obsolete|retracted|archived)\b',re.I)
+PREFIX='PREFIX cdm: <http://publications.europa.eu/ontology/cdm#>'
+BASE="""?w cdm:work_authored_by_agent <http://publications.europa.eu/resource/authority/corporate-body/ECHA>;
+    cdm:work_has_resource-type <http://publications.europa.eu/resource/authority/resource-type/PUB_GEN>;
+    cdm:work_date_document ?date .
+    ?e cdm:expression_belongs_to_work ?w;
+    cdm:expression_uses_language <http://publications.europa.eu/resource/authority/language/ENG>;
+    cdm:expression_title ?title .
+    FILTER(REGEX(STR(?title), "guidance|guidelines?", "i"))"""
+CURRENT_QUERY=PREFIX+' SELECT DISTINCT ?w ?title ?date WHERE { '+BASE+' FILTER NOT EXISTS { ?new cdm:work_is_logical_successor_of_work ?w } } ORDER BY DESC(?date) ?w ?title LIMIT '+str(LIMIT)
+SUPERSEDED_QUERY=PREFIX+' SELECT DISTINCT ?w ?title ?date ?new WHERE { '+BASE+' ?new cdm:work_is_logical_successor_of_work ?w . } ORDER BY ?w ?new ?title LIMIT '+str(LIMIT)
 
-def clean(v): return ' '.join((v or '').split())
-def dump(p,v): p.write_text(json.dumps(v,ensure_ascii=False,indent=2),encoding='utf-8')
-def official(u):
-    p=urlsplit(u)
-    return p.scheme=='https' and p.hostname in OFFICIAL and not p.username and not p.password and p.port in (None,443)
-def norm(u):
-    p=urlsplit(u)
-    return urlunsplit((p.scheme,p.netloc,p.path.rstrip('/'),urlencode([(k,v) for k,v in parse_qsl(p.query) if k!='t']),''))
-def linked_document(u, label):
-    p=urlsplit(u); path=p.path
-    if p.scheme!='https' or p.username or p.password or p.port not in (None,443): return False
-    if p.hostname in OFFICIAL:
-        if '/documents/' in path:
-            # English primary links have meaningful anchor text; translations
-            # in the catalogue are empty flag links or have language suffixes.
-            if not label: return False
-            if re.search(r'_(?:bg|cs|da|de|el|es|et|fi|fr|hr|hu|it|lt|lv|mt|nl|pl|pt|ro|sk|sl|sv)(?:\.|/|$)',path,re.I): return False
-            return bool(re.search(r'\.(?:pdf|xlsx|docx)(?:/|$)',path,re.I) or re.search(r'/documents/d/guest/[^/]+_en/?$',path,re.I))
-        return path.rstrip('/')=='/guidance-documents/guidance-on-information-requirements-and-chemical-safety-assessment' and label.lower()=='more'
-    return p.hostname in EXTERNAL and bool(re.search(r'guidance|supporting publication|full PDF document from the Joint Research Centre catalogue',label,re.I))
+def dump(path,value): path.write_text(json.dumps(value,ensure_ascii=False,indent=2),encoding='utf-8')
+def clean(s): return ' '.join((s or '').split())
+def titlekey(s): return re.sub(r'[^\w]+',' ',clean(s).casefold()).strip()
+def urlkey(s): return (s or '').strip().rstrip('/')
+def workid(uri):
+    m=WORK.fullmatch(uri)
+    if not m: raise ValueError('Unexpected CELLAR work URI: '+uri)
+    return m.group(1).lower()
+def link(w): return 'https://op.europa.eu/en/publication-detail/-/publication/'+w+'/language-en'
+def fetch(query):
+    url=ENDPOINT+'?'+urlencode({'query':query,'format':'application/sparql-results+json'})
+    req=Request(url,headers={'Accept':'application/sparql-results+json','User-Agent':'Standards-Selector ECHA catalogue metadata monitor'})
+    try:
+        with urlopen(req,timeout=120) as response:
+            if urlsplit(response.geturl()).hostname!='publications.europa.eu': raise ValueError('Unexpected CELLAR redirect')
+            raw=response.read(8_000_001)
+            if len(raw)>8_000_000: raise ValueError('CELLAR result too large')
+    except HTTPError as exc:
+        raise ValueError(f'CELLAR HTTP {exc.code}; Retry-After={exc.headers.get("Retry-After","not specified")}; stopping') from exc
+    return json.loads(raw)
 
-def section(a):
-    dd=a.xpath('ancestor::dd[1]')
-    if not dd: return ''
-    prev=dd[0].xpath('preceding-sibling::*[1][self::dt]')
-    return clean(prev[0].text_content()) if prev else ''
+def parse(payload,retired=False):
+    fields={'w','title','date'}|({'new'} if retired else set())
+    if not isinstance(payload,dict) or not fields.issubset(set(payload.get('head',{}).get('vars',[]))):
+        raise ValueError('Unexpected SPARQL result schema')
+    bindings=payload.get('results',{}).get('bindings')
+    if not isinstance(bindings,list) or len(bindings)>=LIMIT: raise ValueError('Incomplete or truncated CELLAR response')
+    items={}
+    for row in bindings:
+        w=workid(row['w']['value']); title=clean(row['title']['value']); date=row['date']['value']
+        if row['w']['type']!='uri' or not title or not re.search(r'guidance|guidelines?',title,re.I): raise ValueError('Invalid publication metadata')
+        if not re.fullmatch(r'\d{4}-\d{2}-\d{2}',date): raise ValueError('Invalid publication date: '+date)
+        dt.date.fromisoformat(date)
+        if retired:
+            successor=row['new']['value']
+            if row['new']['type']!='uri' or not successor.startswith('http://publications.europa.eu/resource/') or successor==row['w']['value']:
+                raise ValueError('Invalid succession relation')
+        item=items.setdefault(w,{'id':w,'title':title,'date':date,'link':link(w),'successors':[]})
+        if item['title']!=title or item['date']!=date: raise ValueError('Conflicting English metadata for '+w)
+        if retired and successor not in item['successors']: item['successors'].append(successor)
+    return items
 
-def extract_card(cat, title, pid, inner, base):
-    body=clean(inner.text_content())
-    if STOP.search(body) or STOP.search(title): return [],'withdrawn/obsolete/draft'
-    if cat=='BPR' and 'bpr-guidance-vol-' in pid and re.match(r'^Parts?\s',title,re.I):
-        m=re.search(r'bpr-guidance-vol-(i{1,3}|iv|v)(?:-|$)',pid)
-        if m: title='BPR Volume '+m[1].upper()+' – '+title
-    result=[]
-    for a in inner.xpath('.//a[@href]'):
-        label=clean(a.text_content())
-        u=urljoin(base,a.get('href').strip())
-        if not linked_document(u,label): continue
-        if re.search(r'\b(?:superseded|obsolete|withdrawn|draft)\b',label,re.I): continue
-        sec=section(a)
-        # Shared introductory PDF is one publication, not one per volume.
-        if label.lower()=='download introduction to guidance':
-            name='Introduction to BPR guidance – information requirements (Part A)'
-        elif label.lower()=='more':
-            name=title
-        elif GENERIC.fullmatch(label) or label.lower().startswith('download full pdf document') or label.lower().startswith('download the full pdf document from'):
-            name=title
-            if sec and re.search(r'nutshell|appendix|annex|part\s+[a-z0-9]',sec,re.I): name+=' – '+sec
-        elif label.lower() in ('download guidance document from efsa website','link to the guidance'):
-            name=title
-        else:
-            name=title+' – '+label
-        date=''
-        # Only a date adjacent to the actual link, not from another document.
-        adjacent=clean(a.tail)
-        m=re.search(r'\((\d{1,2}/\d{1,2}/\d{4}|\d{1,2}/\d{4}|\d{4})\)',adjacent)
-        if m: date=m[1]
-        result.append({'category':cat,'panel':pid,'title':name,'link':u,'date':date})
-    if not result: raise ValueError('Unrecognised current guidance panel: '+cat+' / '+title)
-    return result,'current'
+def extract(out):
+    current=fetch(CURRENT_QUERY);dump(out/'cellar-current.json',current)
+    time.sleep(3)
+    superseded=fetch(SUPERSEDED_QUERY);dump(out/'cellar-superseded.json',superseded)
+    return validate(current,superseded,out)
 
-def parse_page(tree,cat,base):
-    path=urlsplit(base).path.rstrip('/')
-    if not official(base) or not path.endswith('/'+PAGES[cat]):
-        raise ValueError('Unexpected category URL: '+base)
-    main=tree.xpath('//main')
-    if len(main)!=1: raise ValueError('Missing ECHA main content')
-    main=main[0]
-    tabs={clean(a.text_content()) for a in main.xpath('.//a[@href]')}
-    if not set(PAGES).issubset(tabs): raise ValueError('Missing ECHA guidance tabs')
-    selected=tree.xpath('//select[@id="languageId"]/option[@selected]')
-    if selected and not clean(selected[0].text_content()).startswith('English'):
-        raise ValueError('Unexpected non-English catalogue')
-    cards=main.xpath('.//*['+CLS('echa-panel')+' and @id]')
-    parsed=[]; report=[]
-    if cat=='PIC' and not cards:
-        # PIC is rendered as a single heading and definition list, not an accordion.
-        heads=[h for h in main.xpath('.//h4') if clean(h.text_content()).startswith('Guidance for implementation of Regulation')]
-        if len(heads)!=1: raise ValueError('Missing unique PIC guidance heading')
-        dls=heads[0].xpath('following::dl[1]')
-        if not dls: raise ValueError('Missing PIC guidance definition list')
-        docs,state=extract_card(cat,clean(heads[0].text_content()),'pic-guidance',dls[0],base)
-        parsed+=docs;report.append({'id':'pic-guidance','title':clean(heads[0].text_content()),'status':state,'documents':len(docs)})
-    else:
-        if len(cards)<MINIMUM[cat]: raise ValueError(f'{cat} catalogue incomplete ({len(cards)} < {MINIMUM[cat]})')
-        seen=set()
-        for card in cards:
-            pid=card.get('id'); headings=card.xpath('.//*['+CLS('title-text')+']')
-            inner=card.xpath('.//*['+CLS('accordion-inner')+']')
-            if not pid or pid in seen or len(headings)!=1 or len(inner)!=1: raise ValueError('Unexpected or duplicate ECHA panel: '+str(pid))
-            seen.add(pid);title=clean(headings[0].text_content())
-            if not title: raise ValueError('Empty ECHA title')
-            docs,state=extract_card(cat,title,pid,inner[0],base)
-            parsed+=docs;report.append({'id':pid,'title':title,'status':state,'documents':len(docs)})
-    if len(report)<MINIMUM[cat] or not parsed: raise ValueError('Incomplete '+cat+' catalogue')
-    return parsed,report
+def validate(current,superseded,out):
+    items=parse(current); retired=parse(superseded,True)
+    if set(items)&set(retired): raise ValueError('Conflicting current and superseded results')
+    # The tested official query returned 97 rows on 2026-12-31. Block apparent truncation.
+    if len(items)<70 or not retired: raise ValueError('CELLAR result unexpectedly incomplete')
+    candidates=[]; historical=[]; excluded=[]
+    for x in items.values():
+        if INACTIVE.search(x['title']): excluded.append(x);continue
+        if x['date']<START:historical.append(x);continue
+        candidates.append(x)
+    if len(candidates)<10: raise ValueError('Too few recent guidance publications')
+    dump(out/'echa-discovery.json',{'current_without_known_successor':len(items),'recent':candidates,'historical_review_only':historical,'excluded_title_status':excluded,'superseded':list(retired.values()),'coverage':'CELLAR publication metadata only; ECHA five-tab catalogue and withdrawal status not certified'})
+    return candidates, set(retired),len(items)
 
-def consolidate(items):
-    result={}
-    for doc in items:
-        key=norm(doc['link'])
-        if key not in result: result[key]={'doc':doc,'cats':set(),'titles':set(),'dates':set()}
-        group=result[key];group['cats'].add(doc['category']);group['titles'].add(doc['title'])
-        if doc['date']:group['dates'].add(doc['date'])
-    rows=[]
-    for key,x in sorted(result.items()):
-        cats=' + '.join(c for c in PAGES if c in x['cats'])
-        title=sorted(x['titles'],key=lambda t:(len(t),t.casefold()))[0]
-        date='; '.join(sorted(x['dates']))
-        abstract=MARKER+cats+'. Official publication link.'
-        if date:abstract+=' Catalogue date: '+date+'.'
-        rows.append((NAME,cats+' | Guidance',title,abstract,x['doc']['link'],SOURCE))
-    return rows
+def managed(row): return (row[4] or '').startswith(MARKER)
+def row_for(x):
+    return (NAME,'Guidance | '+x['date'],x['title'],MARKER+'EU Publications Office; no logical successor recorded in CELLAR. Check ECHA for regulatory status.',x['link'],SOURCE)
 
-def fetch_all(out):
-    from playwright.sync_api import sync_playwright
-    items=[];completed={}
-    with sync_playwright() as pw:
-        browser=pw.chromium.launch(headless=True)
-        try:
-            context=browser.new_context(locale='en-US')
-            page=context.new_page()
-            # Only five category pages; a deliberate pause between navigations.
-            # No parallel workers, stealth, proxy switching or challenge solving.
-            for i,(cat,slug) in enumerate(PAGES.items()):
-                if i: time.sleep(30)
-                url=ROOT+'/en/guidance-documents/'+slug
-                dump(out/'echa-progress.json',{'phase':'category','category':cat,'url':url,'completed':completed})
-                print(f'ECHA {cat} ({i+1}/5): loading public guidance list',flush=True)
-                response=page.goto(url,wait_until='domcontentloaded',timeout=90000)
-                if response and response.status>=400:
-                    wait=response.headers.get('retry-after','not specified')
-                    raise ValueError(f'ECHA HTTP {response.status}; Retry-After={wait}; stopping this run')
-                try:
-                    page.wait_for_function("""n=>{const m=document.querySelector('main');if(!m)return false;return m.querySelectorAll('.echa-panel[id]').length>=n || (n===1&&[...m.querySelectorAll('h4')].some(x=>x.textContent.includes('Guidance for implementation of Regulation')))}""",arg=MINIMUM[cat],timeout=90000)
-                except Exception as exc:
-                    raise ValueError(f'{cat}: catalogue unavailable, challenge, or incomplete; stopping; page title={page.title()}') from exc
-                docs,panels=parse_page(html.fromstring(page.content()),cat,page.url)
-                completed[cat]={'panels':len(panels),'documents':len(docs),'excluded':[x for x in panels if x['status']!='current']}
-                items+=docs
-                dump(out/'echa-documents.json',items)
-                dump(out/'echa-progress.json',{'phase':'category-complete','category':cat,'completed':completed})
-                print(f'ECHA {cat}: {len(panels)} panels, {len(docs)} published document links',flush=True)
-        finally:browser.close()
-    if set(completed)!=set(PAGES): raise ValueError('Not all five official categories completed')
-    rows=consolidate(items)
-    dump(out/'echa-progress.json',{'phase':'complete','completed':completed,'unique_documents':len(rows)})
-    return rows,completed
+def prepare(dbpath,out,candidates,retired):
+    out.mkdir(parents=True,exist_ok=True)
+    changes=[];stats={'new':0,'updated':0,'removed':0,'unchanged':0,'duplicate_skipped':0}
+    with closing(sqlite3.connect(dbpath.resolve().as_uri()+'?mode=ro',uri=True)) as src, closing(sqlite3.connect(out/'public.sqlite3')) as db:
+        if src.execute('PRAGMA integrity_check').fetchall()!=[('ok',)]:raise ValueError('Input SQLite integrity failed')
+        src.backup(db)
+        before=db.execute(f'SELECT {FIELDS} FROM standards ORDER BY id').fetchall()
+        old=[r for r in before if r[6]==SOURCE]
+        protected=[r for r in before if r[6]!=SOURCE or not managed(r)]
+        # Only remove entries previously added by this adapter if an explicit successor is recorded.
+        retired_urls={link(w) for w in retired}
+        for r in old:
+            if managed(r) and r[5] in retired_urls:
+                db.execute('DELETE FROM standards WHERE id=?',(r[0],));stats['removed']+=1;changes.append({'change':'removed; successor recorded','before':list(r)})
+        active=db.execute(f'SELECT {FIELDS} FROM standards WHERE source=? ORDER BY id',(SOURCE,)).fetchall()
+        existing_links={urlkey(r[5]):r for r in active}; existing_titles={titlekey(r[3]) for r in active}
+        maxid=max([r[0] for r in before],default=0)
+        for x in sorted(candidates,key=lambda x:(x['date'],x['id'])):
+            if x['id'] in retired or x['link']!=link(x['id']) or not re.fullmatch(r'[0-9a-f-]{36}',x['id']) or x['date']<START or INACTIVE.search(x['title']):raise ValueError('Invalid candidate')
+            row=row_for(x); prev=existing_links.get(urlkey(row[4]))
+            if prev:
+                if managed(prev) and tuple(prev[1:])!=row:
+                    db.execute('UPDATE standards SET acronym=?,designation=?,title=?,abstract=?,link=?,source=? WHERE id=?',(*row,prev[0]));stats['updated']+=1;changes.append({'change':'updated','before':list(prev),'after':list(row)})
+                else:stats['duplicate_skipped']+=1
+                continue
+            if titlekey(row[2]) in existing_titles:stats['duplicate_skipped']+=1;continue
+            maxid+=1;db.execute(f'INSERT INTO standards({FIELDS}) VALUES(?,?,?,?,?,?,?)',(maxid,*row));stats['new']+=1;changes.append({'change':'new','after':list(row)})
+            existing_titles.add(titlekey(row[2]));existing_links[urlkey(row[4])]=None
+        after=db.execute(f'SELECT {FIELDS} FROM standards ORDER BY id').fetchall()
+        if [r for r in after if r[6]!=SOURCE or not managed(r)]!=protected:raise ValueError('Existing curated or other-catalogue records changed')
+        actual=[r for r in after if r[6]==SOURCE]
+        if len(actual)!=len(old)+stats['new']-stats['removed']:raise ValueError('ECHA count mismatch')
+        stats['final_count']=len(actual);stats['unchanged']=len(old)-stats['removed']-stats['updated']
+        changed=stats['new']+stats['updated']+stats['removed']
+        if changed:db.execute("INSERT OR REPLACE INTO metadata(key,value) VALUES('exported_utc',?)",(dt.datetime.now(dt.timezone.utc).isoformat(),))
+        db.commit()
+        (out/'search-index.json.gz').write_bytes(gzip.compress(json.dumps(payload(db),ensure_ascii=False,separators=(',',':')).encode(),mtime=0))
+    verify(out);dump(out/'catalogue-changes.json',changes)
+    return changed,stats
 
 def payload(db):
     stamp=db.execute("SELECT value FROM metadata WHERE key='exported_utc'").fetchone()[0]
     return {'format':1,'exported':stamp,'rows':[list(r) for r in db.execute("SELECT id,acronym,designation,title,'',link,source FROM standards ORDER BY id")]}
 def verify(out):
     for name in ('public.sqlite3','search-index.json.gz'):
-        if (out/name).stat().st_size>=95_000_000: raise ValueError('File approaching GitHub size limit')
+        if (out/name).stat().st_size>=95_000_000:raise ValueError('File approaching GitHub size limit')
     with closing(sqlite3.connect((out/'public.sqlite3').resolve().as_uri()+'?mode=ro',uri=True)) as db:
-        if db.execute('PRAGMA integrity_check').fetchall()!=[('ok',)]: raise ValueError('SQLite integrity failed')
-        data=payload(db)
+        if db.execute('PRAGMA integrity_check').fetchall()!=[('ok',)]:raise ValueError('SQLite integrity failed')
+        actual=payload(db)
     with gzip.open(out/'search-index.json.gz','rt',encoding='utf-8') as f:
-        if json.load(f)!=data: raise ValueError('Fast-load index mismatch')
-
-def prepare(dbpath,out,rows):
-    fresh={norm(r[4]):r for r in rows}
-    if len(fresh)!=len(rows) or not rows or any(r[0]!=NAME or r[5]!=SOURCE or not r[3].startswith(MARKER) for r in rows):
-        raise ValueError('Invalid current ECHA snapshot')
-    stats={'new':0,'updated':0,'removed':0,'unchanged':0};changes=[]
-    with closing(sqlite3.connect(dbpath.resolve().as_uri()+'?mode=ro',uri=True)) as src, closing(sqlite3.connect(out/'public.sqlite3')) as db:
-        if src.execute('PRAGMA integrity_check').fetchall()!=[('ok',)]: raise ValueError('Input SQLite integrity failed')
-        src.backup(db)
-        old=db.execute(f'SELECT {FIELDS} FROM standards WHERE source=? AND abstract LIKE ? ORDER BY id',(SOURCE,MARKER+'%')).fetchall()
-        leave=db.execute(f'SELECT {FIELDS} FROM standards WHERE source<>? OR abstract IS NULL OR abstract NOT LIKE ? ORDER BY id',(SOURCE,MARKER+'%')).fetchall()
-        if old and len(rows)<len(old)*.8: raise ValueError('Managed catalogue shrank by over 20%; review required')
-        # Existing regulatory landing pages, registers and tools are intentional
-        # curated resources; do not overwrite or delete them.
-        existing_urls={norm(r[5]) for r in leave if r[6]==SOURCE}
-        pending={k:r for k,r in fresh.items() if k not in existing_urls}
-        maxid=db.execute('SELECT coalesce(max(id),0) FROM standards').fetchone()[0]
-        for prev in old:
-            row=pending.pop(norm(prev[5]),None)
-            if row is None:
-                stats['removed']+=1;changes.append({'change':'removed','before':list(prev)})
-                db.execute('DELETE FROM standards WHERE id=? AND source=?',(prev[0],SOURCE))
-            elif tuple(prev[1:])==row:stats['unchanged']+=1
-            else:
-                stats['updated']+=1;changes.append({'change':'updated','before':list(prev),'after':list(row)})
-                db.execute('UPDATE standards SET acronym=?,designation=?,title=?,abstract=?,link=?,source=? WHERE id=?',(*row,prev[0]))
-        for row in pending.values():
-            maxid+=1;stats['new']+=1;changes.append({'change':'new','after':list(row)})
-            db.execute(f'INSERT INTO standards({FIELDS}) VALUES(?,?,?,?,?,?,?)',(maxid,*row))
-        if db.execute(f'SELECT {FIELDS} FROM standards WHERE source<>? OR abstract IS NULL OR abstract NOT LIKE ? ORDER BY id',(SOURCE,MARKER+'%')).fetchall()!=leave:
-            raise ValueError('Non-managed entries changed')
-        expected={v for k,v in fresh.items() if k not in existing_urls}
-        actual=set(db.execute('SELECT acronym,designation,title,abstract,link,source FROM standards WHERE source=? AND abstract LIKE ?',(SOURCE,MARKER+'%')))
-        if expected!=actual:raise ValueError('ECHA reconciliation failed')
-        changed=sum(stats[k] for k in ('new','updated','removed'))
-        if changed:db.execute("INSERT OR REPLACE INTO metadata(key,value) VALUES('exported_utc',?)",(dt.datetime.now(dt.timezone.utc).isoformat(),))
-        db.commit()
-        (out/'search-index.json.gz').write_bytes(gzip.compress(json.dumps(payload(db),ensure_ascii=False,separators=(',',':')).encode(),mtime=0))
-    verify(out);dump(out/'catalogue-changes.json',changes)
-    return changed,stats
+        if json.load(f)!=actual:raise ValueError('Fast-load index mismatch')
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)
@@ -227,18 +151,18 @@ def main():
     a=p.parse_args();out=a.output
     if a.verify_only:verify(out);return
     out.mkdir(parents=True,exist_ok=True)
-    identifier=hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
-    result={'name':NAME,'source':SOURCE,'catalogue':CATALOGUE,'mode':'official-five-english-guidance-tabs','existing':0,'found':0}
-    report={'eligible':False,'changed':0,'adapter_id':identifier,'sources':[result]}
+    adapter=hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
+    result={'name':NAME,'source':SOURCE,'catalogue':CATALOGUE,'mode':'official-cellar-incremental-guidance','existing':0,'found':0}
+    report={'eligible':False,'changed':0,'adapter_id':adapter,'sources':[result]}
     try:
         with closing(sqlite3.connect(a.db.resolve().as_uri()+'?mode=ro',uri=True)) as db:
             result['existing']=db.execute('SELECT count(*) FROM standards WHERE source=?',(SOURCE,)).fetchone()[0]
-        rows,completed=fetch_all(out);result.update(found=len(rows),categories=completed)
-        changed,stats=prepare(a.db,out,rows);result.update(stats,status='validated');report.update(eligible=True,changed=changed)
-        dump(out/'approval.json',{'source':SOURCE,'adapter_id':identifier})
+        candidates,retired,total=extract(out);result.update(found=len(candidates),cellar_current_candidates=total,superseded=len(retired))
+        changed,stats=prepare(a.db,out,candidates,retired);result.update(stats,status='validated')
+        report.update(eligible=True,changed=changed)
+        dump(out/'approval.json',{'source':SOURCE,'adapter_id':adapter})
     except Exception as exc:
         result.update(status='blocked; existing retained',error=str(exc))
-        for name in ('public.sqlite3','search-index.json.gz','approval.json'):(out/name).unlink(missing_ok=True)
+        for n in ('public.sqlite3','search-index.json.gz','approval.json'):(out/n).unlink(missing_ok=True)
     dump(out/'update-report.json',report);print(json.dumps(report,ensure_ascii=False,indent=2),flush=True)
 if __name__=='__main__':main()
-
