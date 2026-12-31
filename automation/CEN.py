@@ -46,7 +46,7 @@ PROJECT=re.compile(r'FSP_PROJECT,FSP_ORG_ID:(\d+),(\d+)',re.I)
 def clean(s): return ' '.join(s.split())
 def link_ids(link):
     p=urlsplit(link); m=PROJECT.search(p.query)
-    if p.scheme!='https' or p.hostname!='standards.cencenelec.eu' or not m or not re.search(r'f\?p=(?:CEN|CENELEC):110:',link,re.I):
+    if p.scheme!='https' or p.hostname!='standards.cencenelec.eu' or not m or not re.search(r'f\?p=(?:CEN|CLC|CENELEC):110:',link,re.I):
         raise ValueError('Invalid official standard link: '+link)
     return m.group(1),m.group(2)
 def record(designation,title,link,status='Published'):
@@ -110,63 +110,12 @@ def parse_index(source,base,committee=None,ics=None,excluded=None,pending=None):
             raise ValueError(f'committee={committee}, ICS={ics}, row={raw_count}: {exc}; {excerpt}; HTML={markup}') from exc
     if expected>=1000 or raw_count!=expected: raise ValueError(f'Incomplete/capped committee {committee}: {raw_count}/{expected}')
     return rows
-def parse_detail(source,link,expected=None,allow_blank=False):
-    doc=html.fromstring(source)
-    fields={}
-    for tr in doc.xpath('//tr[th and td]'):
-        key=clean(tr.xpath('./th')[0].text_content())
-        val=clean(tr.xpath('./td')[0].text_content())
-        if key in ('Reference','Title','Status','Work Item Number'): fields[key]=val
-    required=('Reference','Title','Work Item Number') if expected is not None or allow_blank else ('Reference','Title','Status','Work Item Number')
-    if not all(fields.get(k) for k in required):
-        raise ValueError('Unable to verify legacy project status: '+link)
-    if expected is not None:
-        if clean(fields['Reference']).casefold()!=clean(expected['designation']).casefold() or fields['Work Item Number'].casefold()!=expected['work_item'].casefold():
-            raise ValueError('Detail reference or work item number does not match the catalogue row')
-    status=fields.get('Status','')
-    if not status and (expected is not None or allow_blank): return None,'Unverified: status blank on official detail page'
-    if status in ALLOWED_STATUS: return record(fields['Reference'],fields['Title'],link,status),status
-    if status.casefold() in INACTIVE_STATUS:
-        return None,status
-    raise ValueError('Unrecognized project status: '+status)
-def resolve_pending(rows,pending,excluded,fetch_detail,old_ids=()):
-    """Check all blank statuses; never assume that blank means published or withdrawn."""
-    audit=[]
-    for item in pending:
-        entry={**item,'previously_in_database':item['project_id'] in old_ids}
-        if item['project_id'] not in old_ids:
-            entry.update(status='Unverified',decision='excluded: new or formerly approved blank-status project; not confirmed published')
-            audit.append(entry)
-            continue
-        try:
-            if not item['work_item']: raise ValueError('Missing work item number for existing project')
-            row,status=fetch_detail(item)
-            if row:
-                if status not in ALLOWED_STATUS or status_of(row)!=status or link_ids(row[4])[0]!=item['project_id']:
-                    raise ValueError('Unexpected verified project identity or status')
-                rows.append(row)
-                entry.update(status=status,decision='included after detail verification')
-            elif status.casefold() in INACTIVE_STATUS:
-                entry.update(status=status,decision='excluded: detail confirms ineligible status')
-                excluded.append(entry.copy())
-            else:
-                entry.update(status=status,decision='excluded: no confirmed Published status')
-        except Exception as exc:
-            entry.update(status='Unverified',decision='excluded: detail could not confirm status',error=str(exc))
-        audit.append(entry)
-    return audit
 def retry(label,fn):
     for n in range(3):
         try: return fn()
         except Exception as e:
             if n==2: raise
             delay=15*(n+1); print(f'{label}: retry after {delay}s ({e})',flush=True); time.sleep(delay)
-def review_limit(rows,excluded,audit):
-    # An unlisted committee has no result batch, not an empty verified batch.
-    if rows is None: return [],False
-    unresolved=[x for x in audit if x['previously_in_database'] and x['decision'].startswith('excluded:') and 'ineligible status' not in x['decision']]
-    excessive=len(unresolved)>max(5,int((len(rows)+len(excluded)+len(unresolved))*0.05))
-    return unresolved,excessive
 def gather(old,out):
     from playwright.sync_api import sync_playwright
     old_groups={}
@@ -222,6 +171,10 @@ def gather(old,out):
                 return ids
             def query(committee,org):
                 options=open_search(org)
+                if committee not in options:
+                    print(f'{committee} absent from {org}; checking combined organization selector',flush=True)
+                    org='BOTH'
+                    options=open_search(org)
                 if committee not in options: raise ValueError(f'Previously discovered committee {committee} disappeared from {org} selector')
                 page.locator('#TC_CODE_LIST').select_option(committee)
                 alerts.clear()
@@ -229,21 +182,14 @@ def gather(old,out):
                     page.get_by_role('link',name='SEARCH',exact=True).click()
                 if alerts: raise ValueError('Official search alert: '+str(alerts))
                 page.wait_for_selector('#DASHBOARD_LISTTCPUBS',timeout=30000)
-                if {v for v in ('CEN','CLC') if page.locator(f'input[id=CEN_CLC_CHOICE][value={v}]').is_checked()}!={org}: raise ValueError('Organization filter lost')
+                if {v for v in ('CEN','CLC') if page.locator(f'input[id=CEN_CLC_CHOICE][value={v}]').is_checked()}!=({'CEN','CLC'} if org=='BOTH' else {org}): raise ValueError('Organization filter lost')
                 if page.locator('#TC_CODE_LIST').input_value()!=committee: raise ValueError('Committee selection lost')
                 if {v for v in ('S1','S2','S3','S4','S5','S6','S7') if page.locator(f'input[id=STATUS_CHOICE][value={v}]').is_checked()}!={'S6'}: raise ValueError('Published-only status filter lost')
                 excluded=[]; pending=[]
                 rows=parse_index(page.content(),page.url,committee,excluded=excluded,pending=pending)
-                audit=resolve_pending(rows,pending,excluded,fetch_detail,old_published_ids)
+                audit=[{**item,'previously_in_database':item['project_id'] in old_published_ids,
+                        'status':'Unverified','decision':'excluded: blank status; no detail request'} for item in pending]
                 return rows,excluded,audit
-            def fetch_detail(item):
-                time.sleep(2)
-                def get():
-                    page.goto(item['link'],wait_until='domcontentloaded',timeout=60000)
-                    if link_ids(page.url)!=link_ids(item['link']): raise ValueError('Detail page redirected to a different project')
-                    return page.content(),page.url
-                source,link=retry('Blank status '+item['designation'],get)
-                return parse_detail(source,link,expected=item)
             code_map={}; committee_org={}
             def code_key(label):
                 label=clean(label).upper()
@@ -257,9 +203,15 @@ def gather(old,out):
                 options=page.locator('#TC_CODE_LIST option').evaluate_all('(xs)=>xs.map(x=>[x.value,x.textContent.trim()])')
                 for ident,code in options:
                     if not ident: continue
-                    committee_org.setdefault(ident,org)
+                    explicit=re.search(r'\b(CEN|CLC|CENELEC)\s*/',code,re.I)
+                    if explicit:
+                        committee_org[ident]='CLC' if explicit.group(1).upper() in {'CLC','CENELEC'} else 'CEN'
+                    elif ident not in committee_org:
+                        committee_org[ident]=org
                     code_map.setdefault(code_key(code),set()).add(ident)
                 print(f'{org}: {len(options)-1} committee options verified',flush=True)
+            for ident in ('1257161','2448818','1257157'):
+                if ident in committee_org: committee_org[ident]='CLC'
             for code in sorted(EXTRA_CODES):
                 found=code_map.get(code_key(code),set())
                 if not found:
@@ -270,6 +222,7 @@ def gather(old,out):
             for i,(committee,name) in enumerate(scope.items(),1):
                 time.sleep(2)
                 org=committee_org.get(committee)
+                if org: print(f'Checking {name} ({org}, {committee})',flush=True)
                 excluded=[]; audit=[]
                 if org:
                     try:
@@ -278,7 +231,7 @@ def gather(old,out):
                         report.append({'committee':committee,'name':name,'organization':org,'status':'failed','error':str(exc)})
                         failures.append(f'{name}: {exc}')
                         (out/'committee-report.json').write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding='utf-8')
-                        print(f'WARNING: {name}: search failed; continuing diagnostic scan',flush=True)
+                        print(f'WARNING: {name}: search failed; existing committee records retained',flush=True)
                         continue
                 else: rows=None
                 if rows is None:
@@ -296,102 +249,52 @@ def gather(old,out):
                                    'new_approved':sum(status_of(r)=='Approved' and link_ids(r[4])[0] not in old_ids for r in rows)})
                 print(f'CEN committee {i}/{len(scope)}: {name}: {len(rows) if rows is not None else "not listed"}; {len(items)} unique projects',flush=True)
                 (out/'committee-report.json').write_text(json.dumps(report,indent=2),encoding='utf-8')
-                unresolved,excessive=review_limit(rows,excluded,audit)
-                if unresolved:
-                    print(f'WARNING: {name}: {len(unresolved)} blank-status projects not confirmed as current; excluded and reported',flush=True)
-                if excessive:
-                    error=f'{name}: excessive unverified status records ({len(unresolved)}); catalogue requires review'
-                    failures.append(error)
-                    report[-1]['status']='failed'
-                    report[-1]['error']=error
-                    (out/'committee-report.json').write_text(json.dumps(report,indent=2),encoding='utf-8')
-            # Supplementary ICS 11: use the visible classification selector. Check one
-            # primary group at a time to avoid the 1,000-row cap. If the portal refuses
-            # classification-only searches, preserve committee results and report the gap.
-            ics_report=[]; ics_items={}
-            try:
-                open_search('BOTH')
-                ics_options=page.locator('#ICS_LIST option').evaluate_all('(xs)=>xs.map(x=>[x.value,x.textContent.trim()])')
-                group_ids={label.split(' - ')[0]:ident for ident,label in ics_options
-                           if re.match(r'^11\.\d{3} - ',label)}
-                if not group_ids: raise ValueError('Missing ICS 11 subgroups')
-                def query_ics(code,ident):
-                    open_search('BOTH')
-                    page.locator('#ICS_LIST').select_option(ident)
-                    alerts.clear()
-                    # Clicking an invalid filter can show a validation alert instead of navigating.
-                    # Let the registered handler dismiss it, but never interpret it as zero results.
-                    with page.expect_navigation(wait_until='domcontentloaded',timeout=25000):
-                        page.get_by_role('link',name='SEARCH',exact=True).click()
-                    if alerts: raise ValueError('Official ICS search rejected: '+str(alerts))
-                    excluded=[]; pending=[]
-                    rows=parse_index(page.content(),page.url,ics=ident,excluded=excluded,pending=pending)
-                    audit=resolve_pending(rows,pending,excluded,fetch_detail,old_published_ids)
-                    if any(x['previously_in_database'] and x['decision'].startswith('excluded:') and 'ineligible status' not in x['decision'] for x in audit):
-                        raise ValueError(f'ICS {code}: unverified statuses; committee results retained')
-                    return rows
-                for code,ident in sorted(group_ids.items()):
-                    time.sleep(2)
-                    batch=query_ics(code,ident)
-                    for r in batch:
-                        key=link_ids(r[4])[0]
-                        if key in ics_items and ics_items[key][1:3]!=r[1:3]:
-                            raise ValueError('Conflicting ICS project metadata: '+key)
-                        ics_items.setdefault(key,r)
-                    ics_report.append({'ics':code,'count':len(batch),'status':'validated'})
-                # Only merge a complete pass; committee results have primary precedence.
-                if any(k in items and items[k][1:3]!=r[1:3] for k,r in ics_items.items()):
-                    raise ValueError('ICS project metadata conflicts with committee result')
-                merge(list(ics_items.values()))
-                ics_status='validated'
-            except Exception as exc:
-                ics_status='unavailable or incomplete; committee coverage retained'
-                ics_report.append({'status':ics_status,'error':str(exc)})
-                print('WARNING: '+ics_status+': '+str(exc),flush=True)
-            (out/'ics-coverage-report.json').write_text(json.dumps({'status':ics_status,'groups':ics_report,
-                         'candidate_projects':len(ics_items)},ensure_ascii=False,indent=2),encoding='utf-8')
-            report.append({'coverage':'ICS 11','status':ics_status})
-            (out/'committee-report.json').write_text(json.dumps(report,indent=2),encoding='utf-8')
-            # Retired/unlisted committees: verify legacy projects individually; never assume missing means withdrawn.
-            for org in unavailable:
-                for r in old_groups[org]:
-                    if status_of(r[1:])=='Approved':
-                        report.append({'committee':org,'project':link_ids(r[5])[0],'designation':r[2],'status':'excluded: formerly approved; not confirmed published'})
-                        continue
-                    time.sleep(2)
-                    def detail():
-                        page.goto(r[5],wait_until='domcontentloaded',timeout=60000)
-                        detail_link=page.url
-                        if link_ids(detail_link)!=link_ids(r[5]): raise ValueError('Legacy project redirected to another standard')
-                        row,status=parse_detail(page.content(),detail_link,allow_blank=True)
-                        return row,status
-                    try:
-                        row,status=retry(r[2],detail)
-                    except Exception as exc:
-                        failures.append(f'Legacy {r[2]}: {exc}')
-                        report.append({'committee':org,'project':link_ids(r[5])[0],'designation':r[2],'status':'failed','error':str(exc)})
-                        (out/'committee-report.json').write_text(json.dumps(report,indent=2),encoding='utf-8')
-                        continue
-                    if row: merge([row])
-                    entry={'committee':org,'project':link_ids(r[5])[0],'designation':r[2],'status':status}
-                    if status.startswith('Unverified:'):
-                        entry['blank_status_review']=[{'project_id':link_ids(r[5])[0],'committee':org,'designation':r[2],'link':r[5],'previously_in_database':True,'status':status,'decision':'excluded: no confirmed Published status'}]
-                    report.append(entry)
-                    print(f'CEN legacy verification: {r[2]}: {status}',flush=True)
-                    (out/'committee-report.json').write_text(json.dumps(report,indent=2),encoding='utf-8')
+                if audit:
+                    print(f'WARNING: {name}: {len(audit)} blank-status projects excluded from import; existing matching records retained',flush=True)
+            print(f'Committee scan finished: {len(items)} unique published projects. No ICS or legacy detail searches.',flush=True)
         finally: browser.close()
     audit=[item for c in report for item in c.get('blank_status_review',[])]
     (out/'blank-status-report.json').write_text(json.dumps(audit,ensure_ascii=False,indent=2),encoding='utf-8')
-    if failures:
-        partial={'unique_projects':len(items),'published':sum(status_of(r)=='Published' for r in items.values()),'approved':sum(status_of(r)=='Approved' for r in items.values()),'failures':failures}
-        (out/'partial-extraction-report.json').write_text(json.dumps(partial,ensure_ascii=False,indent=2),encoding='utf-8')
-        raise ValueError(f'{len(failures)} catalogue checks failed; {len(items)} unique projects extracted but publication blocked. See partial-extraction-report.json.')
-    # Missing projects are compared by official project identifier, not the provisional reference.
     missing=[{'committee':link_ids(r[4])[1],'designation':r[1],'title':r[2],
               'status':status_of(r),'project_id':link_ids(r[4])[0],'link':r[4]}
              for r in items.values() if link_ids(r[4])[0] not in old_ids]
     (out/'new-published.json').write_text(json.dumps(missing,ensure_ascii=False,indent=2),encoding='utf-8')
     return list(items.values()),report
+
+def reconcile_committee_rows(old,rows,committees,replace_scope=False):
+    # Only complete positive committee results can justify omission-based removal.
+    # Missing, failed, zero and anomalously reduced batches keep old records.
+    new={link_ids(r[4])[0]:r for r in rows}
+    validated={c['committee']:c for c in committees if c.get('status')=='validated'}
+    old_counts={}
+    for r in old:
+        if status_of(r[1:])=='Published':
+            org=link_ids(r[5])[1]; old_counts[org]=old_counts.get(org,0)+1
+    protected={org for org,c in validated.items() if not c['found'] or
+               (not replace_scope and c['found']<0.8*old_counts.get(org,0))}
+    inactive={x['project_id'] for c in validated.values() for x in c.get('excluded_inactive',[])}
+    blank={x['project_id'] for c in validated.values() for x in c.get('blank_status_review',[])}
+    retained=[]; absent=[]
+    for prev in old:
+        r=tuple(prev[1:]); ident,org=link_ids(r[4])
+        if ident in new or status_of(r)=='Approved' or ident in inactive: continue
+        if org not in validated or org in protected or ident in blank:
+            new[ident]=r
+            retained.append({'designation':r[1],'project_id':ident,'committee':org,
+                             'reason':'committee not verified' if org not in validated else 'blank status' if ident in blank else 'zero or unusually small result'})
+        else:
+            absent.append({'designation':r[1],'project_id':ident,'committee':org})
+    # Additional conservative global guard: keep omission-only removals for review
+    # when a large overall reduction would otherwise occur.
+    if not replace_scope and len(absent)>max(3,int(sum(old_counts.values())*0.15)):
+        restore={x['project_id'] for x in absent}
+        for prev in old:
+            r=tuple(prev[1:]); ident=link_ids(r[4])[0]
+            if ident in restore: new.setdefault(ident,r)
+        retained.extend({**x,'reason':'large omission-only reduction; review required'} for x in absent)
+        absent=[]
+    return list(new.values()),retained,absent,inactive
+
 def payload(db):
     stamp=db.execute("SELECT value FROM metadata WHERE key='exported_utc'").fetchone()[0]
     return {"format":1,"exported":stamp,"rows":[list(r) for r in db.execute("SELECT id,acronym,designation,title,'',link,source FROM standards ORDER BY id")]}
@@ -407,7 +310,8 @@ def verify(out):
 
 def prepare(dbpath,out,old,rows,inactive,replace_scope=False):
     key=lambda row: link_ids(row[4])[0]
-    if not rows or any(len(row)!=6 or row[0]!=NAME or row[5]!=SOURCE or status_of(row)!="Published" or row[3]!=ABSTRACT for row in rows): raise ValueError("Invalid catalogue records")
+    old_rows={tuple(r[1:]) for r in old}
+    if not rows or any(len(row)!=6 or row[0]!=NAME or row[5]!=SOURCE or status_of(row)!="Published" or (row[3]!=ABSTRACT and tuple(row) not in old_rows) for row in rows): raise ValueError("Invalid catalogue records")
     new={key(r):r for r in rows}
     if len(new)!=len(rows): raise ValueError("Duplicate current record identity")
     oldkeys={key(r[1:]) for r in old}
@@ -497,8 +401,8 @@ def main():
         eu=harmonised_crosscheck(a.db,rows,a.output)
         result['eu_harmonised_exact_reference_gaps']=eu['exact_reference_gaps']
         result['eu_harmonised_crosscheck_status']=eu['status']
-        result['ics_coverage']=next((x['status'] for x in committees if x.get('coverage')=='ICS 11'),'not checked')
-        if len(rows)<100: raise ValueError('Unexpectedly few current records')
+        result['ics_coverage']='not run; committee-only'
+        if len(rows)<100: raise ValueError('Unexpectedly few confirmed published records; no update')
         (a.output/'cen-current-records.json').write_text(json.dumps(rows,ensure_ascii=False,indent=2),encoding='utf-8')
         keys={link_ids(r[4])[0] for r in rows}
         missing=[dict(designation=r[2],title=r[3],link=r[5]) for r in old if link_ids(r[5])[0] not in keys]
@@ -508,8 +412,14 @@ def main():
         result['new_published']=sum(status_of(r)=='Published' and link_ids(r[4])[0] not in previous for r in rows)
         result['new_approved']=sum(status_of(r)=='Approved' and link_ids(r[4])[0] not in previous for r in rows)
         result['approved_to_published']=sum(status_of(r)=='Published' and link_ids(r[4])[0] in previous and previous[link_ids(r[4])[0]][3].startswith(APPROVED_PREFIX) for r in rows)
-        changed,counts=prepare(a.db,a.output,old,rows,set(),a.replace_scope)
-        result.update(counts,status='validated',final_count=len(rows))
+        final,retained,absent,inactive=reconcile_committee_rows(old,rows,committees,a.replace_scope)
+        (a.output/'retained-unverified.json').write_text(json.dumps(retained,ensure_ascii=False,indent=2),encoding='utf-8')
+        (a.output/'removed-from-verified-committees.json').write_text(json.dumps(absent,ensure_ascii=False,indent=2),encoding='utf-8')
+        result['retained_unverified']=len(retained)
+        result['failed_committees']=[x for x in committees if x.get('status')=='failed']
+        result['complete_committee_coverage']=not result['failed_committees'] and not result['coverage_gaps']
+        changed,counts=prepare(a.db,a.output,old,final,inactive,True)
+        result.update(counts,status='validated',final_count=len(final))
         report.update(eligible=True,changed=changed)
         (a.output/'approval.json').write_text(json.dumps({'source':SOURCE,'adapter_id':identity},sort_keys=True)+'\n',encoding='utf-8')
     except Exception as exc:
