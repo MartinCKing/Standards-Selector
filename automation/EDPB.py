@@ -34,42 +34,63 @@ def designation(link):
     return DOC_TYPES.get(slug,slug.replace('-',' ').capitalize())
 def page_links(tree,base):
     return {k for a in tree.xpath('.//a[@href]') if (k:=doclink(base,a.get('href')))}
-def parse_page(source,base):
+def parse_page(source,base,diagnostics=None):
     tree=html.fromstring(source)
     counts={int(m.replace(',','')) for m in COUNT.findall(clean(' '.join(tree.itertext())))}
     if len(counts)!=1:raise ValueError('Missing or ambiguous EDPB catalogue count')
     total=counts.pop()
-    candidates={}
+    candidates={};missing=[];observed={}
     anchors=tree.xpath('//a[@href]')
     primary=[a for a in anchors if re.match(r'^read more about\s+',clean(a.get('aria-label') or a.text_content()),re.I)]
     for a in primary or anchors:
         link=doclink(base,a.get('href'))
-        if not link:continue
         label=clean(a.get('aria-label') or a.text_content())
-        title= re.sub(r'^read more about\s+','',label,flags=re.I) if re.match(r'^read more about\s+',label,re.I) else ''
-        best=None
+        if not link:
+            if a in primary:missing.append({'label':label,'href':a.get('href'),'reason':'Unrecognized English document link'})
+            continue
+        supplied_title=re.sub(r'^read more about\s+','',label,flags=re.I) if re.match(r'^read more about\s+',label,re.I) else ''
+        observed[link]=supplied_title or label
+        best=None;date_diagnostics=[]
         for card in a.iterancestors():
             if card.tag in ('body','html','main'):break
-            text=clean(' '.join(card.itertext()))
-            dates=DATE.findall(text)
-            if len(set(dates))!=1 or page_links(card,base)!={link}:continue
+            if page_links(card,base)!={link}:continue
+            title=supplied_title
             if not title:
-                headings=[clean(x.text_content()) for x in card.xpath('.//h2|.//h3|.//h4') if clean(x.text_content())]
+                headings=[clean(' '.join(x.itertext())) for x in card.xpath('.//h2|.//h3|.//h4') if clean(x.text_content())]
                 if len(set(headings))==1:title=headings[0]
                 elif label and label.casefold() not in ('read more','download','view document'):title=label
             if not title or len(title)<5:continue
-            # Status text on the card, not words embedded in the title (e.g. an opinion on a draft decision).
-            rest=text.replace(title,'')
+            # Remove every visible copy of the title BEFORE extracting date/status.
+            # Some titles contain an event date in addition to the publication date.
+            text=clean(' '.join(card.itertext()))
+            rest=re.sub(re.escape(title),'',text,flags=re.I)
+            # Prefer actual semantic publication time when present. Otherwise use
+            # the date outside the document title; never guess between two dates.
+            explicit=set()
+            for el in card.xpath('.//time'):
+                iso=(el.get('datetime') or '').strip()
+                if re.match(r'^\d{4}-\d{2}-\d{2}(?:$|T| )',iso):
+                    try:explicit.add(dt.date.fromisoformat(iso[:10]))
+                    except ValueError:pass
+                for value in DATE.findall(clean(' '.join(el.itertext()))):
+                    explicit.add(dt.datetime.strptime(value,'%d %B %Y').date())
+            dates={dt.datetime.strptime(v,'%d %B %Y').date() for v in DATE.findall(rest)}
+            actual=explicit if explicit else dates
+            if len(actual)!=1:
+                date_diagnostics.append({'dates_in_title':DATE.findall(title),'dates_outside_title':DATE.findall(rest),'semantic_dates':[x.isoformat() for x in sorted(explicit)]})
+                continue
+            # Status belongs to the card, not words embedded in the title.
             status='Final version' if re.search(r'\bFinal version\b',rest,re.I) else ''
             if not status:
                 for pattern in ('Public consultation closed','Public consultation open','Public consultation','Draft version','Superseded','Withdrawn'):
                     if re.search(r'\b'+pattern+r'\b',rest,re.I):status=pattern;break
-            date=dt.datetime.strptime(dates[0],'%d %B %Y').date().isoformat()
-            candidate={'title':title,'link':link,'date':date,'designation':designation(link),'status':status}
+            candidate={'title':title,'link':link,'date':next(iter(actual)).isoformat(),'designation':designation(link),'status':status}
             best=candidate
         if best:
             if link in candidates and candidates[link]!=best:raise ValueError('Conflicting listing metadata: '+link)
             candidates[link]=best
+        else:missing.append({'label':label,'link':link,'reason':'Unable to isolate publication date/title','date_diagnostics':date_diagnostics[-3:]})
+    if diagnostics is not None:diagnostics.update(total=total,parsed=len(candidates),observed=len(observed),unparsed=[x for x in missing if x.get('link') not in candidates])
     if not candidates:raise ValueError('No validated EDPB document cards')
     return total,list(candidates.values())
 class NoRedirect(HTTPRedirectHandler):
@@ -94,14 +115,34 @@ def extract(out):
         if page:time.sleep(delay)
         dump(out/'progress.json',{'page':page+1,'url':url,'unique':len(seen),'expected':expected})
         # Stop immediately on forbidden/rate-limited responses. No bypass.
-        total,rows=parse_page(raw(url),url)
-        if expected is None:
-            expected=total;size=len(rows)
-            if expected<100 or not 1<=size<=100 or expected>10000:raise ValueError('Unexpected catalogue size')
-        if total!=expected or len(rows)!=min(size,expected-len(seen)):raise ValueError('Changing catalogue or incomplete page')
+        for attempt in range(1,4):
+            details={'page':page+1,'url':url,'attempt':attempt,'unique_verified_before_page':len(seen),'expected_total':expected}
+            try:
+                total,rows=parse_page(raw(url),url,details)
+                if expected is None:
+                    if total<100 or not 1<=len(rows)<=100 or total>10000:raise ValueError('Unexpected catalogue size')
+                    # Public catalogue is ten cards per full page; do not learn
+                    # a smaller page size from an incomplete first parse.
+                    wanted=min(10,total)
+                else:wanted=min(size,expected-len(seen))
+                details['expected_page_cards']=wanted
+                if expected is not None and total!=expected:raise ValueError(f'Catalogue total changed: expected {expected}, got {total}')
+                if len(rows)!=wanted:raise ValueError(f'EDPB page {page+1}: parsed {len(rows)}/{wanted} cards (catalogue total {total})')
+                if any(x['link'] in seen for x in rows):raise ValueError('Duplicate document across catalogue pages')
+                if expected is None:expected=total;size=wanted
+                break
+            except HTTPError:
+                raise # no retries of prohibited or rate-limited access
+            except ValueError as exc:
+                details['error']=str(exc);dump(out/'page-diagnostic.json',details)
+                if attempt==3:raise ValueError(str(exc)+'; see page-diagnostic.json') from exc
+                wait=max(delay,10*attempt)
+                print(f'EDPB page {page+1}: {exc}; retry after {wait}s',flush=True)
+                time.sleep(wait)
         for x in rows:
             if x['link'] in seen:raise ValueError('Duplicate document across catalogue pages')
             seen[x['link']]=x
+        dump(out/'progress.json',{'page':page+1,'url':url,'unique':len(seen),'expected':expected,'status':'validated'})
         print(f'EDPB page {page+1}: {len(seen)}/{expected}',flush=True)
         if len(seen)==expected:break
         page+=1
@@ -179,6 +220,9 @@ def main():
         report.update(eligible=True,changed=changed);dump(out/'approval.json',{'source':SOURCE,'adapter_id':adapter})
     except Exception as exc:
         result.update(status='blocked; existing retained',error=str(exc))
+        progress=out/'progress.json'
+        if progress.exists():
+            result['partial_verified']=json.loads(progress.read_text(encoding='utf-8')).get('unique',0)
         for n in ('public.sqlite3','search-index.json.gz','approval.json'):(out/n).unlink(missing_ok=True)
     dump(out/'update-report.json',report);print(json.dumps(report,ensure_ascii=False,indent=2),flush=True)
 if __name__=='__main__':main()
