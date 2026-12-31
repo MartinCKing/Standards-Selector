@@ -7,7 +7,7 @@ on:
         type: boolean
         default: true
       replace_scope:
-        description: 'Allow replacing legacy records with validated CEN committee scope after reviewing report'
+        description: 'Allow larger omission-based reductions ONLY in verified nonempty committees'
         type: boolean
         default: false
   schedule:
@@ -86,7 +86,7 @@ jobs:
                   f.write(f"{k}={str(v).lower()}\n")
           s=r["sources"][0]
           with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as f:
-              f.write(f"## CEN catalogue\n\n- Source: {s['source']}\n- Existing: {s['existing']}\n- Found: {s['found']}\n- Published: {s.get('published',0)}\n- Previously approved removed: {s.get('removed_previously_approved',0)}\n- New published: {s.get('new_published',0)}\n- Approved to published: {s.get('approved_to_published',0)}\n- ICS cross-check: {s.get('ics_coverage','not checked')}\n- EU harmonised cross-check: {s.get('eu_harmonised_crosscheck_status','not checked')}\n- Status: {s['status']}\n- Approved for nightly publication: {approved}\n- Validated changes: {r['changed']}\n")
+              f.write(f"## CEN catalogue\n\n- Source: {s['source']}\n- Existing: {s['existing']}\n- Found: {s['found']}\n- Published: {s.get('published',0)}\n- Previously approved removed: {s.get('removed_previously_approved',0)}\n- New published: {s.get('new_published',0)}\n- Approved to published: {s.get('approved_to_published',0)}\n- Failed committees: {len(s.get('failed_committees',[]))}\n- Unverified existing records retained: {s.get('retained_unverified',0)}\n- Final CEN count: {s.get('final_count',0)}\n- EU harmonised cross-check: {s.get('eu_harmonised_crosscheck_status','not checked')}\n- Status: {s['status']}\n- Approved for nightly publication: {approved}\n- Validated changes: {r['changed']}\n")
               if not r["eligible"]:
                   f.write("\n**Publication blocked. Inspect the report.**\n")
               elif not approved:
@@ -156,7 +156,7 @@ jobs:
                   return sorted([list(r) for r in db.execute('SELECT acronym,designation,title,abstract,link,source FROM standards WHERE source=?',(g.SOURCE,))],key=lambda r:json.dumps(r,ensure_ascii=False))
           old=rows(Path('public.sqlite3'))
           new=rows(out/'public.sqlite3')
-          assert len(old)==s['existing'] and len(new)==s['found']==s['final_count'], 'Snapshot count mismatch'
+          assert len(old)==s['existing'] and len(new)==s['final_count'] and s['found']>=100, 'Snapshot count mismatch'
           assert len(new)>=100, 'Incomplete validated snapshot'
           (out/'publish-snapshot.json').write_text(json.dumps({'base':old,'new':new,'approval':approval},ensure_ascii=False),encoding='utf-8')
           PY
@@ -194,7 +194,7 @@ jobs:
           out=Path(os.environ['RECONCILE_OUT'])
           with closing(sqlite3.connect(Path('public.sqlite3').resolve().as_uri()+'?mode=ro',uri=True)) as db:
               old=db.execute(f'SELECT {g.FIELDS} FROM standards WHERE source=? ORDER BY id',(g.SOURCE,)).fetchall()
-          changed,stats=g.prepare(Path('public.sqlite3'),out,old,[tuple(r) for r in snap['new']],set(),os.environ['REPLACE_SCOPE']=='true')
+          changed,stats=g.prepare(Path('public.sqlite3'),out,old,[tuple(r) for r in snap['new']],set(),True)
           g.verify(out)
           (out/'publish-result.json').write_text(json.dumps({'changed':changed,**stats}),encoding='utf-8')
           print('Reconciled against latest main:',stats,flush=True)
