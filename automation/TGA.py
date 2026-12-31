@@ -10,7 +10,7 @@ NAME = 'TGA'
 SOURCE = 'Guidance_TGA.csv'
 CATALOGUE = 'https://www.tga.gov.au/resources/guidance'
 LINK_PATTERN = '/articles/|/uploads/|\\.pdf'
-BUILTIN = 'tga-guidance-v1'
+BUILTIN = 'tga-guidance-v2'
 
 EXCLUDE = re.compile(r"\b(?:withdrawn|superseded|obsolete|archived|draft|consultation|concept paper)\b", re.I)
 
@@ -21,27 +21,37 @@ def norm(url):
     p = urlsplit(url)
     return urlunsplit((p.scheme.lower(), p.netloc.lower(), p.path.rstrip("/"), p.query, ""))
 
-def fetch(url, diagnostics=None):
+def fetch(url, diagnostics=None, debug=None):
     import requests
     diagnostics = diagnostics if diagnostics is not None else []
     headers = {"User-Agent": "StandardsSelector-CatalogueMonitor/2.0",
                "Accept": "text/html,application/xhtml+xml",
                "Accept-Language": "en", "Cache-Control": "no-cache"}
     def validate(content, final, content_type, status):
+        if debug is not None:
+            debug.mkdir(parents=True, exist_ok=True)
+            target = debug / f"response-{len(diagnostics):04d}.html"
+            target.write_bytes(content)
+            diagnostics[-1].update(html_file=str(target.name), bytes=len(content), final_url=final, content_type=content_type)
         if status != 200: raise ValueError(f"HTTP {status}")
         if urlsplit(final).scheme != "https" or urlsplit(final).hostname not in ("www.tga.gov.au", "tga.gov.au"):
             raise ValueError("Unexpected catalogue destination")
         if "html" not in content_type.lower(): raise ValueError("Expected HTML catalogue")
         if not content or len(content)>12_000_000: raise ValueError("Empty or oversized catalogue")
-        return html.fromstring(content), final
+        tree = html.fromstring(content)
+        title = clean(' '.join(tree.xpath('//title/text()')))
+        diagnostics[-1]['page_title'] = title
+        if re.search(r'access denied|just a moment|captcha|request blocked|security check', title, re.I):
+            raise PermissionError('Website access challenge; inspect saved response')
+        return tree, final
     for method in ("requests", "curl"):
-        for attempt in range(1, 4):
+        for attempt in range(1, 3):
             entry = {"method": method, "attempt": attempt}
             diagnostics.append(entry)
             start = time.monotonic()
             try:
                 if method == "requests":
-                    with requests.get(url, headers=headers, timeout=(10, 25), stream=True) as r:
+                    with requests.get(url, headers=headers, timeout=(10, 60), stream=True) as r:
                         status = r.status_code
                         entry["http_status"] = status
                         if status in (401, 403, 429, 451):
@@ -57,10 +67,10 @@ def fetch(url, diagnostics=None):
                         target = Path(tmp)/"catalogue.html"
                         cmd = ["curl", "--silent", "--show-error", "--location", "--max-redirs", "5",
                                "--proto", "=https", "--proto-redir", "=https", "--connect-timeout", "10",
-                               "--max-time", "40", "--max-filesize", "12000000", "--compressed",
+                               "--max-time", "75", "--max-filesize", "12000000", "--compressed",
                                "--output", str(target), "--write-out", "%{http_code}\n%{content_type}\n%{url_effective}"]
                         for key, value in headers.items(): cmd.extend(["--header", f"{key}: {value}"])
-                        proc = subprocess.run(cmd+[url], capture_output=True, text=True, timeout=45)
+                        proc = subprocess.run(cmd+[url], capture_output=True, text=True, timeout=80)
                         entry["curl_exit"] = proc.returncode
                         parts = proc.stdout.splitlines()
                         if parts and parts[0].isdigit():
@@ -76,7 +86,7 @@ def fetch(url, diagnostics=None):
                 raise
             except Exception as exc:
                 entry["error"] = f"{type(exc).__name__}: {exc}"[:500]
-                if attempt < 3: time.sleep(2**attempt)
+                if attempt < 2: time.sleep(2**attempt)
             finally:
                 entry["elapsed_seconds"] = round(time.monotonic()-start, 2)
     raise ValueError("Catalogue retrieval failed with requests and curl; inspect retrieval_attempts")
@@ -85,9 +95,18 @@ def fetch(url, diagnostics=None):
 
 def parse_page(tree, base):
     text=clean(tree.text_content())
-    m=re.search(r'([\d,]+)\s+result\(s\) found,\s*displaying\s+(\d+)\s+to\s+(\d+)',text,re.I)
-    if not m: raise ValueError('Missing catalogue result count')
-    total,start,end=(int(x.replace(',','')) for x in m.groups())
+    patterns = [
+        r'([\d,]+)\s+result(?:\(s\)|s)?\s+found[,.]?\s*displaying\s+([\d,]+)\s+(?:to|[-–])\s+([\d,]+)',
+        r'(?:showing|displaying)\s+([\d,]+)\s*(?:to|[-–])\s*([\d,]+)\s+of\s+([\d,]+)(?:\s+results?)?',
+    ]
+    for i, pattern in enumerate(patterns):
+        m = re.search(pattern, text, re.I)
+        if m:
+            a,b,c = (int(x.replace(',', '')) for x in m.groups())
+            total,start,end = (a,b,c) if i == 0 else (c,a,b)
+            break
+    else: raise ValueError('Missing catalogue result count; inspect diagnostics HTML')
+    if not 1 <= start <= end <= total: raise ValueError('Invalid catalogue range')
     rows={}
     for heading in tree.xpath('//h2[a[@href]] | //h3[a[@href]] | //h4[a[@href]]'):
         a=heading.xpath('./a[@href]')[0]; link=norm(urljoin(base,a.get('href'))); u=urlsplit(link)
@@ -107,12 +126,13 @@ def parse_page(tree, base):
     if len(rows)!=end-start+1: raise ValueError(f'Expected {end-start+1} cards, parsed {len(rows)}')
     return list(rows.values()),total,start,end
 
-def extract(result):
+def extract(result, debug=None):
     docs={}; page=0; expected=None; end=0
+    next_url = CATALOGUE
     while True:
         if page>=100: raise ValueError('Pagination limit')
-        url=CATALOGUE+('?' + urlencode({'page':page}) if page else '')
-        tree,base=fetch(url,result.setdefault('retrieval_attempts',[]))
+        url=next_url
+        tree,base=fetch(url,result.setdefault('retrieval_attempts',[]),debug)
         rows,total,start,last=parse_page(tree,base)
         if expected is None: expected=total
         if total!=expected or start!=end+1: raise ValueError('Catalogue changed or pagination failed')
@@ -122,6 +142,10 @@ def extract(result):
         end=last; page+=1
         result.update(found=len(docs),pages=page,expected=expected)
         if end==total: break
+        next_links = tree.xpath('//a[@rel="next"]/@href | //li[contains(@class,"pager__item--next")]/a/@href | //a[@aria-label="Next page"]/@href')
+        next_url = urljoin(base, next_links[0]) if next_links else CATALOGUE+'?'+urlencode({'page':page})
+        if urlsplit(next_url).hostname not in ('www.tga.gov.au','tga.gov.au') or urlsplit(next_url).scheme != 'https' or urlsplit(next_url).path.rstrip('/') != '/resources/guidance':
+            raise ValueError('Unexpected pagination URL')
         time.sleep(1)
     if not docs or len(docs)!=expected: raise ValueError('Incomplete catalogue')
     result['candidates']=list(docs.values()); return list(docs.values())
@@ -176,7 +200,7 @@ def main():
     report=dict(eligible=False,changed=0,adapter_id=identity,sources=[result])
     try:
         with closing(sqlite3.connect(args.db.resolve().as_uri()+'?mode=ro',uri=True)) as db: result['existing']=db.execute('SELECT count(*) FROM standards WHERE source=?',(SOURCE,)).fetchone()[0]
-        candidates=extract(result); changed=prepare(args.db,out,candidates,result)
+        candidates=extract(result,out/"diagnostics"); changed=prepare(args.db,out,candidates,result)
         (out/'approval.json').write_text(json.dumps(dict(source=SOURCE,adapter_id=identity),sort_keys=True)+'\n')
         report.update(eligible=True,changed=changed)
     except Exception as exc:
