@@ -6,9 +6,10 @@ on:
         description: 'Approve catalogue and commit validated SQLite and fast-load index to main'
         type: boolean
         default: true
-  schedule:
-    - cron: '47 4 * * *'
-      timezone: Europe/Zurich
+  push:
+    branches: [main]
+    paths:
+      - 'references/edqm/*.xml'
 
 permissions:
   contents: read
@@ -39,7 +40,7 @@ jobs:
         run: |
           set -euo pipefail
           echo "base_sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
-          python automation/EDQM.py --db public.sqlite3 --output "$RUNNER_TEMP/catalogue"
+          python automation/EDQM.py --db public.sqlite3 --reference-dir references/edqm --output "$RUNNER_TEMP/catalogue"
           python - <<'PY'
           import json, os
           from pathlib import Path
@@ -55,7 +56,7 @@ jobs:
                   f.write(f"{k}={str(v).lower()}\n")
           s=r["sources"][0]
           with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as f:
-              f.write(f"## EDQM incremental RSS catalogue\n\n- Source: {s['source']}\n- Existing: {s['existing']}\n- Found: {s['found']}\n- Status: {s['status']}\n- Approved for nightly publication: {approved}\n- Validated changes: {r['changed']}\n")
+              f.write(f"## EDQM incremental RSS catalogue\n\n- Source: {s['source']}\n- Existing: {s['existing']}\n- Found: {s['found']}\n- Status: {s['status']}\n- Approved for reference-triggered publication: {approved}\n- Validated changes: {r['changed']}\n")
               if not r["eligible"]:
                   f.write("\n**Publication blocked. Inspect the report.**\n")
               elif not approved:
@@ -70,11 +71,11 @@ jobs:
       - name: Reject an unvalidated catalogue
         if: steps.prepare.outputs.eligible != 'true'
         run: |
-          echo "::error::No official EDQM RSS feed validated. See update-report.json. No database update."
+          echo "::error::No fresh valid EDQM repository RSS reference. See update-report.json. No database update."
           exit 1
   publish:
     needs: extract
-    if: needs.extract.outputs.eligible == 'true' && ((github.event_name == 'workflow_dispatch' && inputs.publish == true) || (github.event_name == 'schedule' && needs.extract.outputs.approved == 'true' && needs.extract.outputs.changed == 'true'))
+    if: needs.extract.outputs.eligible == 'true' && ((github.event_name == 'workflow_dispatch' && inputs.publish == true) || (github.event_name == 'push' && needs.extract.outputs.approved == 'true' && needs.extract.outputs.changed == 'true'))
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -125,7 +126,8 @@ jobs:
           new=rows(out/'public.sqlite3')
           assert len(old)==s['existing'] and len(new)==s['final_count'], 'Snapshot count mismatch'
           assert len(new)==len(old)+s['new']-s['removed'], 'Source count mismatch'
-          (out/'publish-snapshot.json').write_text(json.dumps({'base':old,'new':new,'approval':approval},ensure_ascii=False),encoding='utf-8')
+          refs={str(p):hashlib.sha256(p.read_bytes()).hexdigest() for p in Path('references/edqm').glob('*.xml')}
+          (out/'publish-snapshot.json').write_text(json.dumps({'base':old,'new':new,'approval':approval,'references':refs},ensure_ascii=False),encoding='utf-8')
           PY
 
           git config user.name 'github-actions[bot]'
@@ -147,13 +149,15 @@ jobs:
           root=Path(os.environ['RUNNER_TEMP'])/'catalogue'
           snap=json.loads((root/'publish-snapshot.json').read_text())
           approval=snap['approval']
+          refs={str(p):hashlib.sha256(p.read_bytes()).hexdigest() for p in Path('references/edqm').glob('*.xml')}
+          if refs!=snap['references']:raise SystemExit('EDQM references changed since extraction; rerun with current files.')
           current_hash=hashlib.sha256(Path('automation/EDQM.py').read_bytes()).hexdigest()
           if approval!={'source':g.SOURCE,'adapter_id':current_hash}:
               raise SystemExit('EDQM adapter changed on main; run the current workflow again.')
           marker=Path('.catalogue-approvals/edqm.json')
           if os.environ['MANUAL_APPROVAL']!='true':
               if not marker.exists() or json.loads(marker.read_text())!=approval:
-                  raise SystemExit('Nightly EDQM approval changed on main; manual approval required.')
+                  raise SystemExit('EDQM approval changed on main; manual approval required.')
           with closing(sqlite3.connect(Path('public.sqlite3').resolve().as_uri()+'?mode=ro',uri=True)) as db:
               current=sorted([list(r) for r in db.execute('SELECT acronym,designation,title,abstract,link,source FROM standards WHERE source=?',(g.SOURCE,))],key=lambda r:json.dumps(r,ensure_ascii=False))
           if current!=snap['base'] and current!=snap['new']:
