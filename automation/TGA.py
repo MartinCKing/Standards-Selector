@@ -10,7 +10,7 @@ NAME = 'TGA'
 SOURCE = 'Guidance_TGA.csv'
 CATALOGUE = 'https://www.tga.gov.au/resources/guidance'
 LINK_PATTERN = '/articles/|/uploads/|\\.pdf'
-BUILTIN = 'tga-rss-v3'
+BUILTIN = 'tga-rss-v4'
 
 EXCLUDE = re.compile(r"\b(?:withdrawn|superseded|obsolete|archived|draft|consultation|concept paper)\b", re.I)
 
@@ -24,6 +24,7 @@ def norm(url):
 FEEDS = {
     'guidance': ('https://tga.gov.au/feeds/guidance.xml', 'Guidance'),
     'international': ('https://tga.gov.au/feeds/resource/international-scientific-guidelines.xml', 'Guidance'),
+    'compositional': ('https://tga.gov.au/feeds/resource/compositional-guidelines.xml', 'Guidance'),
     'legislation': ('https://www.tga.gov.au/feeds/legislation.xml', 'Legislation'),
 }
 
@@ -61,6 +62,8 @@ def extract(result, debug):
         try:
             with requests.get(url,headers={'User-Agent':'StandardsSelector-CatalogueMonitor/3.0','Accept':'application/rss+xml, application/xml, text/xml'},timeout=(10,45),stream=True) as r:
                 status['http_status']=r.status_code
+                status['final_url']=r.url
+                status['content_type']=r.headers.get('Content-Type','')
                 canonical(r.url)
                 r.raise_for_status()
                 content=bytearray()
@@ -73,6 +76,9 @@ def extract(result, debug):
                 docs.update(rows); status.update(status='validated',found=len(rows))
         except Exception as exc:
             status.update(status='blocked',error=str(exc))
+    result['feeds_validated']=sum(s['status']=='validated' for s in statuses)
+    result['feeds_blocked']=sum(s['status']=='blocked' for s in statuses)
+    result['all_feeds_validated']=result['feeds_blocked']==0
     if not docs: raise ValueError('No validated RSS records; existing retained')
     result['found']=len(docs)
     return list(docs.values())
