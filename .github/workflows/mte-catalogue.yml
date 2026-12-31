@@ -1,0 +1,138 @@
+name: MTE catalogue update
+
+on:
+  workflow_dispatch:
+    inputs:
+      metadata_reuse_confirmed:
+        description: 'Confirm permission to collect and publicly reuse MTE bibliographic metadata'
+        type: boolean
+        default: false
+      max_pages:
+        description: 'Number of listing pages to inspect (3 incremental, up to 100 backfill)'
+        type: number
+        default: 3
+      publish:
+        description: 'Approve and commit validated SQLite and fast-load index to main'
+        type: boolean
+        default: false
+  schedule:
+    - cron: '52 4 * * *'
+      timezone: Europe/Zurich
+
+permissions:
+  contents: read
+
+# Use the shared catalogue writer lock so other source jobs cannot clobber changes.
+concurrency:
+  group: standards-selector-fda-update
+  queue: max
+
+jobs:
+  extract:
+    if: >-
+      github.repository == 'MartinCKing/Standards-Selector' &&
+      github.ref == 'refs/heads/main' &&
+      ((github.event_name == 'workflow_dispatch' && inputs.metadata_reuse_confirmed == true) ||
+      (github.event_name == 'schedule' && vars.MTE_METADATA_REUSE_APPROVED == 'true'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    outputs:
+      changed: ${{ steps.prepare.outputs.changed }}
+      eligible: ${{ steps.prepare.outputs.eligible }}
+      base_sha: ${{ steps.prepare.outputs.base_sha }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: python -m pip install lxml==6.1.1 requests==2.32.5
+      - name: Extract and validate MTE bibliographic catalogue
+        id: prepare
+        env:
+          MAX_PAGES: ${{ github.event_name == 'workflow_dispatch' && inputs.max_pages || 3 }}
+        run: |
+          set -euo pipefail
+          echo "base_sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          python automation/MTE.py --db public.sqlite3 --output "$RUNNER_TEMP/catalogue" --max-pages "$MAX_PAGES" --reuse-confirmed
+          python - <<'PY'
+          import json, os
+          from pathlib import Path
+          out=Path(os.environ["RUNNER_TEMP"])/"catalogue"
+          r=json.loads((out/"update-report.json").read_text())
+          s=r["sources"][0]
+          with open(os.environ["GITHUB_OUTPUT"],"a") as f:
+              for k,v in {"eligible":r["eligible"],"changed":bool(r["changed"])}.items():
+                  f.write(f"{k}={str(v).lower()}\n")
+          with open(os.environ["GITHUB_STEP_SUMMARY"],"a") as f:
+              f.write(f"## MTE catalogue\n\n- Source: {s['source']}\n- Existing: {s['existing']}\n- Found: {s['found']}\n- Status: {s['status']}\n- Validated changes: {r['changed']}\n")
+              f.write(f"- Coverage: {s.get('coverage','not available')}\n")
+              f.write(f"- Pages advertised: {s.get('pages_advertised','unknown')}\n- Cards examined: {s.get('cards_seen',0)}\n- Excluded cards: {s.get('excluded',0)}\n")
+              if s.get("error"): f.write(f"- Extraction error: {s['error']}\n")
+              f.write("\n### Listing diagnostics\n")
+              for page in s.get("pages",[]):
+                  f.write(f"- Page {page['page']}: {page['status']}; HTTP {page.get('http_status','not received')}; selected: {page.get('found',0)}; excluded: {page.get('excluded',0)}\n")
+              if not r["eligible"]: f.write("\n**Publication blocked. Existing catalogue retained.**\n")
+              else: f.write("\nIndustry association publications only. Review changes before manual publication. No full-text or PDF imports.\n")
+          PY
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: mte-catalogue-extraction
+          path: ${{ runner.temp }}/catalogue/
+          retention-days: 14
+          if-no-files-found: error
+      - name: Reject an unvalidated catalogue
+        if: steps.prepare.outputs.eligible != 'true'
+        run: |
+          echo "::error::MTE validation failed. See update-report.json; no database update."
+          exit 1
+
+  publish:
+    needs: extract
+    if: >-
+      needs.extract.outputs.eligible == 'true' &&
+      github.event_name == 'workflow_dispatch' &&
+      inputs.metadata_reuse_confirmed == true &&
+      inputs.publish == true
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check publication credential
+        env:
+          FDA_UPDATE_TOKEN: ${{ secrets.FDA_UPDATE_TOKEN }}
+        run: |
+          test -n "$FDA_UPDATE_TOKEN" || { echo "::error::Configure FDA_UPDATE_TOKEN with Contents read/write"; exit 1; }
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ needs.extract.outputs.base_sha }}
+          token: ${{ secrets.FDA_UPDATE_TOKEN }}
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: python -m pip install lxml==6.1.1
+      - uses: actions/download-artifact@v7
+        with:
+          name: mte-catalogue-extraction
+          path: ${{ runner.temp }}/catalogue
+      - name: Verify and publish atomically
+        env:
+          CHANGED: ${{ needs.extract.outputs.changed }}
+        run: |
+          set -euo pipefail
+          python automation/MTE.py --output "$RUNNER_TEMP/catalogue" --verify-only
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          if [ "$CHANGED" = "true" ]; then
+            cp "$RUNNER_TEMP/catalogue/public.sqlite3" public.sqlite3
+            cp "$RUNNER_TEMP/catalogue/search-index.json.gz" search-index.json.gz
+            git add -- public.sqlite3 search-index.json.gz
+          fi
+          mkdir -p .catalogue-approvals
+          cp "$RUNNER_TEMP/catalogue/approval.json" .catalogue-approvals/mte.json
+          git add -- .catalogue-approvals/mte.json
+          git diff --cached --quiet && exit 0
+          git commit -m 'Automated MTE catalogue update/approval'
+          git push origin HEAD:refs/heads/main
