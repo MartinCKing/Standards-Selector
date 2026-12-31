@@ -1,13 +1,10 @@
-"""Incremental EDQM official RSS monitor; never replace the full catalogue."""
+"""Offline EDQM RSS reference importer; never contacts EDQM or replaces the full catalogue."""
 import argparse, datetime as dt, gzip, hashlib, json, re, sqlite3, time
 from contextlib import closing
 from email.utils import parsedate_to_datetime
 from difflib import SequenceMatcher
 from pathlib import Path
 from urllib.parse import urljoin, urlsplit, urlunsplit, unquote
-from urllib.request import Request, urlopen, HTTPRedirectHandler, build_opener
-from urllib.error import HTTPError
-from urllib.robotparser import RobotFileParser
 from lxml import etree, html
 
 NAME='EDQM'
@@ -30,9 +27,9 @@ MARKER='EDQM RSS publication notice | '
 HOSTS={'www.edqm.eu','edqm.eu','freepub.edqm.eu'}
 DOC=re.compile(r'^/documents/\d+/\d+/[^/]+\.(?:pdf|docx?|xlsx?)/[0-9a-f-]{36}/?$',re.I)
 FREE=re.compile(r'^/publications/[A-Za-z0-9_-]+/detail/?$')
-GUIDANCE=re.compile(r'\b(?:guidance|guidelines?|guides?|recommendations?|technical (?:documents?|reports?)|pharmacopoeia|monographs?)\b',re.I)
-RELEASE=re.compile(r'\b(?:published|publishes|publication of|releases?|released|now available|new edition|revised|updated|revision of)\b',re.I)
-EXCLUDE=re.compile(r'\b(?:draft|consultation|withdrawn|superseded|obsolete|archived|webinars?|training|symposium|workshop|conference|survey|call for|meeting|public consultation)\b',re.I)
+GUIDANCE=re.compile(r'\b(?:guidance|guidelines?|guides?|recommendations?|technical (?:documents?|reports?)|pharmacopoeia|monographs?|document describing the stepwise process|general chapter)\b',re.I)
+RELEASE=re.compile(r'\b(?:published|publishes|publication of|releases?|released|now available|new edition|revised|revises|updated|update to|revision of)\b',re.I)
+EXCLUDE=re.compile(r'\b(?:draft|consultation|withdrawn|superseded|obsolete|archived|soon to be published|published for comment|invited to comment|reference standards|working party|webinars?|training|symposium|workshop|conference|survey|call for|meeting|public consultation)\b',re.I)
 REF=re.compile(r'PA\s*[/_ -]\s*PH\s*[/_ -]\s*(?:Exp\.\s*)?CEP(?:/T)?\s*\(\d{2,4}\)\s*\d+',re.I)
 GENERIC=re.compile(r'^(?:here|read more|download(?: the (?:document|pdf))?|click here|more information|pdf|document|link|full text)$',re.I)
 
@@ -64,51 +61,6 @@ def date(s):
 def ref(s):
     m=REF.search(s or '')
     return key(m[0]) if m else ''
-class NoRedirect(HTTPRedirectHandler):
-    def redirect_request(self,*args,**kwargs):return None
-class Fetcher:
-    def __init__(self):self.policies={};self.blocked=set();self.last={};self.opener=build_opener(NoRedirect())
-    def raw(self,u,limit=6_000_000,redirects=0):
-        if not official(u):raise ValueError('Unapproved EDQM URL')
-        host=urlsplit(u).hostname
-        if host in self.blocked:raise ValueError('Host access denied earlier; stopping requests')
-        elapsed=time.monotonic()-self.last.get(host,0)
-        if elapsed<5:time.sleep(5-elapsed)
-        self.last[host]=time.monotonic()
-        try:
-            with self.opener.open(Request(u,headers={'User-Agent':AGENT,'Accept':'application/rss+xml, application/atom+xml, application/xml, text/xml, text/html;q=0.8'}),timeout=30) as r:
-                data=r.read(limit+1)
-                if len(data)>limit:raise ValueError('Response exceeds limit')
-                return data,u,r.headers.get('Content-Type','')
-        except HTTPError as e:
-            if e.code in (401,403,429):self.blocked.add(host)
-            if e.code in (301,302,303,307,308) and redirects<3:
-                target=urljoin(u,e.headers.get('Location',''))
-                if not official(target):raise ValueError('Unexpected redirect')
-                return self.raw(target,limit,redirects+1) if urlsplit(u).path=='/robots.txt' and urlsplit(target).path=='/robots.txt' else self.get(target,limit,redirects+1)
-            raise
-    def get(self,u,limit=6_000_000,redirects=0):
-        if not official(u):raise ValueError('Unapproved EDQM URL')
-        p=urlsplit(u);origin=p.scheme+'://'+p.netloc
-        if origin not in self.policies:
-            policy=RobotFileParser()
-            try:
-                data,_,_=self.raw(origin+'/robots.txt',250000)
-                if data.lstrip().startswith(b'<'):raise ValueError('Unexpected robots response')
-                policy.parse(data.decode('utf-8',errors='replace').splitlines())
-            except HTTPError as e:
-                if e.code not in (404,410):raise
-                policy.parse(['User-agent: *','Disallow:'])
-            self.policies[origin]=policy
-        policy=self.policies[origin]
-        if not policy.can_fetch(AGENT,u):raise ValueError('EDQM robots rules disallow request')
-        delay=max(5,policy.crawl_delay(AGENT) or policy.crawl_delay('*') or 0)
-        rate=policy.request_rate(AGENT) or policy.request_rate('*')
-        if rate:delay=max(delay,rate.seconds/rate.requests)
-        wait=delay-(time.monotonic()-self.last.get(p.hostname,0))
-        if wait>0:time.sleep(wait)
-        return self.raw(u,limit,redirects)
-
 def fragment(s):
     return html.fromstring('<div>'+s+'</div>')
 def parse_feed(data,base):
@@ -140,9 +92,6 @@ def parse_feed(data,base):
     if nodes and not rows:raise ValueError('No valid English EDQM publication links in feed')
     return rows
 
-def discover_links(data,base):
-    tree=html.fromstring(data)
-    return {clean(a.text_content()) or u:u for a in tree.xpath('//a[@href]') if feed_url(u:=urljoin(base,a.get('href'))) and not re.search(r'career|event|training',u,re.I)}
 def candidate(item):
     title=item['title'];body=fragment(item['content']); summary=clean(body.text_content())
     if EXCLUDE.search(title) or not GUIDANCE.search(title) or not RELEASE.search(title+' '+summary):return None
@@ -160,33 +109,45 @@ def candidate(item):
     t,u=next(iter(links.values()),(title,item['notice'].split('?')[0]))
     if GENERIC.fullmatch(t) or len(t)<15:t=title
     return {'title':t,'link':u,'notice':item['notice'],'date':item['date'],'designation':next(iter(refs.values()),'EDQM Guidance'),'direct':bool(direct(u))}
-def extract(out):
-    f=Fetcher();feeds={k:BASE+v for k,v in FEEDS.items()};reports={};items={};reviews=[]
-    def scan(name,u):
+def extract(out,reference_dir):
+    reports={};items={};reviews=[]
+    today=dt.datetime.now(dt.timezone.utc).date()
+    fresh=0;bad=0
+    files=sorted(reference_dir.glob('*.xml'))
+    for p in files:
         try:
-            data,base,_=f.get(u);rows=parse_feed(data,base)
-            reports[name]={'status':'validated','url':u,'items':len(rows)}
+            if p.is_symlink() or p.stat().st_size>6_000_000:raise ValueError('Unexpected reference file')
+            data=p.read_bytes()
+            root=etree.fromstring(data,parser=etree.XMLParser(resolve_entities=False,no_network=True,load_dtd=False))
+            if root.getroottree().docinfo.doctype:raise ValueError('Unexpected XML doctype')
+            if etree.QName(root).localname!='rss':raise ValueError('Expected EDQM RSS XML')
+            title=clean(root.xpath('string(./channel/title)'))
+            url=clean(root.xpath('string(./channel/link)'))
+            stamp=clean(root.xpath('string(./channel/pubDate)'))
+            if 'EDQM' not in title or not feed_url(url):raise ValueError('Not an identified EDQM English RSS channel')
+            captured=dt.date.fromisoformat(date(stamp))
+            if captured>today:raise ValueError('Reference timestamp is in the future')
+            if (today-captured).days>14:
+                reports[p.name]={'status':'stale; refresh required','feed':url,'as_of':str(captured)}
+                continue
+            rows=parse_feed(data,url)
+            count=len(root.xpath('./channel/item'))
+            if not count or len(rows)!=count:raise ValueError('Incomplete reference item metadata')
+            if any(dt.date.fromisoformat(x['date'])>captured for x in rows):raise ValueError('Item timestamp later than channel capture')
+            fresh+=1
+            reports[p.name]={'status':'validated','feed':url,'as_of':str(captured),'items':len(rows),'sha256':hashlib.sha256(data).hexdigest()}
             for x in rows:
                 k=canonical(x['notice'])
                 if k not in items or x['date']>items[k]['date']:items[k]=x
-        except Exception as e:reports[name]={'status':'unavailable','url':u,'error':str(e)}
-        dump(out/'discovery-report.json',reports)
-        print(name,reports[name],flush=True)
-    for k,u in feeds.items():scan(k,u)
-    try:
-        data,base,_=f.get(CATALOGUE)
-        more=discover_links(data,base)
-        reports['directory']={'status':'validated','discovered':len(more)}
-        for k,u in more.items():
-            if u not in feeds.values():scan('Discovered: '+k,u)
-    except Exception as e:reports['directory']={'status':'unavailable','error':str(e)}
+        except Exception as e:
+            bad+=1;reports[p.name]={'status':'invalid; no database update','error':str(e)}
     dump(out/'discovery-report.json',reports)
-    if not any(x['status']=='validated' for k,x in reports.items() if k!='directory'):raise ValueError('No EDQM RSS feed validated')
-    cutoff=(dt.datetime.now(dt.timezone.utc).date()-dt.timedelta(days=120)).isoformat()
-    today=dt.datetime.now(dt.timezone.utc).date().isoformat()
+    if bad:raise ValueError('Invalid EDQM reference file; correct it before publishing')
+    if not fresh:raise ValueError('No fresh valid EDQM RSS references; upload current XML files to references/edqm/')
+    cutoff=(today-dt.timedelta(days=180)).isoformat()
     candidates=[]
     for x in items.values():
-        if not cutoff<=x['date']<=today:continue
+        if not cutoff<=x['date']<=str(today):continue
         r=candidate(x)
         if not r:continue
         if 'review' in r:reviews.append(r)
@@ -250,15 +211,15 @@ def prepare(dbpath,out,scopes):
     verify(out);dump(out/'catalogue-changes.json',changes);return changed,stats
 
 def main():
-    p=argparse.ArgumentParser(description=__doc__);p.add_argument('--db',type=Path,default=Path('public.sqlite3'));p.add_argument('--output',type=Path,required=True);p.add_argument('--verify-only',action='store_true');a=p.parse_args()
+    p=argparse.ArgumentParser(description=__doc__);p.add_argument('--db',type=Path,default=Path('public.sqlite3'));p.add_argument('--reference-dir',type=Path,default=Path('references/edqm'));p.add_argument('--output',type=Path,required=True);p.add_argument('--verify-only',action='store_true');a=p.parse_args()
     out=a.output;out.mkdir(parents=True,exist_ok=True)
     if a.verify_only:verify(out);return
     adapter=hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
-    result={'name':NAME,'source':SOURCE,'catalogue':CATALOGUE,'mode':'official-rss-incremental','existing':0,'found':0}
+    result={'name':NAME,'source':SOURCE,'catalogue':CATALOGUE,'mode':'repository-rss-incremental-offline','existing':0,'found':0}
     report={'eligible':False,'changed':0,'adapter_id':adapter,'sources':[result]}
     try:
         with closing(sqlite3.connect(a.db.resolve().as_uri()+'?mode=ro',uri=True)) as db:result['existing']=db.execute('SELECT count(*) FROM standards WHERE source=?',(SOURCE,)).fetchone()[0]
-        scopes,reports=extract(out);result.update(found=len(scopes['rss']),feeds=reports)
+        scopes,reports=extract(out,a.reference_dir);result.update(found=len(scopes['rss']),feeds=reports)
         changed,stats=prepare(a.db,out,scopes);result.update(stats,status='validated')
         report.update(eligible=True,changed=changed);dump(out/'approval.json',{'source':SOURCE,'adapter_id':adapter})
     except Exception as e:
