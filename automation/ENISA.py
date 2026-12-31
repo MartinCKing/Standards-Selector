@@ -10,7 +10,7 @@ NAME = 'ENISA'
 SOURCE = 'Guidance_ENISA.csv'
 CATALOGUE = 'https://publications.europa.eu/webapi/rdf/sparql'
 LINK_PATTERN = '/articles/|/uploads/|\\.pdf'
-BUILTIN = 'enisa-cellar-v2'
+BUILTIN = 'enisa-cellar-v3'
 
 EXCLUDE = re.compile(r"\b(?:withdrawn|superseded|obsolete|archived|draft|consultation|concept paper)\b", re.I)
 
@@ -20,6 +20,28 @@ def clean(s):
 def norm(url):
     p = urlsplit(url)
     return urlunsplit((p.scheme.lower(), p.netloc.lower(), p.path.rstrip("/"), p.query, ""))
+
+def work_id(url):
+    p = urlsplit(url)
+    if p.hostname == 'publications.europa.eu':
+        pattern = r'/resource/cellar/([0-9a-fA-F-]{36})(?:\.\d+)?/?'
+    elif p.hostname == 'op.europa.eu':
+        pattern = r'/en/publication-detail/-/publication/([0-9a-fA-F-]{36})/language-en/?'
+    else:
+        return norm(url)
+    m = re.fullmatch(pattern, p.path)
+    return m.group(1).lower() if m else norm(url)
+
+def viewer(url):
+    key = work_id(url)
+    if not re.fullmatch(r'[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}', key):
+        raise ValueError('Unrecognised CELLAR work URL: '+url)
+    return 'https://op.europa.eu/en/publication-detail/-/publication/'+key+'/language-en'
+
+def abstract_text(value):
+    if '<' in value and '>' in value:
+        return clean(html.fragment_fromstring(value, create_parent=True).text_content())
+    return clean(value)
 
 def designation(title):
     for pattern, label in [(r'threat landscape','Threat Landscape'),(r'handbook','Handbook'),(r'overview','Overview'),(r'methodolog','Methodology'),(r'framework','Framework'),(r'toolkit','Toolkit'),(r'checklist','Checklist'),(r'guid(?:e|ance|eline)|(?:good|best) practices|playbook','Guidance'),(r'recommendation','Recommendation'),(r'report','Report'),(r'study','Study')]:
@@ -54,7 +76,7 @@ def select_rows(rows, ids, result):
     for r in rows:
         w=r['work']['value']; title=clean(r['title']['value'])
         if w not in ids: raise ValueError('Unexpected work identifier')
-        if title: grouped.setdefault(w,[]).append((title,clean(r.get('abstract',{}).get('value',''))))
+        if title: grouped.setdefault(w,[]).append((title,abstract_text(r.get('abstract',{}).get('value',''))))
     docs=[]; review=[]
     for w in sorted(ids):
         choices=grouped.get(w,[])
@@ -65,7 +87,7 @@ def select_rows(rows, ids, result):
         if ADMIN.search(title) or EXCLUDE.search(title):
             review.append(dict(work=w,reason='administrative or excluded title',titles=[title])); continue
         abstracts={a for t,a in choices if a}
-        docs.append(dict(title=title,abstract=next(iter(abstracts)) if len(abstracts)==1 else '',link=w.replace('http://','https://',1)))
+        docs.append(dict(title=title,abstract=next(iter(abstracts)) if len(abstracts)==1 else '',link=viewer(w)))
     result.update(found=len(docs),review=review,missing_abstracts=sum(not d['abstract'] for d in docs),coverage='partial CELLAR coverage; title-based exclusions')
     if not docs: raise ValueError('No eligible English publications')
     return docs
@@ -97,17 +119,27 @@ def prepare(dbpath,out,candidates,result):
         src.backup(db)
         sql='SELECT id,acronym,designation,title,abstract,link,source FROM standards ORDER BY id'
         before=db.execute(sql).fetchall(); old=[r for r in before if r[6]==SOURCE]; result['existing']=len(old)
-        links={norm(r[5]):r for r in old}
+        links={work_id(r[5]):r for r in old}
         if len(links)!=len(old): raise ValueError('Duplicate existing ENISA URLs')
         for c in candidates:
             row=(NAME,designation(c['title']),c['title'],c['abstract'],c['link'],SOURCE)
-            r=links.get(c['link'])
+            r=links.get(work_id(c['link']))
             if r and not row[3] and r[4]: row=row[:3]+(r[4],)+row[4:]
             if r:
                 if r[1:]!=row:
                     db.execute('UPDATE standards SET acronym=?,designation=?,title=?,abstract=?,link=?,source=? WHERE id=? AND source=?',row+(r[0],SOURCE)); updates[r[0]]=(r[0],)+row; changes.append(dict(change='updated',id=r[0],before=r[1:],after=row))
             else:
                 db.execute('INSERT INTO standards(acronym,designation,title,abstract,link,source) VALUES(?,?,?,?,?,?)',row); additions+=1; changes.append(dict(change='new',after=row))
+        # Migrate existing records even if absent from the current catalogue.
+        for r in old:
+            if r[0] in updates: continue
+            if urlsplit(r[5]).hostname != 'publications.europa.eu': continue
+            new_link=viewer(r[5])
+            row=r[:5]+(new_link,)+r[6:]
+            if row != r:
+                db.execute('UPDATE standards SET link=? WHERE id=? AND source=?',(new_link,r[0],SOURCE))
+                updates[r[0]]=row
+                changes.append(dict(change='link migrated',id=r[0],before=r[1:],after=row[1:]))
         after=db.execute(sql).fetchall(); byid={r[0]:r for r in after}
         if len(after)!=len(before)+additions or any(byid.get(r[0])!=updates.get(r[0],r) for r in before): raise ValueError('Unexpected database change')
         if changes: db.execute("INSERT OR REPLACE INTO metadata(key,value) VALUES('exported_utc',?)",(dt.datetime.now(dt.timezone.utc).isoformat(),))
