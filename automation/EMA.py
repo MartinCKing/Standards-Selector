@@ -10,7 +10,7 @@ NAME = 'EMA'
 SOURCE = 'Guidance_EMA.csv'
 CATALOGUE = 'https://www.ema.europa.eu/en/news-events/whats-new'
 LINK_PATTERN = '/articles/|/uploads/|\\.pdf'
-BUILTIN = 'ema-documents-incremental-v1'
+BUILTIN = 'ema-documents-incremental-v2'
 
 EXCLUDE = re.compile(r"\b(?:withdrawn|superseded|obsolete|archived|draft|consultation|concept paper)\b", re.I)
 
@@ -85,6 +85,14 @@ def fetch(url, diagnostics=None):
 INCLUDE = re.compile(r'\b(guidelines?|guidance|reflection papers?|questions and answers|Q&A|recommendations?|templates?|position papers?|points to consider)\b', re.I)
 EXCLUDE_ADMIN = re.compile(r'\b(agenda|minutes|procurement|grant|budget|vacancy|assessment report|business process description|call for proposals)\b', re.I)
 REVIEW = re.compile(r'\b(draft|consultation|concept paper|withdrawn|superseded|obsolete|archived)\b', re.I)
+# User-defined designation precedence; whole words, case insensitive.
+def designation(title):
+    for pattern, label in ((r"\bCECP\b", "Opinion"), (r"\boverview\b", "Overview"),
+                           (r"\bhandbooks?\b", "Handbook"),
+                           (r"\b(?:guidelines?|guidlines?|guidance|advice|ICH)\b", "Guidance")):
+        if re.search(pattern, title, re.I): return label
+    return ""
+
 def parse_page(tree, base):
     tables = [t for t in tree.xpath('//table') if all(x in clean(t.text_content()).lower() for x in ('date','content','status'))]
     if len(tables)!=1: raise ValueError('Expected one EMA change table')
@@ -102,7 +110,7 @@ def parse_page(tree, base):
         title=clean(anchors[0].text_content()); link=norm(urljoin(base,anchors[0].get('href')))
         u=urlsplit(link)
         if u.scheme!='https' or u.hostname!='www.ema.europa.eu' or not title: raise ValueError('Invalid document metadata')
-        decision='include' if INCLUDE.search(title) else 'review: relevance unclear'
+        decision='include' if INCLUDE.search(title) or designation(title) else 'review: relevance unclear'
         if EXCLUDE_ADMIN.search(title): decision='exclude: administrative or product-specific'
         elif REVIEW.search(title): decision='review: status unclear'
         result.append(dict(title=title,link=link,date=date,status=status,decision=decision))
@@ -138,33 +146,51 @@ def verify(out):
         if json.load(f)!=expected: raise ValueError("Fast-load index mismatch")
 
 
+def db_unclassified(out):
+    with closing(sqlite3.connect(out/'public.sqlite3')) as db:
+        return db.execute("SELECT id,title FROM standards WHERE source=? AND COALESCE(designation,'')=''",(SOURCE,)).fetchall()
+
 def prepare(dbpath,out,candidates,result):
-    changes=[]
+    changes=[]; expected_updates={}; additions=0
     with closing(sqlite3.connect(dbpath.resolve().as_uri()+'?mode=ro',uri=True)) as src, closing(sqlite3.connect(out/'public.sqlite3')) as db:
         if src.execute('PRAGMA integrity_check').fetchall()!=[('ok',)]: raise ValueError('Input integrity failed')
         src.backup(db)
         before=db.execute('SELECT * FROM standards ORDER BY id').fetchall()
         old=db.execute('SELECT id,acronym,designation,title,abstract,link,source FROM standards WHERE source=?',(SOURCE,)).fetchall()
         result['existing']=len(old)
+        for r in old:
+            label=designation(r[3])
+            if label and label != r[2]:
+                db.execute('UPDATE standards SET designation=? WHERE id=? AND source=?',(label,r[0],SOURCE))
+                updated=list(r); updated[2]=label
+                expected_updates[r[0]]=label
+                changes.append(dict(change='designation',id=r[0],before=list(r[1:]),after=updated[1:]))
         links={norm(r[5]) for r in old}; titles={clean(r[3]).casefold() for r in old}
         for c in candidates:
             if c['decision']!='include': continue
             if c['link'] in links or c['title'].casefold() in titles:
                 c['decision']='existing match: review revision manually' if c['status']=='Updated' else 'existing match'
                 continue
-            row=(NAME,'',c['title'],'',c['link'],SOURCE)
+            row=(NAME,designation(c['title']),c['title'],'',c['link'],SOURCE)
             db.execute('INSERT INTO standards(acronym,designation,title,abstract,link,source) VALUES(?,?,?,?,?,?)',row)
-            changes.append(dict(change='new',after=list(row))); links.add(c['link']); titles.add(c['title'].casefold()); c['decision']='proposed addition'
+            additions+=1; changes.append(dict(change='new',after=list(row))); links.add(c['link']); titles.add(c['title'].casefold()); c['decision']='proposed addition'
         if not old and not changes: raise ValueError('Initial extraction yielded no eligible documents')
         after=db.execute('SELECT * FROM standards ORDER BY id').fetchall()
         byid={r[0]:r for r in after}
-        if any(byid.get(r[0])!=r for r in before) or len(after)!=len(before)+len(changes): raise ValueError('Existing records changed')
+        columns=[c[1] for c in db.execute('PRAGMA table_info(standards)')]
+        id_col=columns.index('id'); des_col=columns.index('designation')
+        byid={r[id_col]:r for r in after}
+        for r in before:
+            expected=list(r)
+            if r[id_col] in expected_updates: expected[des_col]=expected_updates[r[id_col]]
+            if byid.get(r[id_col])!=tuple(expected): raise ValueError('Unexpected existing record change')
+        if len(after)!=len(before)+additions: raise ValueError('Unexpected row count')
         if changes: db.execute("INSERT OR REPLACE INTO metadata(key,value) VALUES('exported_utc',?)",(dt.datetime.now(dt.timezone.utc).isoformat(),))
         db.commit()
         (out/'search-index.json.gz').write_bytes(gzip.compress(json.dumps(payload(db),ensure_ascii=False,separators=(',',':')).encode(),mtime=0))
     verify(out)
     (out/'catalogue-changes.json').write_text(json.dumps(changes,ensure_ascii=False,indent=2))
-    result.update(new=len(changes),updated=0,removed=0,unchanged=len(old),status='validated')
+    result.update(new=additions,updated=len(expected_updates),removed=0,unchanged=len(old)-len(expected_updates),unclassified=[dict(id=r[0],title=r[1]) for r in db_unclassified(out)],status='validated')
     return len(changes)
 
 def main():
