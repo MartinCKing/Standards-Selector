@@ -10,7 +10,7 @@ NAME = 'TGA'
 SOURCE = 'Guidance_TGA.csv'
 CATALOGUE = 'https://www.tga.gov.au/resources/guidance'
 LINK_PATTERN = '/articles/|/uploads/|\\.pdf'
-BUILTIN = 'tga-rss-v4'
+BUILTIN = 'tga-rss-v5'
 
 EXCLUDE = re.compile(r"\b(?:withdrawn|superseded|obsolete|archived|draft|consultation|concept paper)\b", re.I)
 
@@ -51,29 +51,38 @@ def parse_feed(content, designation):
     if not rows: raise ValueError('Empty feed')
     return rows
 
-def extract(result, debug):
-    import requests
+def extract(result, debug, feed_dir=None):
+    if feed_dir is None:
+        import requests
     debug.mkdir(parents=True,exist_ok=True)
     docs={}; statuses=[]
     result['feeds']=statuses
+    result['retrieval']='local' if feed_dir is not None else 'online'
     result['coverage']='partial; RSS updates only; no completeness claim'
     for name,(url,designation) in FEEDS.items():
-        status=dict(name=name,url=url); statuses.append(status)
+        status=dict(name=name,url=url,retrieval=result['retrieval']); statuses.append(status)
         try:
-            with requests.get(url,headers={'User-Agent':'StandardsSelector-CatalogueMonitor/3.0','Accept':'application/rss+xml, application/xml, text/xml'},timeout=(10,45),stream=True) as r:
-                status['http_status']=r.status_code
-                status['final_url']=r.url
-                status['content_type']=r.headers.get('Content-Type','')
-                canonical(r.url)
-                r.raise_for_status()
-                content=bytearray()
-                for chunk in r.iter_content(65536):
-                    content.extend(chunk)
-                    if len(content)>12_000_000: raise ValueError('Feed too large')
-                (debug/(name+'.xml')).write_bytes(content)
-                rows=parse_feed(bytes(content),designation)
-                if any(k in docs and docs[k]!=v for k,v in rows.items()): raise ValueError('Conflicting cross-feed records')
-                docs.update(rows); status.update(status='validated',found=len(rows))
+            if feed_dir is not None:
+                path=feed_dir/(name+'.xml')
+                status['local_file']=str(path)
+                if not path.is_file(): raise ValueError('Local feed not provided')
+                with path.open('rb') as f: content=f.read(12_000_001)
+                if len(content)>12_000_000: raise ValueError('Feed too large')
+            else:
+                with requests.get(url,headers={'User-Agent':'StandardsSelector-CatalogueMonitor/3.0','Accept':'application/rss+xml, application/xml, text/xml'},timeout=(10,45),stream=True) as r:
+                    status['http_status']=r.status_code
+                    status['final_url']=r.url
+                    status['content_type']=r.headers.get('Content-Type','')
+                    canonical(r.url)
+                    r.raise_for_status()
+                    content=bytearray()
+                    for chunk in r.iter_content(65536):
+                        content.extend(chunk)
+                        if len(content)>12_000_000: raise ValueError('Feed too large')
+            (debug/(name+'.xml')).write_bytes(content)
+            rows=parse_feed(bytes(content),designation)
+            if any(k in docs and docs[k]!=v for k,v in rows.items()): raise ValueError('Conflicting cross-feed records')
+            docs.update(rows); status.update(status='validated',found=len(rows))
         except Exception as exc:
             status.update(status='blocked',error=str(exc))
     result['feeds_validated']=sum(s['status']=='validated' for s in statuses)
@@ -125,7 +134,7 @@ def verify(out):
 
 
 def main():
-    p=argparse.ArgumentParser(); p.add_argument('--db',type=Path,default=Path('public.sqlite3')); p.add_argument('--output',type=Path,required=True); p.add_argument('--verify-only',action='store_true'); args=p.parse_args()
+    p=argparse.ArgumentParser(); p.add_argument('--db',type=Path,default=Path('public.sqlite3')); p.add_argument('--output',type=Path,required=True); p.add_argument('--verify-only',action='store_true'); p.add_argument('--feed-dir',type=Path,help='Import local XML files only; no TGA network requests'); args=p.parse_args()
     if args.verify_only: verify(args.output); return
     out=args.output; out.mkdir(parents=True,exist_ok=True)
     identity=hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
@@ -133,7 +142,7 @@ def main():
     report=dict(eligible=False,changed=0,adapter_id=identity,sources=[result])
     try:
         with closing(sqlite3.connect(args.db.resolve().as_uri()+'?mode=ro',uri=True)) as db: result['existing']=db.execute('SELECT count(*) FROM standards WHERE source=?',(SOURCE,)).fetchone()[0]
-        candidates=extract(result,out/"diagnostics"); changed=prepare(args.db,out,candidates,result)
+        candidates=extract(result,out/"diagnostics",args.feed_dir); changed=prepare(args.db,out,candidates,result)
         (out/'approval.json').write_text(json.dumps(dict(source=SOURCE,adapter_id=identity),sort_keys=True)+'\n')
         report.update(eligible=True,changed=changed)
     except Exception as exc:
