@@ -109,11 +109,20 @@ def candidate(item):
     t,u=next(iter(links.values()),(title,item['notice'].split('?')[0]))
     if GENERIC.fullmatch(t) or len(t)<15:t=title
     return {'title':t,'link':u,'notice':item['notice'],'date':item['date'],'designation':next(iter(refs.values()),'EDQM Guidance'),'direct':bool(direct(u))}
-def extract(out,reference_dir):
+def reference_files(reference_dir, repo_root=Path('.')):
+    # Existing GitHub root uploads take precedence over same-named nested files.
+    paths={p.name:p for p in reference_dir.glob('*.xml')}
+    for name in ('cep.xml','pheur.xml'):
+        p=repo_root/name
+        if p.is_file() or p.is_symlink():paths[name]=p
+    return sorted(paths.values(),key=str)
+
+def extract(out,reference_dir,repo_root=Path('.')):
     reports={};items={};reviews=[]
     today=dt.datetime.now(dt.timezone.utc).date()
     fresh=0;bad=0
-    files=sorted(reference_dir.glob('*.xml'))
+    files=reference_files(reference_dir,repo_root)
+    print('EDQM reference files:', [str(p) for p in files],flush=True)
     for p in files:
         try:
             if p.is_symlink() or p.stat().st_size>6_000_000:raise ValueError('Unexpected reference file')
@@ -128,22 +137,23 @@ def extract(out,reference_dir):
             captured=dt.date.fromisoformat(date(stamp))
             if captured>today:raise ValueError('Reference timestamp is in the future')
             if (today-captured).days>14:
-                reports[p.name]={'status':'stale; refresh required','feed':url,'as_of':str(captured)}
+                reports[str(p)]={'status':'stale; refresh required','feed':url,'as_of':str(captured)}
                 continue
             rows=parse_feed(data,url)
             count=len(root.xpath('./channel/item'))
             if not count or len(rows)!=count:raise ValueError('Incomplete reference item metadata')
             if any(dt.date.fromisoformat(x['date'])>captured for x in rows):raise ValueError('Item timestamp later than channel capture')
             fresh+=1
-            reports[p.name]={'status':'validated','feed':url,'as_of':str(captured),'items':len(rows),'sha256':hashlib.sha256(data).hexdigest()}
+            reports[str(p)]={'status':'validated','feed':url,'as_of':str(captured),'items':len(rows),'sha256':hashlib.sha256(data).hexdigest()}
             for x in rows:
                 k=canonical(x['notice'])
                 if k not in items or x['date']>items[k]['date']:items[k]=x
         except Exception as e:
-            bad+=1;reports[p.name]={'status':'invalid; no database update','error':str(e)}
+            bad+=1;reports[str(p)]={'status':'invalid; no database update','error':str(e)}
     dump(out/'discovery-report.json',reports)
     if bad:raise ValueError('Invalid EDQM reference file; correct it before publishing')
-    if not fresh:raise ValueError('No fresh valid EDQM RSS references; upload current XML files to references/edqm/')
+    if not files:raise ValueError('No EDQM XML files found. Upload cep.xml and pheur.xml to repository root or XML references to references/edqm/.')
+    if not fresh:raise ValueError('EDQM XML files found but all are stale. Refresh the RSS files; inspect discovery-report.json.')
     cutoff=(today-dt.timedelta(days=180)).isoformat()
     candidates=[]
     for x in items.values():
