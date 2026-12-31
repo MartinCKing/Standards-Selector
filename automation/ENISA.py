@@ -8,9 +8,9 @@ from urllib.error import HTTPError
 from lxml import html
 NAME = 'ENISA'
 SOURCE = 'Guidance_ENISA.csv'
-CATALOGUE = 'https://www.enisa.europa.eu/publications?f%5B0%5D=type%3A515'
+CATALOGUE = 'https://publications.europa.eu/webapi/rdf/sparql'
 LINK_PATTERN = '/articles/|/uploads/|\\.pdf'
-BUILTIN = 'enisa-publications-v1'
+BUILTIN = 'enisa-cellar-v2'
 
 EXCLUDE = re.compile(r"\b(?:withdrawn|superseded|obsolete|archived|draft|consultation|concept paper)\b", re.I)
 
@@ -21,116 +21,74 @@ def norm(url):
     p = urlsplit(url)
     return urlunsplit((p.scheme.lower(), p.netloc.lower(), p.path.rstrip("/"), p.query, ""))
 
-def fetch(url, diagnostics=None):
-    import requests
-    diagnostics = diagnostics if diagnostics is not None else []
-    headers = {"User-Agent": "StandardsSelector-CatalogueMonitor/2.0",
-               "Accept": "text/html,application/xhtml+xml",
-               "Accept-Language": "en", "Cache-Control": "no-cache"}
-    def validate(content, final, content_type, status):
-        if status != 200: raise ValueError(f"HTTP {status}")
-        if urlsplit(final).scheme != "https" or urlsplit(final).hostname not in ("www.enisa.europa.eu", "enisa.europa.eu"):
-            raise ValueError("Unexpected catalogue destination")
-        if "html" not in content_type.lower(): raise ValueError("Expected HTML catalogue")
-        if not content or len(content)>12_000_000: raise ValueError("Empty or oversized catalogue")
-        return html.fromstring(content), final
-    for method in ("requests", "curl"):
-        for attempt in range(1, 4):
-            entry = {"method": method, "attempt": attempt}
-            diagnostics.append(entry)
-            start = time.monotonic()
-            try:
-                if method == "requests":
-                    with requests.get(url, headers=headers, timeout=(10, 25), stream=True) as r:
-                        status = r.status_code
-                        entry["http_status"] = status
-                        if status in (401, 403, 429, 451):
-                            raise PermissionError(f"HTTP {status}; access restricted or rate limited")
-                        r.raise_for_status()
-                        content = bytearray()
-                        for chunk in r.iter_content(65536):
-                            content.extend(chunk)
-                            if len(content)>12_000_000: raise ValueError("Catalogue too large")
-                        result = validate(bytes(content), r.url, r.headers.get("Content-Type", ""), status)
-                else:
-                    with tempfile.TemporaryDirectory() as tmp:
-                        target = Path(tmp)/"catalogue.html"
-                        cmd = ["curl", "--silent", "--show-error", "--location", "--max-redirs", "5",
-                               "--proto", "=https", "--proto-redir", "=https", "--connect-timeout", "10",
-                               "--max-time", "40", "--max-filesize", "12000000", "--compressed",
-                               "--output", str(target), "--write-out", "%{http_code}\n%{content_type}\n%{url_effective}"]
-                        for key, value in headers.items(): cmd.extend(["--header", f"{key}: {value}"])
-                        proc = subprocess.run(cmd+[url], capture_output=True, text=True, timeout=45)
-                        entry["curl_exit"] = proc.returncode
-                        parts = proc.stdout.splitlines()
-                        if parts and parts[0].isdigit():
-                            status = int(parts[0]); entry["http_status"] = status
-                            if status in (401,403,429,451): raise PermissionError(f"HTTP {status}; access restricted or rate limited")
-                        if proc.returncode: raise OSError(proc.stderr.strip()[:500] or "curl failed")
-                        status, ctype, final = parts
-                        result = validate(target.read_bytes(), final, ctype, int(status))
-                entry["outcome"] = "success"
-                return result
-            except PermissionError as exc:
-                entry["error"] = str(exc)
-                raise
-            except Exception as exc:
-                entry["error"] = f"{type(exc).__name__}: {exc}"[:500]
-                if attempt < 3: time.sleep(2**attempt)
-            finally:
-                entry["elapsed_seconds"] = round(time.monotonic()-start, 2)
-    raise ValueError("Catalogue retrieval failed with requests and curl; inspect retrieval_attempts")
-
-
-
 def designation(title):
     for pattern, label in [(r'threat landscape','Threat Landscape'),(r'handbook','Handbook'),(r'overview','Overview'),(r'methodolog','Methodology'),(r'framework','Framework'),(r'toolkit','Toolkit'),(r'checklist','Checklist'),(r'guid(?:e|ance|eline)|(?:good|best) practices|playbook','Guidance'),(r'recommendation','Recommendation'),(r'report','Report'),(r'study','Study')]:
         if re.search(pattern,title,re.I): return label
     return 'Publication'
 
-def parse_page(tree, base):
-    # Scope to the all-publications section, not the featured cards.
-    headings=tree.xpath('//h2 | //h3 | //h4')
-    active=False; rows={}
-    for heading in headings:
-        if clean(heading.text_content()).lower()=='all publications': active=True; continue
-        if not active: continue
-        for a in heading.xpath('.//a[@href]'):
-            link=norm(urljoin(base,a.get('href'))); u=urlsplit(link)
-            if u.scheme!='https' or u.hostname not in ('www.enisa.europa.eu','enisa.europa.eu') or not re.fullmatch(r'/publications/[^/]+',u.path) or u.query: continue
-            title=clean(a.text_content())
-            if not title: continue
-            desc=''
-            for card in heading.iterancestors():
-                if len(card.xpath('.//h2[a] | .//h3[a] | .//h4[a]'))!=1: break
-                parts=[clean(x.text_content()) for x in card.xpath('.//p') if clean(x.text_content())]
-                if parts: desc=' '.join(parts); break
-            rows[link]=dict(title=title,link=link,abstract=desc)
-    if not rows: raise ValueError('No publication cards found after All publications heading')
-    return list(rows.values())
+PREFIX = """PREFIX cdm: <http://publications.europa.eu/ontology/cdm#>
+"""
+AUTHOR = "?work cdm:work_created_by_agent <http://publications.europa.eu/resource/authority/corporate-body/ENISA> ."
+ADMIN = re.compile(r"annual accounts|financial statements|financial report|budget|work programme|programming document|consolidated annual activity report|discharge|annual activity report|staff regulations", re.I)
+
+def query(name, sparql, result):
+    import requests
+    folder = Path(result['diagnostics']); folder.mkdir(exist_ok=True)
+    (folder/(name+'.rq')).write_text(sparql)
+    for attempt in range(2):
+        entry = dict(query=name, attempt=attempt+1); result.setdefault('retrieval_attempts', []).append(entry)
+        try:
+            r = requests.get(CATALOGUE, params={'query':sparql}, headers={'Accept':'application/sparql-results+json','User-Agent':'StandardsSelector/2.0'}, timeout=(15,120))
+            entry['http_status']=r.status_code
+            (folder/(name+'.response')).write_bytes(r.content)
+            (folder/(name+'.headers.json')).write_text(json.dumps(dict(r.headers)))
+            r.raise_for_status()
+            return r.json()['results']['bindings']
+        except Exception as exc:
+            entry['error']=str(exc)
+            if getattr(getattr(exc,'response',None),'status_code',None) in (401,403,429,451) or attempt==1: raise
+            time.sleep(3)
+
+def select_rows(rows, ids, result):
+    grouped={}
+    for r in rows:
+        w=r['work']['value']; title=clean(r['title']['value'])
+        if w not in ids: raise ValueError('Unexpected work identifier')
+        if title: grouped.setdefault(w,[]).append((title,clean(r.get('abstract',{}).get('value',''))))
+    docs=[]; review=[]
+    for w in sorted(ids):
+        choices=grouped.get(w,[])
+        titles={t for t,a in choices}
+        if len(titles)!=1:
+            review.append(dict(work=w,reason='missing or ambiguous English title',titles=sorted(titles))); continue
+        title=next(iter(titles))
+        if ADMIN.search(title) or EXCLUDE.search(title):
+            review.append(dict(work=w,reason='administrative or excluded title',titles=[title])); continue
+        abstracts={a for t,a in choices if a}
+        docs.append(dict(title=title,abstract=next(iter(abstracts)) if len(abstracts)==1 else '',link=w.replace('http://','https://',1)))
+    result.update(found=len(docs),review=review,missing_abstracts=sum(not d['abstract'] for d in docs),coverage='partial CELLAR coverage; title-based exclusions')
+    if not docs: raise ValueError('No eligible English publications')
+    return docs
 
 def extract(result):
-    docs={}; page=0; expected=None
-    while page<150:
-        url=CATALOGUE+('&page='+str(page) if page else '')
-        tree,base=fetch(url,result.setdefault('retrieval_attempts',[]))
-        if expected is None:
-            m=re.search(r'ENISA Reports\s*\(([\d,]+)\)',clean(tree.text_content()),re.I)
-            if not m: raise ValueError('Missing advertised ENISA Reports count')
-            expected=int(m.group(1).replace(',',''))
-        rows=parse_page(tree,base)
-        for row in rows:
-            if row['link'] in docs: raise ValueError('Duplicate across pages; pagination not verified')
-            docs[row['link']]=row
-        page+=1
-        result.update(found=len(docs),pages=page,expected=expected)
-        if len(docs)==expected: break
-        if len(docs)>expected: raise ValueError('More records than advertised; filter may not be applied')
-        time.sleep(1)
-    if not docs or len(docs)!=expected: raise ValueError('Incomplete catalogue')
-    result['candidates']=list(docs.values())
-    result['missing_abstracts']=sum(not r['abstract'] for r in docs.values())
-    return list(docs.values())
+    count=query('count',PREFIX+'SELECT (COUNT(DISTINCT ?work) AS ?count) WHERE { '+AUTHOR+' }',result)
+    expected=int(count[0]['count']['value'])
+    ids=set()
+    for offset in range(0,expected,100):
+        rows=query('ids-'+str(offset),PREFIX+'SELECT DISTINCT ?work WHERE { '+AUTHOR+' } ORDER BY ?work LIMIT 100 OFFSET '+str(offset),result)
+        ids.update(r['work']['value'] for r in rows)
+    if expected<1 or len(ids)!=expected: raise ValueError('Incomplete work inventory')
+    if any(not re.fullmatch(r'http://publications\.europa\.eu/resource/cellar/[0-9a-fA-F-]{36}',w) for w in ids): raise ValueError('Unexpected CELLAR identifier')
+    result['expected']=expected; result['inventory_count']=len(ids)
+    rows=[]
+    ordered=sorted(ids)
+    for i in range(0,len(ordered),40):
+        values=' '.join('<'+w+'>' for w in ordered[i:i+40])
+        q=PREFIX+"SELECT DISTINCT ?work ?title ?abstract WHERE { VALUES ?work { "+values+" } ?expression cdm:expression_belongs_to_work ?work ; cdm:expression_uses_language <http://publications.europa.eu/resource/authority/language/ENG> ; cdm:expression_title ?title . OPTIONAL { ?expression cdm:expression_abstract ?abstract . FILTER(lang(?abstract) = '' || langMatches(lang(?abstract), 'en')) } }"
+        rows.extend(query('english-'+str(i),q,result))
+    docs=select_rows(rows,ids,result)
+    result['candidates']=docs
+    return docs
 
 def prepare(dbpath,out,candidates,result):
     changes=[]; updates={}; additions=0
@@ -144,6 +102,7 @@ def prepare(dbpath,out,candidates,result):
         for c in candidates:
             row=(NAME,designation(c['title']),c['title'],c['abstract'],c['link'],SOURCE)
             r=links.get(c['link'])
+            if r and not row[3] and r[4]: row=row[:3]+(r[4],)+row[4:]
             if r:
                 if r[1:]!=row:
                     db.execute('UPDATE standards SET acronym=?,designation=?,title=?,abstract=?,link=?,source=? WHERE id=? AND source=?',row+(r[0],SOURCE)); updates[r[0]]=(r[0],)+row; changes.append(dict(change='updated',id=r[0],before=r[1:],after=row))
@@ -178,7 +137,7 @@ def main():
     if args.verify_only: verify(args.output); return
     out=args.output; out.mkdir(parents=True,exist_ok=True)
     identity=hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
-    result=dict(name=NAME,source=SOURCE,catalogue=CATALOGUE,mode=BUILTIN,existing=0,found=0)
+    result=dict(name=NAME,source=SOURCE,catalogue=CATALOGUE,mode=BUILTIN,existing=0,found=0,diagnostics=str(out/'diagnostics'))
     report=dict(eligible=False,changed=0,adapter_id=identity,sources=[result])
     try:
         with closing(sqlite3.connect(args.db.resolve().as_uri()+'?mode=ro',uri=True)) as db: result['existing']=db.execute('SELECT count(*) FROM standards WHERE source=?',(SOURCE,)).fetchone()[0]
