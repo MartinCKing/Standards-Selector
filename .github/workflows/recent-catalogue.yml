@@ -1,0 +1,56 @@
+name: Recent catalogue history
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - public.sqlite3
+  schedule:
+    - cron: '0 6 * * *'
+      timezone: Europe/Zurich
+
+permissions:
+  contents: read
+
+concurrency:
+  group: standards-selector-fda-update
+  queue: max
+
+jobs:
+  refresh:
+    if: github.repository == 'MartinCKing/Standards-Selector' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check publication credential
+        env:
+          FDA_UPDATE_TOKEN: ${{ secrets.FDA_UPDATE_TOKEN }}
+        run: test -n "$FDA_UPDATE_TOKEN" || { echo "::error::Configure FDA_UPDATE_TOKEN with Contents read/write"; exit 1; }
+      - uses: actions/checkout@v6
+        with:
+          ref: main
+          token: ${{ secrets.FDA_UPDATE_TOKEN }}
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Refresh independent catalogue history
+        run: |
+          set -euo pipefail
+          python automation/RecentCatalogue.py --db public.sqlite3 --history catalogue-history.sqlite3 --output recent-catalogue.json | tee "$RUNNER_TEMP/recent-report.json"
+          python - <<'PY'
+          import json, os
+          from pathlib import Path
+          r=json.loads((Path(os.environ["RUNNER_TEMP"])/"recent-report.json").read_text())
+          with open(os.environ["GITHUB_STEP_SUMMARY"],"a") as f:
+              f.write(f"## Recent catalogue history\n\n- Catalogue rows: {r['catalogue_rows']}\n- Last 24 hours: {r['last_24_hours']}\n- Last 7 days: {r['last_7_days']}\n- Baseline: {r['baseline']}\n- Recorded events: {r['recorded_events']}\n")
+          PY
+      - name: Publish history and rolling index
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -- catalogue-history.sqlite3 recent-catalogue.json
+          git diff --cached --quiet && exit 0
+          git commit -m 'Refresh rolling catalogue change history'
+          git push origin HEAD:refs/heads/main
