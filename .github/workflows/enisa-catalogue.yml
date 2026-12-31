@@ -7,8 +7,8 @@ on:
         type: boolean
         default: false
   schedule:
-    - cron: '52 4 * * *'
-      timezone: Europe/Zurich
+    - cron: '52 3 * * *'
+
 
 permissions:
   contents: read
@@ -19,7 +19,7 @@ jobs:
   extract:
     if: github.repository == 'MartinCKing/Standards-Selector' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 45
     outputs:
       changed: ${{ steps.prepare.outputs.changed }}
       eligible: ${{ steps.prepare.outputs.eligible }}
@@ -33,7 +33,7 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
-      - run: python -m pip install lxml==6.1.1 requests==2.32.5
+      - run: python -m pip install lxml requests==2.32.5
       - name: Extract and validate ENISA catalogue
         id: prepare
         run: |
@@ -90,7 +90,7 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
-      - run: python -m pip install lxml==6.1.1 requests==2.32.5
+      - run: python -m pip install lxml requests==2.32.5
       - uses: actions/download-artifact@v7
         with:
           name: enisa-catalogue-extraction
