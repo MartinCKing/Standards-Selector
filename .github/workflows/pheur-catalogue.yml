@@ -1,0 +1,87 @@
+name: Ph. Eur. catalogue update
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Commit validated SQLite, fast-load index and scan position to main
+        type: boolean
+        default: true
+  schedule:
+    - cron: '17 5 * * *'
+      timezone: Europe/Zurich
+permissions:
+  contents: read
+concurrency:
+  group: standards-selector-fda-update
+  queue: max
+jobs:
+  update:
+    if: github.repository == 'MartinCKing/Standards-Selector' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: main
+          token: ${{ secrets.FDA_UPDATE_TOKEN }}
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: python -m pip install 'lxml>=5,<7'
+      - name: Check two pages and individual monograph status
+        id: scan
+        env:
+          SCHEDULED: ${{ github.event_name == 'schedule' }}
+        run: |
+          set -euo pipefail
+          extra=()
+          if [ "$SCHEDULED" = "true" ]; then extra+=(--scheduled); fi
+          python automation/PHEUR.py --output "$RUNNER_TEMP/pheur" "${extra[@]}"
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: pheur-catalogue-extraction
+          path: ${{ runner.temp }}/pheur/
+          retention-days: 14
+          if-no-files-found: warn
+      - name: Reconcile against latest main and publish
+        if: steps.scan.outcome == 'success' && (github.event_name == 'schedule' || inputs.publish == true)
+        env:
+          SCHEDULED: ${{ github.event_name == 'schedule' }}
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          extra=()
+          if [ "$SCHEDULED" = "true" ]; then extra+=(--scheduled); fi
+          for attempt in 1 2 3 4; do
+            git fetch --no-tags origin refs/heads/main
+            git checkout --detach FETCH_HEAD
+            base=$(git rev-parse HEAD)
+            out="$RUNNER_TEMP/pheur-reconcile-$attempt"
+            python automation/PHEUR.py --output "$out" --reconcile "$RUNNER_TEMP/pheur/batch.json" "${extra[@]}"
+            changed=$(python -c 'import json,sys; print(json.load(open(sys.argv[1]))["changed"])' "$out/update-report.json")
+            if [ "$changed" -gt 0 ]; then
+              cp "$out/public.sqlite3" public.sqlite3
+              cp "$out/search-index.json.gz" search-index.json.gz
+              git add -- public.sqlite3 search-index.json.gz
+            fi
+            mkdir -p .catalogue-state .catalogue-approvals
+            cp "$out/pheur-state.json" .catalogue-state/pheur.json
+            git add -- .catalogue-state/pheur.json
+            if [ "$SCHEDULED" != "true" ]; then
+              cp "$out/approval.json" .catalogue-approvals/pheur.json
+              git add -- .catalogue-approvals/pheur.json
+            fi
+            git diff --cached --quiet && exit 0
+            git commit -m 'Automated Ph. Eur. rolling catalogue update'
+            if git push origin HEAD:refs/heads/main; then exit 0; fi
+            git fetch --no-tags origin refs/heads/main
+            if [ "$(git rev-parse FETCH_HEAD)" = "$base" ]; then
+              echo "::error::Push rejected; check token permissions or branch protection."
+              exit 1
+            fi
+            sleep $((attempt*5))
+          done
+          echo "::error::Repeated concurrent updates; rerun."
+          exit 1
