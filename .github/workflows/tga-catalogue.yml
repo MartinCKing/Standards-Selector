@@ -56,6 +56,16 @@ jobs:
           s=r["sources"][0]
           with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as f:
               f.write(f"## TGA catalogue\n\n- Source: {s['source']}\n- Existing: {s['existing']}\n- Found: {s['found']}\n- Status: {s['status']}\n- Adapter approval marker matches: {approved}\n- Validated changes: {r['changed']}\n")
+              f.write(f"- Coverage: {s.get('coverage', 'not available')}\n")
+              if s.get("error"):
+                  f.write(f"- Extraction error: {s['error']}\n")
+              f.write("\n### RSS feed diagnostics\n\n")
+              for feed in s.get("feeds", []):
+                  f.write(f"- **{feed['name']}**: {feed['status']}; HTTP {feed.get('http_status', 'not received')}; records: {feed.get('found', 0)}\n")
+                  if feed.get("error"):
+                      f.write(f"  - Error: {feed['error']}\n")
+              if r["eligible"] and not s.get("all_feeds_validated", False):
+                  f.write("\n**Partial extraction:** one or more RSS feeds failed; only validated feed records are included. Review diagnostics before approving publication.\n")
               if not r["eligible"]:
                   f.write("\n**Publication blocked. Inspect the report.**\n")
               elif not approved:
