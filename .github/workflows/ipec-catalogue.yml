@@ -17,7 +17,7 @@ concurrency:
   queue: max
 jobs:
   extract:
-    if: github.repository == 'MartinCKing/Standards-Selector' && github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || vars.CATALOGUE_IPEC_FEED_URL != '')
+    if: github.repository == 'MartinCKing/Standards-Selector' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     outputs:
@@ -58,11 +58,11 @@ jobs:
                   f.write(f"{k}={str(v).lower()}\n")
           s=r["sources"][0]
           with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as f:
-              f.write(f"## IPEC catalogue\n\n- Source: {s['source']}\n- Existing: {s['existing']}\n- Found: {s['found']}\n- Status: {s['status']}\n- Approved for nightly publication: {approved}\n- Validated changes: {r['changed']}\n")
+              f.write(f"## IPEC catalogue\n\n- Source: {s['source']}\n- Existing: {s['existing']}\n- Found: {s['found']}\n- Status: {s['status']}\n- Adapter approval marker matches: {approved}\n- Validated changes: {r['changed']}\n")
               if not r["eligible"]:
                   f.write("\n**Publication blocked. Inspect the report.**\n")
               elif not approved:
-                  f.write("\n**Preview only until a successful manual publish approves this adapter.**\n")
+                  f.write("\n**Preview only until manual publication. Public catalogue mode always requires manual publication.**\n")
           PY
       - uses: actions/upload-artifact@v6
         with:
@@ -73,11 +73,11 @@ jobs:
       - name: Reject an unvalidated catalogue
         if: steps.prepare.outputs.eligible != 'true'
         run: |
-          echo "::error::Catalogue incomplete, unavailable, or authorized feed not configured. See update-report.json. No database update."
+          echo "::error::Catalogue validation failed or source unavailable. See update-report.json. No database update."
           exit 1
   publish:
     needs: extract
-    if: needs.extract.outputs.eligible == 'true' && ((github.event_name == 'workflow_dispatch' && inputs.publish == true) || (github.event_name == 'schedule' && needs.extract.outputs.approved == 'true' && needs.extract.outputs.changed == 'true'))
+    if: needs.extract.outputs.eligible == 'true' && ((github.event_name == 'workflow_dispatch' && inputs.publish == true) || (github.event_name == 'schedule' && vars.CATALOGUE_IPEC_FEED_URL != '' && needs.extract.outputs.approved == 'true' && needs.extract.outputs.changed == 'true'))
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
