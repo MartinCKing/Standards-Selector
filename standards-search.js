@@ -49,10 +49,10 @@ const orderCache=new WeakMap();
 const monthNumbers={jan:1,feb:2,mar:3,apr:4,may:5,jun:6,jul:7,aug:8,sep:9,oct:10,nov:11,dec:12};
 function catalogueDate(value){
   const s=String(value||'').trim();
-  let m=s.match(/^((?:19|20)\d{2})(?:-(\d{2})(?:-(\d{2}))?)?(?![\d-])/),y,mo=0,d=0;
+  let m=s.match(/^((?:18|19|20)\d{2})(?:-(\d{2})(?:-(\d{2}))?)?(?![\d-])/),y,mo=0,d=0;
   if(m){y=Number(m[1]);mo=Number(m[2]||0);d=Number(m[3]||0);if((m[2]&&!mo)||(m[3]&&!d))return 0;}
-  else if(m=s.match(/^(\d{1,2})[. ]+([a-z]{3,9})[ ,]+((?:19|20)\d{2})\b/i)){d=Number(m[1]);mo=monthNumbers[m[2].slice(0,3).toLowerCase()];y=Number(m[3]);}
-  else if(m=s.match(/^([a-z]{3,9})[ ,]+(?:(\d{1,2}),?\s+)?((?:19|20)\d{2})\b/i)){mo=monthNumbers[m[1].slice(0,3).toLowerCase()];d=Number(m[2]||0);y=Number(m[3]);}
+  else if(m=s.match(/^(\d{1,2})[. ]+([a-z]{3,9})[ ,]+((?:18|19|20)\d{2})\b/i)){d=Number(m[1]);mo=monthNumbers[m[2].slice(0,3).toLowerCase()];y=Number(m[3]);}
+  else if(m=s.match(/^([a-z]{3,9})[ ,]+(?:(\d{1,2}),?\s+)?((?:18|19|20)\d{2})\b/i)){mo=monthNumbers[m[1].slice(0,3).toLowerCase()];d=Number(m[2]||0);y=Number(m[3]);}
   else return 0;
   if(!Number.isInteger(mo)||mo<0||mo>12||d<0||d>31||d&&!mo)return 0;
   if(d&&new Date(Date.UTC(y,mo-1,d)).getUTCMonth()!==mo-1)return 0;
@@ -61,27 +61,30 @@ function catalogueDate(value){
 function designationParts(row){
   let ref=String(row[2]||'').trim(),date=0;
   // Date-only values and date prefixes/suffixes separated from the document type.
-  const prefix=ref.match(/^((?:19|20)\d{2}-\d{2}(?:-\d{2})?)(?=$|\s|[|:])/);
+  const prefix=ref.match(/^((?:18|19|20)\d{2}-\d{2}(?:-\d{2})?)(?=$|\s|[|:])/);
   if(prefix&&(date=catalogueDate(prefix[1])))ref=ref.slice(prefix[0].length).replace(/^[\s|:–—-]+/,'');
-  const labeled=ref.match(/^((?:19|20)\d{2})\s*\|\s*/);
+  const labeled=ref.match(/^((?:18|19|20)\d{2})\s*\|\s*/);
   if(labeled){date=catalogueDate(labeled[1]);ref=ref.slice(labeled[0].length);}
-  const suffix=ref.match(/\s+\|\s+((?:19|20)\d{2}(?:-\d{2}(?:-\d{2})?)?)$/);
+  const suffix=ref.match(/\s+\|\s+((?:18|19|20)\d{2}(?:-\d{2}(?:-\d{2})?)?)$/);
   if(suffix&&(date=catalogueDate(suffix[1])))ref=ref.slice(0,suffix.index);
   // A bare year on a guidance entry is not a formal reference.
-  if(/^(?:19|20)\d{2}$/.test(ref)&&/^guidance_/i.test(row[6]||'')){date=catalogueDate(ref);ref='';}
-  const genericYear=ref.match(/^(.*?\b(?:guidance|guideline|guide|article|publication|report|white paper|position paper|technical document|information document|notice|book|resource))\s*\(?(?:\s*)((?:19|20)\d{2})\)?$/i);
+  if(/^(?:18|19|20)\d{2}$/.test(ref)&&/^guidance_/i.test(row[6]||'')){date=catalogueDate(ref);ref='';}
+  const genericYear=ref.match(/^(.*?\b(?:guidance|guideline|guide|article|publication|report|white paper|position paper|technical document|information document|notice|book|resource))\s*\(?(?:\s*)((?:18|19|20)\d{2})\)?$/i);
   if(genericYear){date=catalogueDate(genericYear[2]);ref=genericYear[1];}
   // Version/revision/edition alone does not identify a numbered document series.
   const code=ref.replace(/\b(?:version|ver\.?|revision|rev\.?|edition|ed\.?)\s*[:.]?\s*v?\d+(?:[.\-/]\d+)*[a-z]?\b/gi,'').replace(/\b\d+(?:st|nd|rd|th)\s+edition\b/gi,'').replace(/^\s*v\d+(?:\.\d+)*\s*$/i,'');
   return {numbered:/\d/.test(code),date};
 }
 function isNonStandard(row){
-  return /^(?:guidance_|fda_cber_sopps\.csv$|standards_(?:globalaci|iaf)\.csv$)/i.test(String(row[6]||''));
+  const source=String(row[6]||'');
+  // NIST technical publications are chronological; formal FIPS standards retain natural order.
+  if(/^standards_nist\.csv$/i.test(source))return !/^(?:NIST\s+|NBS\s+)?FIPS\b/i.test(String(row[2]||''));
+  return /^(?:guidance_|fda_cber_sopps\.csv$|standards_(?:globalaci|iaf)\.csv$)/i.test(source);
 }
 function sourceDate(value,source){
   const s=String(value||'').trim();
   // These catalogues explicitly use day-first numerical dates.
-  const m=s.match(/^(\d{1,2})[./](\d{1,2})[./]((?:19|20)\d{2})(?!\d)/);
+  const m=s.match(/^(\d{1,2})[./](\d{1,2})[./]((?:18|19|20)\d{2})(?!\d)/);
   if(m&&/^guidance_(?:mdsap|team-nb)\.csv$/i.test(source)){
     return catalogueDate(`${m[3]}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}`);
   }
@@ -91,21 +94,22 @@ function catalogueOrder(row){
   if(orderCache.has(row))return orderCache.get(row);
   const result=designationParts(row), source=String(row[6]||''), metadata=String(row[4]||'');
   result.nonstandard=isNonStandard(row);
+  result.showDate=result.nonstandard||/^standards_nist\.csv$/i.test(source);
   // Only an official FDA Issue Date counts for FDA catalogue ordering.
   if(/^guidance_fda\.csv$/i.test(source)){
-    const official=String(row[2]||'').match(/^((?:19|20)\d{2}-\d{2}-\d{2})\s*\|/);
+    const official=String(row[2]||'').match(/^((?:18|19|20)\d{2}-\d{2}-\d{2})\s*\|/);
     result.date=official?catalogueDate(official[1]):0;
     result.position=Number(metadata.match(/FDA same-day order:\s*(\d+)/i)?.[1]||Number.MAX_SAFE_INTEGER);
-  }else if(result.nonstandard){
+  }else if(result.showDate){
     // Prefer explicitly labelled publication/issue dates over last-updated dates.
     // Do not use implementation/effective dates, years in titles or detection dates.
     const publication=metadata.match(/(?<!First )\b(?:publication(?: date)?|published\/listed|published(?: on)?|issue date|date of publication|release date|EDQM RSS publication notice)\s*(?::|\|)\s*([^\n;|]+)/i);
     const updated=metadata.match(/\b(?:last updated|last revised|updated on|revision date)\s*(?::|\|)\s*([^\n;|]+)/i);
-    const bare=/^guidance_(?:cioms|mdsap)\.csv$/i.test(source)&&/^(?:(?:19|20)\d{2}|\d{1,2}[./]\d{1,2}[./]\d{4})$/.test(metadata.trim())?sourceDate(metadata,source):0;
+    const bare=/^guidance_(?:cioms|mdsap)\.csv$/i.test(source)&&/^(?:(?:18|19|20)\d{2}|\d{1,2}[./]\d{1,2}[./]\d{4})$/.test(metadata.trim())?sourceDate(metadata,source):0;
     const adopted=/^guidance_ich\.csv$/i.test(source)?metadata.match(/\b(?:Adoption date|Adopted\s*\(Step 4\))\s*:\s*([^\n;|]+)/i):null;
     const first=/^guidance_ipec\.csv$/i.test(source)?metadata.match(/\bFirst publication date\s*:\s*([^\n;|]+)/i):null;
     const effective=/^(?:fda_cber_sopps|guidance_mda)\.csv$/i.test(source)?metadata.match(/\bEffective date\s*:\s*([^\n;|]+)/i):null;
-    const unYear=/^guidance_ghs\.csv$/i.test(source)&&/Official United Nations publication/.test(metadata)?String(row[3]||'').match(/\(((?:19|20)\d{2})\)$/):null;
+    const unYear=/^guidance_ghs\.csv$/i.test(source)&&/Official United Nations publication/.test(metadata)?String(row[3]||'').match(/\(((?:18|19|20)\d{2})\)$/):null;
     result.date=result.date||sourceDate(publication?.[1],source)||bare||sourceDate(adopted?.[1],source)||sourceDate(updated?.[1],source)||sourceDate(first?.[1],source)||sourceDate(effective?.[1],source)||sourceDate(unYear?.[1],source);
   }
   orderCache.set(row,result);
@@ -117,11 +121,11 @@ function formatCatalogueDate(n){
 }
 function displayDesignation(row){
   const raw=String(row[2]||'').trim(),order=catalogueOrder(row);
-  if(!order.nonstandard||!order.date)return raw;
+  if(!order.showDate||!order.date)return raw;
   const date=formatCatalogueDate(order.date);
   // Preserve the existing FDA date prefix and official designation without duplication.
   if(raw===date||raw.startsWith(date+' |'))return raw;
-  const suffix=raw.match(/\s+\|\s+((?:19|20)\d{2}(?:-\d{2}(?:-\d{2})?)?)$/);
+  const suffix=raw.match(/\s+\|\s+((?:18|19|20)\d{2}(?:-\d{2}(?:-\d{2})?)?)$/);
   const ref=suffix&&catalogueDate(suffix[1])===order.date?raw.slice(0,suffix.index):raw;
   return date+' | '+(ref||'Guidance');
 }
