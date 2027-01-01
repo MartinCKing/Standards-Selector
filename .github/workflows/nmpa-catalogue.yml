@@ -8,18 +8,21 @@ on:
         required: true
         default: false
       scope:
-        description: Try both languages, English only, or Chinese only
+        description: Both (English live, Chinese saved), English live only, or Chinese saved only
         type: choice
         options: [all, en, cn]
         default: all
       max_pages:
         description: Maximum linked catalogue pages per source (1–20)
         type: number
-        default: 5
+        default: 20
       allow_partial:
         description: Approve bounded or incomplete coverage after reviewing preview
         type: boolean
         default: false
+  push:
+    branches: [main]
+    paths: ['references/nmpa/**']
 permissions:
   contents: read
 concurrency:
@@ -41,9 +44,9 @@ jobs:
       - run: python -m pip install 'lxml>=5,<7'
       - name: Fetch and stage NMPA metadata directly
         env:
-          NMPA_SCOPE: ${{ inputs.scope }}
-          NMPA_MAX_PAGES: ${{ inputs.max_pages }}
-        run: python automation/NMPA.py --scope "$NMPA_SCOPE" --max-pages "$NMPA_MAX_PAGES" --db public.sqlite3 --output "$RUNNER_TEMP/nmpa"
+          NMPA_SCOPE: ${{ github.event_name == 'push' && 'cn' || inputs.scope }}
+          NMPA_MAX_PAGES: ${{ github.event_name == 'push' && '20' || inputs.max_pages }}
+        run: python automation/NMPA.py --scope "$NMPA_SCOPE" --max-pages "$NMPA_MAX_PAGES" --reference-dir references/nmpa --db public.sqlite3 --output "$RUNNER_TEMP/nmpa"
       - uses: actions/upload-artifact@v6
         if: always()
         with:
@@ -52,10 +55,10 @@ jobs:
           retention-days: 14
           if-no-files-found: warn
       - name: Publish validated incremental NMPA update
-        if: inputs.publish == true
+        if: (github.event_name == 'workflow_dispatch' && inputs.publish == true) || (github.event_name == 'push' && vars.NMPA_AUTO_PUBLISH == 'true')
         env:
           UPDATE_TOKEN: ${{ secrets.FDA_UPDATE_TOKEN }}
-          ALLOW_PARTIAL: ${{ inputs.allow_partial }}
+          ALLOW_PARTIAL: ${{ github.event_name == 'push' && vars.NMPA_ALLOW_PARTIAL == 'true' || inputs.allow_partial == true }}
         shell: bash
         run: |
           set -euo pipefail
@@ -77,7 +80,7 @@ jobs:
           for attempt in 1 2 3 4; do
             git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" fetch --no-tags origin refs/heads/main
             git checkout --detach FETCH_HEAD
-            git diff --quiet "$base" HEAD -- automation/NMPA.py .github/workflows/nmpa-catalogue.yml || { echo 'Adapter or workflow changed; rerun'; exit 1; }
+            git diff --quiet "$base" HEAD -- automation/NMPA.py .github/workflows/nmpa-catalogue.yml references/nmpa || { echo 'Adapter, workflow or references changed; rerun'; exit 1; }
             out="$RUNNER_TEMP/nmpa-publish-$attempt"
             python automation/NMPA.py --db public.sqlite3 --output "$out" --replay "$RUNNER_TEMP/nmpa/records.json" --expected-source-hash "$source_hash"
             changed=$(python -c 'import json,sys; print(json.load(open(sys.argv[1]))["changed"])' "$out/update-report.json")

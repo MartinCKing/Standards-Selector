@@ -23,6 +23,24 @@ ROOTS={
  'pharmaceuticals-en':'https://english.nmpa.gov.cn/drugs.html',
  'cosmetics-en':'https://english.nmpa.gov.cn/cosmetics.html',
 }
+CN_PAGES={
+ 'medical-devices-cn':'https://www.nmpa.gov.cn/ylqx/index.html',
+ 'pharmaceuticals-cn':'https://www.nmpa.gov.cn/yaopin/index.html',
+ 'cosmetics-cn':'https://www.nmpa.gov.cn/hzhp/index.html',
+ 'devices-regulations-cn':'https://www.nmpa.gov.cn/ylqx/ylqxfgwj/index.html',
+ 'devices-notices-cn':'https://www.nmpa.gov.cn/ylqx/ylqxggtg/index.html',
+ 'drugs-regulations-cn':'https://www.nmpa.gov.cn/yaopin/ypfgwj/index.html',
+ 'drugs-notices-cn':'https://www.nmpa.gov.cn/yaopin/ypggtg/index.html',
+ 'cosmetics-regulations-cn':'https://www.nmpa.gov.cn/hzhp/hzhpfgwj/index.html',
+ 'cosmetics-notices-cn':'https://www.nmpa.gov.cn/hzhp/hzhpjmtg/index.html',
+}
+CN_EXTRA_REG=re.compile(r'目录|注册备案|临床试验(?:审批|方案)|审评审批程序|电子标签|试验数据保护|分类调整|分类界定|检验方法|监管改革|管理体系|质量管理|合规|实施方案|工作方案')
+CN_EXCLUDE=re.compile(r'不符合规定|批次不合格|飞行检查|检查结果|抽检产品|抽检通告|召回|获批上市|批准上市|批准注册|注册\s*\d+|保护品种|品种保护|暂停进口|停止经营|检出禁用|图解海报|政策图解|调研|会议召开|标准立项|立项计划|说明书的公告|药品说明书|公示|征集|招聘|采购|招标|中标')
+CN_CATEGORY={
+ 'ylqx':('ylqx','ylqxggtg','ylqxfgwj','ylqxzhcjd','gzwjylqx','zhcjdylqx'),
+ 'yaopin':('yaopin','ypggtg','ypfgwj','ypzhcjd','gzwjyp','zhcjdyp'),
+ 'hzhp':('hzhp','hzhpggtg','hzhpjmtg','hzhpfgwj','hzhpzcjd','gzwjhzhp','zhcjdhzhp','hzhpbzh'),
+}
 HOSTS={'www.nmpa.gov.cn','nmpa.gov.cn','english.nmpa.gov.cn'}
 INACTIVE=re.compile(r'\b(?:obsolete|withdrawn|superseded|repealed|abolished|draft|public consultation)\b|征求意见|征求稿|废止|已失效|已撤销',re.I)
 REG=re.compile(r'\b(?:guidance|guideline|guidelines|requirements?|regulations?|provisions?|rules?|standard[s]?|specifications?|procedures?|good manufacturing practice|good clinical practice|good laboratory practice|technical review|technical evaluation|pharmacopoeia|unique device identification)\b|指导原则|指南|技术要求|技术审评|管理办法|管理规定|条例|规范|标准|质量管理|实施细则|工作程序|药典|唯一标识',re.I)
@@ -144,6 +162,89 @@ def extract(scope,max_pages,fetch,out):
     # Deduplicate exact official URL only; never guess equivalence between languages.
     return list(rows.values()),reports
 
+def cn_relevant(title):
+    return bool((REG.search(title) or CN_EXTRA_REG.search(title)) and not
+                (INACTIVE.search(title) or ADMIN.search(title) or CN_EXCLUDE.search(title)))
+
+def cn_snapshot_source(raw,expected,require_source=True):
+    """Verify a browser-captured source marker or our explicit metadata marker."""
+    if not 300<=len(raw)<=8_000_000:raise ValueError('Invalid Chinese HTML size')
+    doc=html.fromstring(raw,parser=html.HTMLParser(no_network=True))
+    title=clean(' '.join(doc.xpath('//title/text()')))
+    if not title or re.search(r'403|412|access denied|verify you are human|just a moment|验证码|访问受限|禁止访问',title,re.I):
+        raise ValueError('Access block or invalid Chinese HTML title')
+    saved=re.search(rb'saved from url=\(\d+\)([^\s]+)',raw,re.I)
+    markers=doc.xpath('//meta[@name="nmpa-source-url"]/@content')
+    marker=(markers[0] if markers else saved.group(1).decode('utf-8','replace') if saved else '')
+    if require_source and not marker:raise ValueError('Missing saved-source URL; save from the actual browser page')
+    if marker and (not allowed(marker) or urlsplit(marker).path!=urlsplit(expected).path or urlsplit(marker).hostname not in {'www.nmpa.gov.cn','nmpa.gov.cn'}):
+        raise ValueError('Saved-from URL does not match expected Chinese page')
+    return doc
+
+def cn_page_offsets(doc,base):
+    root=urlsplit(base)
+    folder=root.path.rsplit('/',1)[0]
+    offsets={}
+    for a in doc.xpath('//a[@href]'):
+        u=normalized_url(base,a.get('href',''))
+        if not u:continue
+        p=urlsplit(u)
+        if p.hostname not in {'www.nmpa.gov.cn','nmpa.gov.cn'} or p.path.rsplit('/',1)[0]!=folder:continue
+        m=re.fullmatch(r'index_(\d{1,4})\.html',p.path.rsplit('/',1)[-1],re.I)
+        if m:offsets[int(m.group(1))]=u
+    return offsets
+
+def cn_parse(raw,base,slug,require_source=True):
+    doc=cn_snapshot_source(raw,base,require_source)
+    prefix=urlsplit(base).path.split('/')[1]
+    rows={};skipped=0
+    for a in doc.xpath('//a[@href]'):
+        u=normalized_url(base,a.get('href',''))
+        if not u:continue
+        p=urlsplit(u);parts=p.path.strip('/').split('/')
+        # The actual NMPA landing pages use both category routes and /xxgk/
+        # official disclosure routes. Never follow unrelated regional sites.
+        if p.hostname not in {'www.nmpa.gov.cn','nmpa.gov.cn'} or not re.fullmatch(r'\d{14,20}\.html',parts[-1]):continue
+        if not any(x in CN_CATEGORY[prefix] for x in parts[:-1]):continue
+        if parts[0] not in (prefix,'xxgk','bshff'):continue
+        if any(x in p.path for x in ('/chpzhh/','/fxjzh/','/ylqxfxjc/','/ypchj/','/hzhpchjgg/','/ylqxpzhzhcchpgg/','/tjzhc/')):continue
+        # title attributes are often untruncated compared with visible text.
+        label=clean(a.get('title')) or clean(a.text_content())
+        if len(label)<8 or not cn_relevant(label):skipped+=1;continue
+        key=keyurl(u);d=listed_date(a)
+        item=dict(key=key,title=label,link=u,date=d,kind=kind_for(label),role='Catalogue listed date',status='published',language='zh',catalogue=slug)
+        if key not in rows or (not rows[key]['date'] and d):rows[key]=item
+    return list(rows.values()),cn_page_offsets(doc,base),skipped
+
+def extract_chinese_references(ref,out,max_pages):
+    rows={};reports={}
+    for slug,base in CN_PAGES.items():
+        pending={None:base};seen=set();errors=[];count=set();filtered=0
+        # Explicitly saved deeper pages are accepted only if their source
+        # marker confirms the same catalogue route and numbered filename.
+        for p in ref.glob(slug+'-p*.html'):
+            match=re.fullmatch(re.escape(slug)+r'-p(\d{1,4})\.html',p.name)
+            if match:
+                n=int(match.group(1));pending[n]=base.rsplit('/',1)[0]+f'/index_{n}.html'
+        while pending and len(seen)<max_pages:
+            off=next(iter(pending));url=pending.pop(off)
+            if off in seen:continue
+            seen.add(off)
+            name=slug+'.html' if off is None else f'{slug}-p{off}.html'
+            try:
+                with (ref/name).open('rb') as f:raw=f.read(8_000_001)
+                items,offsets,skipped=cn_parse(raw,url,slug);filtered+=skipped
+                for item in items:
+                    key=item['key'];count.add(key)
+                    if key not in rows or (not rows[key]['date'] and item['date']):rows[key]=item
+                for n,u in offsets.items():
+                    if n not in seen:pending[n]=u
+            except Exception as exc:errors.append({'file':name,'error':str(exc)})
+        reports[slug]={'root':base,'mode':'saved HTML','pages_attempted':len(seen),'candidate_records':len(count),'filtered_occurrences':filtered,'remaining_catalogue_links':len(pending),'errors':errors}
+        if not count:reports[slug]['errors'].append({'error':'No candidate regulatory records in saved references'})
+    dump(out/'chinese-reference-report.json',reports)
+    return list(rows.values()),reports
+
 def validate(rows,skip):
     if len(rows)<3:raise ValueError('Fewer than three distinct candidate records')
     keys=set()
@@ -151,7 +252,9 @@ def validate(rows,skip):
         if not r['key'] or not r['title'] or not allowed(r['link']) or r['key']!=keyurl(r['link']):raise ValueError('Invalid row')
         if r['date'] and date(r['date'])!=r['date']:raise ValueError('Invalid date')
         if r['key'] in keys:raise ValueError('Duplicate record key')
-        if INACTIVE.search(r['title']) or ADMIN.search(r['title']) or not REG.search(r['title']):raise ValueError('Filtered title in accepted records')
+        if r.get('language')=='zh':
+            if not cn_relevant(r['title']):raise ValueError('Filtered Chinese title in accepted records')
+        elif INACTIVE.search(r['title']) or ADMIN.search(r['title']) or not REG.search(r['title']):raise ValueError('Filtered title in accepted records')
         keys.add(r['key'])
     if skip:raise ValueError('This trial never deletes existing documents')
 
@@ -245,6 +348,7 @@ def main():
     p.add_argument('--db',type=Path,default=Path('public.sqlite3'))
     p.add_argument('--output',type=Path,required=True)
     p.add_argument('--scope',choices=['all','en','cn'],default='all')
+    p.add_argument('--reference-dir',type=Path,default=None,help='Read Chinese references offline; English stays live')
     p.add_argument('--max-pages',type=int,default=5,help='Maximum actual linked catalogue pages per source')
     p.add_argument('--replay',type=Path)
     p.add_argument('--expected-source-hash',default='')
@@ -257,7 +361,13 @@ def main():
             if data.get('authority')!=NAME:raise ValueError('Wrong replay authority')
             rows,skip=data['rows'],data['excluded'];sources=data['sources']
         else:
-            rows,sources=extract(a.scope,a.max_pages,Fetch(),out);skip=[]
+            if a.reference_dir and a.scope in ('all','cn'):
+                rows,sources=extract_chinese_references(a.reference_dir,out,a.max_pages)
+                if a.scope=='all':
+                    en,english=extract('en',a.max_pages,Fetch(),out);rows+=en;sources.update(english)
+                dump(out/'source-report.json',sources)
+            else:rows,sources=extract(a.scope,a.max_pages,Fetch(),out)
+            skip=[]
         report['sources']=sources
         report['partial']=any(x['errors'] or x['remaining_catalogue_links'] for x in sources.values())
         validate(rows,skip)
