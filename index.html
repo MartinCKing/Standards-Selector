@@ -24,7 +24,7 @@
     <script src="group-score.js" defer></script>
     <script src="xlsx-export.js" defer></script>
     <script src="progressive-loader.js?v=iso-dual-1" defer></script>
-    <script src="standards-search.js?v=recent-1" defer></script>
+    <script src="standards-search.js?v=authority-date-1" defer></script>
 
     <!-- ============================================================
          3. BRANDING AND NAVIGATION STYLES
@@ -133,13 +133,13 @@
 
 <body>
     <!-- ============================================================
-         4. HEADER: LOGOS, , COPYRIGHT AND NAVIGATION LINKS
+         4. HEADER: LOGOS, TITLE, COPYRIGHT AND NAVIGATION LINKS
          ============================================================ -->
     <header class="selector-branding">
         <div class="selector-brand-card">
             <a class="selector-brand-logos"
                href="https://www.linkedin.com/groups/12741229/"
-               ="LinkedIn QARA Group"
+               title="LinkedIn QARA Group"
                aria-label="LinkedIn QARA Group">
                 <img class="selector-linkedin" src="LI-Logo.png" alt="LinkedIn">
                 <img class="selector-qara" src="QARA1.png" alt="QARA">
@@ -154,10 +154,10 @@
         <div class="links">
             <a class="index-of-indexes-button"
                href="https://martincking.github.io/Index-of-Indexes/"
-               ="Regulatory Roundup Index of Indexes">Index of Indexes</a><!--
+               title="Regulatory Roundup Index of Indexes">Index of Indexes</a><!--
             --><a class="index-of-indexes-button"
                href="https://www.linkedin.com/newsletters/regulatory-roundup-7416543361140056064"
-               ="Regulatory Roundup LinkedIn newsletter">Regulatory Roundup</a>
+               title="Regulatory Roundup LinkedIn newsletter">Regulatory Roundup</a>
         </div>
     </header>
 
@@ -180,8 +180,8 @@
         <label>Group
             <select id="guidanceDropdown">
                 <option value="">All groups</option>
-                <option value="NEW-1D">New – last 24 hours</option>
-                <option value="NEW-7D">New – last 7 days</option>
+                <option value="new-1d">New / updated — last 24 hours</option>
+                <option value="new-7d">New / updated — last 7 days</option>
 
                 <!-- Standards catalogues -->
                 <optgroup label="Standards">
@@ -194,7 +194,10 @@
                     <option>AAMI</option>
                     <option>ANSI</option>
                     <option>CSA</option>
+                    <option>IAF</option>
                     <option value="GlobalACI">Global ACI</option>
+                    <option value="PHEUR">Ph. Eur.</option>
+                    <option value="PHEURRS">Ph. Eur. Reference Standards</option>
                     <option>IEEE</option>
                     <option>NIST</option>
                     <option value="FDACS">FDA Consensus Standards</option>
@@ -206,26 +209,45 @@
                     <option>CIOMS</option>
                     <option>ECHA</option>
                     <option>EDQM</option>
-                    <option>EMA</option>
-                    <option>ENISA</option>
                     <option>FDA</option>
                     <option>SOPP</option>
-                    <option>TGA</option>
                     <option>GHWP</option>
                     <option>GHS</option>
                     <option>ICH</option>
                     <option>IMDRF</option>
                     <option>IPEC</option>
                     <option>ISPE</option>
-                    <option value="MTE">MedTech Europe</option>
                     <option>PICS</option>
                     <option>MDCG</option>
                     <option>MEDDEV</option>
                     <option>MDSAP</option>
-                    <option>SAHPRA</option>
-                    <option value="SWISSMEDIC">Swissmedic</option>
                     <option>Team-NB</option>
                     <option>EDPB</option>
+                    <option>EMA</option>
+                    <option>ENISA</option>
+                    <option>MTE</option>
+                    <option>SAHPRA</option>
+                    <option>Swissmedic</option>
+                    <option>TGA</option>
+                </optgroup>
+                <optgroup label="Regulatory authorities">
+                    <option value="MDA">MDA — Malaysia</option>
+                    <option value="MHRA">MHRA — United Kingdom</option>
+                    <option value="NMPA">NMPA — China</option>
+                    <option value="HPRA">HPRA — Ireland</option>
+                    <option value="PMDA">PMDA — Japan</option>
+                    <option value="HSA">HSA — Singapore</option>
+                    <option value="HKMDD">HKMDD — Hong Kong</option>
+                    <option value="MFDS">MFDS — South Korea</option>
+                    <option value="HealthCanada">HealthCanada — Canada</option>
+                    <option value="ANVISA">ANVISA — Brazil</option>
+                    <option value="SFDA">SFDA — Saudi Arabia</option>
+                    <option value="CDSCO">CDSCO — India</option>
+                    <option value="TFDA">TFDA — Taiwan</option>
+                    <option value="Medsafe">Medsafe — New Zealand</option>
+                    <option value="BfArM">BfArM — Germany</option>
+                    <option value="ANSM">ANSM — France</option>
+                    <option value="WHO">WHO — International</option>
                 </optgroup>
             </select>
         </label>
@@ -256,7 +278,7 @@
                     <th class="check">Select</th>
                     <th class="copilot">Copilot</th>
                     <th class="designation">Designation<input id="designationSearch" placeholder="e.g. ISO 14971 or ISO*" autocomplete="off"></th>
-                    <th>Title<input id="titleSearch" placeholder="Keyword or wildcard"></th>
+                    <th>Title of Standard<input id="titleSearch" placeholder="Keyword or wildcard"></th>
                     <th class="abstract">Abstract</th>
                 </tr>
             </thead>

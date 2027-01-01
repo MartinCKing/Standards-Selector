@@ -55,7 +55,8 @@ function sortMode(){return sortSelect.value;}
 
 document.body.classList.add('hide-abstract');
 function matcher(q){q=normalizeSpaces(q);if(!q)return ()=>true;if(!q.includes('*'))return v=>normalizeSpaces(v).includes(q);const pattern=new RegExp(q.split('*').map(x=>x.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('.*'),'i');return v=>pattern.test(normalizeSpaces(v));}
-function groupScore(r,g){if(!g)return 0;let name=r[6].replace(/\.csv$/i,'').toLowerCase();const bySource=name===`standards_${g}`||name===`guidance_${g}`||g==='iso'&&name==='standards_iso_2026'||g==='fdacs'&&name==='fda_consensus_standards'||g==='sopp'&&name==='fda_cber_sopps'||g==='meddev'&&name==='meddev_guidance';const score=getDropdownSourceScore({'ASD Acronym':r[1],Designation:r[2],'Title of Standard':r[3]},g);return Math.max(score,bySource?5:0);}
+const authorityGroups = new Set(["mda", "mhra", "nmpa", "hpra", "pmda", "hsa", "hkmdd", "mfds", "healthcanada", "anvisa", "sfda", "cdsco", "tfda", "medsafe", "bfarm", "ansm", "who"]);
+function groupScore(r,g){if(!g)return 0;if(authorityGroups.has(g))return String(r[6]||'').toLowerCase()===`guidance_${g}.csv`?5:0;let name=r[6].replace(/\.csv$/i,'').toLowerCase();const bySource=name===`standards_${g}`||name===`guidance_${g}`||g==='iso'&&name==='standards_iso_2026'||g==='fdacs'&&name==='fda_consensus_standards'||g==='sopp'&&name==='fda_cber_sopps'||g==='meddev'&&name==='meddev_guidance';const score=getDropdownSourceScore({'ASD Acronym':r[1],Designation:r[2],'Title of Standard':r[3]},g);return Math.max(score,bySource?5:0);}
 function fields(){return [$('designationSearch').value,$('titleSearch').value,$('abstractSearch').value];}
 // Standards: natural reference order. Guidance: official publication/update dates newest first.
 const orderCache=new WeakMap();
@@ -107,7 +108,9 @@ function catalogueOrder(row){
   if(orderCache.has(row))return orderCache.get(row);
   const result=designationParts(row), source=String(row[6]||''), metadata=String(row[4]||'');
   result.nonstandard=isNonStandard(row);
-  result.showDate=result.nonstandard||/^standards_nist\.csv$/i.test(source);
+  result.showDate=true;
+  // For formal standards, only explicit publisher metadata counts. Never interpret the edition/reference year as a publication date.
+  if(!result.nonstandard&&!/^standards_nist\.csv$/i.test(source))result.date=0;
   // Only an official FDA Issue Date counts for FDA catalogue ordering.
   if(/^guidance_fda\.csv$/i.test(source)){
     const official=String(row[2]||'').match(/^((?:18|19|20)\d{2}-\d{2}-\d{2})\s*\|/);
@@ -116,14 +119,19 @@ function catalogueOrder(row){
   }else if(result.showDate){
     // Prefer explicitly labelled publication/issue dates over last-updated dates.
     // Do not use implementation/effective dates, years in titles or detection dates.
-    const publication=metadata.match(/(?<!First )\b(?:publication(?: date)?|published\/listed|published(?: on)?|issue date|date of publication|release date|EDQM RSS publication notice)\s*(?::|\|)\s*([^\n;|]+)/i);
+    const publication=result.nonstandard?metadata.match(/(?<!First )\b(?:publication(?: date)?|published\/listed|published(?: on)?|issue date|date of publication|release date|EDQM RSS publication notice)\s*(?::|\|)\s*([^\n;|]+)/i):metadata.match(/(?:^|\n)\s*(?:publication date|published|issue date)\s*:\s*([^\n;|]+)/i);
     const updated=metadata.match(/\b(?:last updated|last revised|updated on|revision date)\s*(?::|\|)\s*([^\n;|]+)/i);
     const bare=/^guidance_(?:cioms|mdsap)\.csv$/i.test(source)&&/^(?:(?:18|19|20)\d{2}|\d{1,2}[./]\d{1,2}[./]\d{4})$/.test(metadata.trim())?sourceDate(metadata,source):0;
     const adopted=/^guidance_ich\.csv$/i.test(source)?metadata.match(/\b(?:Adoption date|Adopted\s*\(Step 4\))\s*:\s*([^\n;|]+)/i):null;
     const first=/^guidance_ipec\.csv$/i.test(source)?metadata.match(/\bFirst publication date\s*:\s*([^\n;|]+)/i):null;
     const effective=/^(?:fda_cber_sopps|guidance_mda)\.csv$/i.test(source)?metadata.match(/\bEffective date\s*:\s*([^\n;|]+)/i):null;
     const unYear=/^guidance_ghs\.csv$/i.test(source)&&/Official United Nations publication/.test(metadata)?String(row[3]||'').match(/\(((?:18|19|20)\d{2})\)$/):null;
-    result.date=result.date||sourceDate(publication?.[1],source)||bare||sourceDate(adopted?.[1],source)||sourceDate(updated?.[1],source)||sourceDate(first?.[1],source)||sourceDate(effective?.[1],source)||sourceDate(unYear?.[1],source);
+    const approval=/^standards_ansi_pdf\.csv$/i.test(source)?metadata.match(/\bApproval date:\s*((?:18|19|20)\d{2}-\d{2}-\d{2})/i):null;
+    const bulletin=/^standards_bsi\.csv$/i.test(source)?metadata.match(/\bPublication bulletin month:\s*((?:18|19|20)\d{2}-\d{2})/i):null;
+    const oj=/^standards_euhs\.csv$/i.test(source)?metadata.match(/\bOJ date\s+((?:18|19|20)\d{2}-\d{2}-\d{2})/i):null;
+    const recognition=/^fda_consensus_standards\.csv$/i.test(source)?metadata.match(/\bDate of entry:\s*(\d{1,2})\/(\d{1,2})\/((?:18|19|20)\d{2})/i):null;
+    const recognitionDate=recognition?catalogueDate(`${recognition[3]}-${recognition[1].padStart(2,'0')}-${recognition[2].padStart(2,'0')}`):0;
+    result.date=result.date||sourceDate(publication?.[1],source)||bare||sourceDate(adopted?.[1],source)||sourceDate(updated?.[1],source)||sourceDate(first?.[1],source)||sourceDate(effective?.[1],source)||sourceDate(unYear?.[1],source)||sourceDate(approval?.[1],source)||sourceDate(bulletin?.[1],source)||sourceDate(oj?.[1],source)||recognitionDate;
   }
   orderCache.set(row,result);
   return result;

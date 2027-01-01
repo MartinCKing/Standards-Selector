@@ -1,0 +1,20 @@
+MDA-Online: PASS (fixture, dates, inactive exclusion, real SQLite copy, gzip index, replay, blocked-run safety)
+MHRA: PASS (fixture, dates, inactive exclusion, real SQLite copy, gzip index, replay, blocked-run safety)
+NMPA: PASS (fixture, dates, inactive exclusion, real SQLite copy, gzip index, replay, blocked-run safety)
+HPRA: PASS (fixture, dates, inactive exclusion, real SQLite copy, gzip index, replay, blocked-run safety)
+PMDA: PASS (fixture, dates, inactive exclusion, real SQLite copy, gzip index, replay, blocked-run safety)
+HSA: PASS (fixture, dates, inactive exclusion, real SQLite copy, gzip index, replay, blocked-run safety)
+HKMDD: PASS (fixture, dates, inactive exclusion, real SQLite copy, gzip index, replay, blocked-run safety)
+MFDS: PASS (fixture, dates, inactive exclusion, real SQLite copy, gzip index, replay, blocked-run safety)
+HealthCanada: PASS (fixture, dates, inactive exclusion, real SQLite copy, gzip index, replay, blocked-run safety)
+ANVISA: PASS (fixture, dates, inactive exclusion, real SQLite copy, gzip index, replay, blocked-run safety)
+SFDA: PASS (fixture, dates, inactive exclusion, real SQLite copy, gzip index, replay, blocked-run safety)
+CDSCO: PASS (fixture, dates, inactive exclusion, real SQLite copy, gzip index, replay, blocked-run safety)
+TFDA: PASS (fixture, dates, inactive exclusion, real SQLite copy, gzip index, replay, blocked-run safety)
+Medsafe: PASS (fixture, dates, inactive exclusion, real SQLite copy, gzip index, replay, blocked-run safety)
+BfArM: PASS (fixture, dates, inactive exclusion, real SQLite copy, gzip index, replay, blocked-run safety)
+ANSM: PASS (fixture, dates, inactive exclusion, real SQLite copy, gzip index, replay, blocked-run safety)
+WHO: PASS (fixture, dates, inactive exclusion, real SQLite copy, gzip index, replay, blocked-run safety)
+17 adapters passed; input database unchanged.
+PASS: JavaScript syntax, 17 dropdown values, exact group isolation and newest-first dates.
+LIVE NETWORK: DNS resolution failed for pmda.go.jp, hsa.gov.sg, mdd.gov.hk, mfds.go.kr, hpra.ie, gov.uk and github.com. No live extraction or GitHub publishing verified.

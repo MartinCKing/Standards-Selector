@@ -1,0 +1,17 @@
+MDA             21:13 Europe/Zurich | Malaysia | https://portal.mda.gov.my/index.php/doc-list/guidance-document, https://portal.mda.gov.my/index.php/doc-list/guideline
+MHRA            21:25 Europe/Zurich | United Kingdom | https://www.gov.uk/government/collections/regulatory-guidance-for-medical-devices, https://www.gov.uk/government/collections/medical-devices-safety-guidance, https://www.gov.uk/government/collections/medical-devices-guidance-for-manufacturers-on-vigilance
+NMPA            21:37 Europe/Zurich | China | https://english.nmpa.gov.cn/Regulations.html
+HPRA            21:49 Europe/Zurich | Ireland | https://www.hpra.ie/regulation/medical-devices/documents-and-guidance/guidance-documents
+PMDA            22:01 Europe/Zurich | Japan | https://www.pmda.go.jp/english/review-services/reviews/0004.html, https://www.pmda.go.jp/english/safety/info-services/devices/0007.html
+HSA             22:13 Europe/Zurich | Singapore | https://www.hsa.gov.sg/medical-devices/guidance-documents/, https://www.hsa.gov.sg/therapeutic-products/guidance-documents/
+HKMDD           22:25 Europe/Zurich | Hong Kong | https://www.mdd.gov.hk/en/information-publication/index.html?tab=guidance-notes
+MFDS            22:37 Europe/Zurich | South Korea | https://www.mfds.go.kr/eng/brd/m_40/list.do, https://www.mfds.go.kr/eng/brd/m_40/list.do?itm_seq_1=0&itm_seq_2=0&multi_itm_seq=0&page=2
+HealthCanada    22:49 Europe/Zurich | Canada | https://www.canada.ca/en/health-canada/services/drugs-health-products/medical-devices/application-information/guidance-documents.html, https://www.canada.ca/en/health-canada/services/drugs-health-products/drug-products/applications-submissions/guidance-documents.html
+ANVISA          23:01 Europe/Zurich | Brazil | https://www.gov.br/anvisa/pt-br/centraisdeconteudo/publicacoes/produtos-para-a-saude/manuais
+SFDA            23:13 Europe/Zurich | Saudi Arabia | https://www.sfda.gov.sa/en/regulations
+CDSCO           23:25 Europe/Zurich | India | https://cdsco.gov.in/opencms/opencms/en/Medical-Device-Diagnostics/Medical-Device-Diagnostics/
+TFDA            23:37 Europe/Zurich | Taiwan | https://www.fda.gov.tw/ENG/law.aspx?cid=5063&cr=302920029&p=1, https://www.fda.gov.tw/ENG/law.aspx?cid=5063&p=2
+Medsafe         23:49 Europe/Zurich | New Zealand | https://www.medsafe.govt.nz/regulatory/DevicesNew/industry.asp
+BfArM           00:01 Europe/Zurich | Germany | https://www.bfarm.de/EN/Medical-devices/Tasks/Risk-assessment-and-research/BfArM-recommendations/_node.html
+ANSM            00:13 Europe/Zurich | France | https://ansm.sante.fr/documents/reference/
+WHO             00:25 Europe/Zurich | International | https://www.who.int/teams/health-product-and-policy-standards/assistive-and-medical-technology/medical-devices/management-use/tech-specs
