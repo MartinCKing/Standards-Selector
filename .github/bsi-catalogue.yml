@@ -1,0 +1,132 @@
+name: BSI catalogue update
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: 'Approve workbook-only BSI catalogue (replace legacy BSI) and commit to main'
+        type: boolean
+        default: false
+  schedule:
+    - cron: '43 21 * * *'
+      timezone: Europe/Zurich
+
+permissions:
+  contents: read
+concurrency:
+  group: standards-selector-fda-update
+  queue: max
+jobs:
+  extract:
+    if: github.repository == 'MartinCKing/Standards-Selector' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    outputs:
+      changed: ${{ steps.prepare.outputs.changed }}
+      eligible: ${{ steps.prepare.outputs.eligible }}
+      approved: ${{ steps.prepare.outputs.approved }}
+      auto_ok: ${{ steps.prepare.outputs.auto_ok }}
+      base_sha: ${{ steps.prepare.outputs.base_sha }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: python -m pip install openpyxl==3.1.5 playwright==1.51.0
+      - run: python -m playwright install --with-deps chromium
+      - name: Extract and validate BSI catalogue
+        id: prepare
+        env:
+          BSI_START_EDITION: ${{ vars.BSI_START_EDITION }}
+          BSI_SCOPE: ${{ vars.BSI_SCOPE }}
+        run: |
+          set -euo pipefail
+          echo "base_sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          python automation/BSI.py --db public.sqlite3 --output "$RUNNER_TEMP/catalogue"
+          python - <<'PY'
+          import json, os
+          from pathlib import Path
+          out=Path(os.environ["RUNNER_TEMP"])/"catalogue"
+          r=json.loads((out/"update-report.json").read_text())
+          marker=Path(".catalogue-approvals/bsi.json")
+          approved=False
+          if r["eligible"] and marker.exists():
+              try: approved=json.loads(marker.read_text())==json.loads((out/"approval.json").read_text())
+              except (ValueError,OSError): pass
+          with open(os.environ["GITHUB_OUTPUT"], "a") as f:
+              for k,v in {"eligible":r["eligible"],"changed":bool(r["changed"]),"approved":approved,"auto_ok":r.get("automatic_publish_allowed",False)}.items():
+                  f.write(f"{k}={str(v).lower()}\n")
+          s=r["sources"][0]
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as f:
+              f.write(f"## BSI catalogue\n\n- Source: {s['source']}\n- Existing: {s['existing']}\n- Found: {s['found']}\n- Status: {s['status']}\n- Approved for nightly publication: {approved}\n- Validated changes: {r['changed']}\n")
+              if r["eligible"]:
+                  f.write(f"\n- Workbook coverage: {s['first_edition']} to {s['last_edition']}\n- New: {s['new']}\n- Updated: {s['updated']}\n- Removed legacy or retired: {s['removed']}\n")
+              if r.get("review_required"):
+                  f.write("\n**Review required: archive/workbook unavailable, changed link, or manual reference used. Scheduled publication blocked. Check bsi-reference-comparison.json.**\n")
+              if not r["eligible"]:
+                  f.write("\n**Publication blocked. Inspect the report.**\n")
+              elif not approved:
+                  f.write("\n**Preview only until a successful manual publish approves this adapter.**\n")
+          PY
+      - uses: actions/upload-artifact@v6
+        with:
+          name: bsi-catalogue-extraction
+          path: ${{ runner.temp }}/catalogue/
+          retention-days: 14
+          if-no-files-found: error
+      - name: Flag reference review
+        if: steps.prepare.outputs.auto_ok != 'true'
+        run: echo "::warning::BSI reference review required; scheduled publication blocked. Inspect bsi-reference-comparison.json."
+      - name: Reject an unvalidated catalogue
+        if: steps.prepare.outputs.eligible != 'true'
+        run: |
+          echo "::error::BSI workbook archive is incomplete, unavailable or failed validation. See update-report.json. No database update."
+          exit 1
+  publish:
+    needs: extract
+    if: needs.extract.outputs.eligible == 'true' && ((github.event_name == 'workflow_dispatch' && inputs.publish == true) || (github.event_name == 'schedule' && needs.extract.outputs.approved == 'true' && needs.extract.outputs.changed == 'true' && needs.extract.outputs.auto_ok == 'true'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Check publication credential
+        env:
+          FDA_UPDATE_TOKEN: ${{ secrets.FDA_UPDATE_TOKEN }}
+        run: |
+          test -n "$FDA_UPDATE_TOKEN" || { echo "::error::Configure FDA_UPDATE_TOKEN with Contents read/write"; exit 1; }
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ needs.extract.outputs.base_sha }}
+          token: ${{ secrets.FDA_UPDATE_TOKEN }}
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: python -m pip install openpyxl==3.1.5
+      - uses: actions/download-artifact@v7
+        with:
+          name: bsi-catalogue-extraction
+          path: ${{ runner.temp }}/catalogue
+      - name: Verify and publish atomically, including approval
+        env:
+          CHANGED: ${{ needs.extract.outputs.changed }}
+          MANUAL_APPROVAL: ${{ github.event_name == 'workflow_dispatch' && inputs.publish == true }}
+        run: |
+          set -euo pipefail
+          python automation/BSI.py --output "$RUNNER_TEMP/catalogue" --verify-only
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          if [ "$CHANGED" = "true" ]; then
+            cp "$RUNNER_TEMP/catalogue/public.sqlite3" public.sqlite3
+            cp "$RUNNER_TEMP/catalogue/search-index.json.gz" search-index.json.gz
+            cp "$RUNNER_TEMP/catalogue/bsi-reference.json.gz" automation/bsi-reference.json.gz
+            git add -- public.sqlite3 search-index.json.gz automation/bsi-reference.json.gz
+          fi
+          if [ "$MANUAL_APPROVAL" = "true" ]; then
+            mkdir -p .catalogue-approvals
+            cp "$RUNNER_TEMP/catalogue/approval.json" .catalogue-approvals/bsi.json
+            git add -- .catalogue-approvals/bsi.json
+          fi
+          git diff --cached --quiet && exit 0
+          git commit -m 'Automated BSI catalogue update/approval'
+          git push origin HEAD:refs/heads/main

@@ -1,0 +1,122 @@
+name: IPEC catalogue update
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: 'Approve catalogue and commit validated SQLite and fast-load index to main'
+        type: boolean
+        default: false
+  schedule:
+    - cron: '19 1 * * *'
+      timezone: Europe/Zurich
+
+permissions:
+  contents: read
+concurrency:
+  group: standards-selector-fda-update
+  queue: max
+jobs:
+  extract:
+    if: github.repository == 'MartinCKing/Standards-Selector' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    outputs:
+      changed: ${{ steps.prepare.outputs.changed }}
+      eligible: ${{ steps.prepare.outputs.eligible }}
+      approved: ${{ steps.prepare.outputs.approved }}
+      base_sha: ${{ steps.prepare.outputs.base_sha }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: python -m pip install lxml==6.1.1 requests==2.32.5
+      - name: Extract and validate IPEC catalogue
+        id: prepare
+        env:
+          CATALOGUE_FEED_URL: ${{ vars.CATALOGUE_IPEC_FEED_URL }}
+          CATALOGUE_FEED_TOKEN: ${{ secrets.CATALOGUE_IPEC_FEED_TOKEN }}
+        run: |
+          set -euo pipefail
+          echo "base_sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          python automation/IPEC.py --db public.sqlite3 --output "$RUNNER_TEMP/catalogue"
+          python - <<'PY'
+          import json, os
+          from pathlib import Path
+          out=Path(os.environ["RUNNER_TEMP"])/"catalogue"
+          r=json.loads((out/"update-report.json").read_text())
+          marker=Path(".catalogue-approvals/ipec.json")
+          approved=False
+          if r["eligible"] and marker.exists():
+              try: approved=json.loads(marker.read_text())==json.loads((out/"approval.json").read_text())
+              except (ValueError,OSError): pass
+          with open(os.environ["GITHUB_OUTPUT"], "a") as f:
+              for k,v in {"eligible":r["eligible"],"changed":bool(r["changed"]),"approved":approved}.items():
+                  f.write(f"{k}={str(v).lower()}\n")
+          s=r["sources"][0]
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as f:
+              f.write(f"## IPEC catalogue\n\n- Source: {s['source']}\n- Existing: {s['existing']}\n- Found: {s['found']}\n- Status: {s['status']}\n- Adapter approval marker matches: {approved}\n- Validated changes: {r['changed']}\n")
+              if not r["eligible"]:
+                  f.write("\n**Publication blocked. Inspect the report.**\n")
+              elif not approved:
+                  f.write("\n**Preview only until manual publication. Public catalogue mode always requires manual publication.**\n")
+          PY
+      - uses: actions/upload-artifact@v6
+        with:
+          name: ipec-catalogue-extraction
+          path: ${{ runner.temp }}/catalogue/
+          retention-days: 14
+          if-no-files-found: error
+      - name: Reject an unvalidated catalogue
+        if: steps.prepare.outputs.eligible != 'true'
+        run: |
+          echo "::error::Catalogue validation failed or source unavailable. See update-report.json. No database update."
+          exit 1
+  publish:
+    needs: extract
+    if: needs.extract.outputs.eligible == 'true' && ((github.event_name == 'workflow_dispatch' && inputs.publish == true) || (github.event_name == 'schedule' && vars.CATALOGUE_IPEC_FEED_URL != '' && needs.extract.outputs.approved == 'true' && needs.extract.outputs.changed == 'true'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check publication credential
+        env:
+          FDA_UPDATE_TOKEN: ${{ secrets.FDA_UPDATE_TOKEN }}
+        run: |
+          test -n "$FDA_UPDATE_TOKEN" || { echo "::error::Configure FDA_UPDATE_TOKEN with Contents read/write"; exit 1; }
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ needs.extract.outputs.base_sha }}
+          token: ${{ secrets.FDA_UPDATE_TOKEN }}
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: python -m pip install lxml==6.1.1 requests==2.32.5
+      - uses: actions/download-artifact@v7
+        with:
+          name: ipec-catalogue-extraction
+          path: ${{ runner.temp }}/catalogue
+      - name: Verify and publish atomically, including approval
+        env:
+          CHANGED: ${{ needs.extract.outputs.changed }}
+          MANUAL_APPROVAL: ${{ github.event_name == 'workflow_dispatch' && inputs.publish == true }}
+        run: |
+          set -euo pipefail
+          python automation/IPEC.py --output "$RUNNER_TEMP/catalogue" --verify-only
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          if [ "$CHANGED" = "true" ]; then
+            cp "$RUNNER_TEMP/catalogue/public.sqlite3" public.sqlite3
+            cp "$RUNNER_TEMP/catalogue/search-index.json.gz" search-index.json.gz
+            git add -- public.sqlite3 search-index.json.gz
+          fi
+          if [ "$MANUAL_APPROVAL" = "true" ]; then
+            mkdir -p .catalogue-approvals
+            cp "$RUNNER_TEMP/catalogue/approval.json" .catalogue-approvals/ipec.json
+            git add -- .catalogue-approvals/ipec.json
+          fi
+          git diff --cached --quiet && exit 0
+          git commit -m 'Automated IPEC catalogue update/approval'
+          git push origin HEAD:refs/heads/main

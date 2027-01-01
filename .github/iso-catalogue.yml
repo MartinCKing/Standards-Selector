@@ -1,0 +1,164 @@
+name: ISO catalogue update
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: 'Publish validated databases and startup indexes to main'
+        type: boolean
+        required: true
+        default: false
+      full_only:
+        description: 'Update only the standalone ISO catalogue (skip focused database)'
+        type: boolean
+        required: true
+        default: false
+  # Enable these two lines only after successful preview and publication tests.
+  schedule:
+    - cron: '31 21 * * *'
+      timezone: Europe/Zurich
+
+permissions:
+  contents: read
+
+# EXACT same group as the existing FDA guidance workflow.
+concurrency:
+  group: standards-selector-fda-update
+  queue: max
+
+jobs:
+  prepare:
+    if: github.repository == 'MartinCKing/Standards-Selector' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    outputs:
+      changed: ${{ steps.build.outputs.changed }}
+      base_sha: ${{ steps.build.outputs.base_sha }}
+    steps:
+      - name: Read latest main without the publication token
+        uses: actions/checkout@v6
+        with:
+          ref: main
+          persist-credentials: false
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+
+      - name: Install safe YAML parser for Relaton fallback
+        run: python -m pip install PyYAML==6.0.3
+
+      - name: Retrieve ISO or Relaton metadata and build databases
+        id: build
+        env:
+          FULL_ONLY: ${{ inputs.full_only == true }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "base_sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          args=()
+          if [[ "$FULL_ONLY" == 'true' ]]; then args+=(--full-only); fi
+          python automation/ISO.py --repo . --output "$RUNNER_TEMP/iso-result" "${args[@]}"
+          python - "$RUNNER_TEMP/iso-result/ISO-update-report.json" <<'PY'
+          import json, os, sys
+          report=json.load(open(sys.argv[1], encoding='utf-8'))
+          with open(os.environ['GITHUB_OUTPUT'],'a',encoding='utf-8') as out:
+              out.write('changed='+str(bool(report['publish_files'])).lower()+'\n')
+          with open(os.environ['GITHUB_STEP_SUMMARY'],'a',encoding='utf-8') as out:
+              out.write('## Complete ISO catalogue\n\n| Measure | Count |\n|---|---:|\n')
+              for key,label in [('total_feed','Source metadata records'),('published_and_withdrawn','Published and withdrawn'),('active_or_under_review','Published / under review'),('withdrawn','Withdrawn excluded'),('full_catalogue_count','ISO Full entries'),('excluded_unpublished','Unpublished / unidentified records excluded')]:
+                  out.write(f'| {label} | {report[key]:,} |\n')
+              out.write('\nSource: '+report['source']+'\n\nUpstream ISO data date: '+(report.get('upstream_date') or 'Not reported')+'\n')
+              if 'upstream_age_days' in report:
+                  out.write(f"\nUpstream data age: {report['upstream_age_days']:.1f} days.\n")
+              if 'mirror_revision' in report:
+                  out.write('\nRelaton revision: '+(report['mirror_revision'] or 'Unknown')+'\n')
+              if 'focused' in report:
+                  out.write('\n## Focused Standards Selector\n\n| Measure | Count |\n|---|---:|\n')
+                  for key in ('existing','matched','updated','new','removed_withdrawn','unmatched_retained','duplicate_matches_retained','before_total','after_total'):
+                      out.write(f"| {key.replace('_',' ').title()} | {report['focused'][key]:,} |\n")
+              if 'focused_skipped_reason' in report:
+                  out.write('\n**Focused database:** '+report['focused_skipped_reason']+'\n')
+              out.write('\nPublication files: '+(', '.join(report['publish_files']) or 'No changes')+'\n')
+          PY
+
+      - name: Save preview databases and change audit
+        uses: actions/upload-artifact@v6
+        with:
+          name: ISO-catalogue-update
+          path: ${{ runner.temp }}/iso-result/
+          if-no-files-found: error
+          retention-days: 14
+
+  publish:
+    needs: prepare
+    if: needs.prepare.outputs.changed == 'true' && (github.event_name == 'schedule' || inputs.publish == true) && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check publication secret
+        env:
+          FDA_UPDATE_TOKEN: ${{ secrets.FDA_UPDATE_TOKEN }}
+        run: |
+          if [ -z "$FDA_UPDATE_TOKEN" ]; then
+            echo '::error::Configure FDA_UPDATE_TOKEN in repository Actions secrets.'
+            exit 1
+          fi
+
+      - name: Check out exact revision used for extraction
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ needs.prepare.outputs.base_sha }}
+          token: ${{ secrets.FDA_UPDATE_TOKEN }}
+          persist-credentials: true
+
+      - name: Download prepared publication artifact
+        uses: actions/download-artifact@v7
+        with:
+          name: ISO-catalogue-update
+          path: ${{ runner.temp }}/iso-publication
+
+      - name: Verify both database/index pairs and stage only approved files
+        env:
+          ISO_RESULT: ${{ runner.temp }}/iso-publication
+        run: |
+          python3 - <<'PY'
+          import gzip,json,os,shutil,sqlite3,subprocess
+          from pathlib import Path
+          source=Path(os.environ['ISO_RESULT'])
+          report=json.loads((source/'ISO-update-report.json').read_text(encoding='utf-8'))
+          allowed=[('iso-full.sqlite3','iso-full-search-index.json.gz'),('public.sqlite3','search-index.json.gz')]
+          files=report['publish_files']
+          if len(files)!=len(set(files)) or not set(files) <= {x for pair in allowed for x in pair}:
+              raise ValueError('Invalid publication manifest')
+          for dbname,idxname in allowed:
+              if (dbname in files)!=(idxname in files): raise ValueError('Database/index pair incomplete')
+              if dbname not in files: continue
+              dbpath=source/dbname; idxpath=source/idxname
+              if max(dbpath.stat().st_size,idxpath.stat().st_size)>=95_000_000: raise ValueError('File exceeds safety size limit')
+              db=sqlite3.connect(dbpath.as_uri()+'?mode=ro',uri=True)
+              try:
+                  if db.execute('PRAGMA integrity_check').fetchall()!=[('ok',)]: raise ValueError('SQLite failed integrity check')
+                  # Only inspect the ISO rows of the shared database.
+                  withdrawn=db.execute("SELECT COUNT(*) FROM standards s LEFT JOIN iso_metadata m ON m.standard_id=s.id WHERE s.source IN ('Standards_ISO.csv','Standards_ISO_2026.csv') AND (m.stage=9599 OR LOWER(m.status)='withdrawn' OR LOWER(s.title) LIKE '[withdrawn]%')").fetchone()[0]
+                  if withdrawn: raise ValueError('Withdrawn ISO records in publication files')
+                  stamp=db.execute("SELECT value FROM metadata WHERE key='exported_utc'").fetchone()[0]
+                  rows=[list(r) for r in db.execute("SELECT id,acronym,designation,title,'',link,source FROM standards ORDER BY id")]
+              finally: db.close()
+              with gzip.open(idxpath,'rt',encoding='utf-8') as f: index=json.load(f)
+              if index!={'format':1,'exported':stamp,'rows':rows}: raise ValueError('Startup index mismatch')
+              expected=report['full_catalogue_count'] if dbname=='iso-full.sqlite3' else report['focused']['after_total']
+              if len(rows)!=expected: raise ValueError('Unexpected catalogue count')
+          for filename in files: shutil.copyfile(source/filename,filename)
+          subprocess.run(['git','add','--',*files],check=True)
+          PY
+
+      - name: Publish without overwriting concurrent changes
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m 'Automated ISO catalogue update'
+          git push origin HEAD:refs/heads/main

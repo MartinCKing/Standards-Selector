@@ -1,0 +1,100 @@
+name: ICH catalogue update
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: 'Commit validated SQLite and fast-load index to main'
+        type: boolean
+        required: true
+        default: false
+  # Enable these lines after a successful manual test and publish:
+  schedule:
+    - cron: '19 23 * * *'
+      timezone: Europe/Zurich
+
+permissions:
+  contents: read
+concurrency:
+  group: standards-selector-fda-update
+  queue: max
+jobs:
+  extract:
+    if: github.repository == 'MartinCKing/Standards-Selector' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      changed: ${{ steps.prepare.outputs.changed }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Install HTML parser
+        run: python -m pip install beautifulsoup4==4.14.2
+      - name: Extract catalogue and prepare validated data files
+        id: prepare
+        run: |
+          set -euo pipefail
+          python automation/ICH.py --db public.sqlite3 --output "$RUNNER_TEMP/ich"
+          python - <<'PY'
+          import json, os
+          from pathlib import Path
+          report = json.loads((Path(os.environ['RUNNER_TEMP'])/'ich'/'update-report.json').read_text())
+          changed = report['new'] + report['updated'] > 0
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as f:
+              f.write(f'changed={str(changed).lower()}\n')
+          with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as f:
+              f.write('## ICH catalogue update\n\n| Measure | Count |\n|---|---:|\n')
+              for k,v in report.items():
+                  f.write(f'| {k.replace("_", " ").title()} | {v:,} |\n')
+          PY
+      - uses: actions/upload-artifact@v6
+        with:
+          name: ICH-extraction
+          path: ${{ runner.temp }}/ich/
+          if-no-files-found: error
+          retention-days: 14
+
+  publish:
+    needs: extract
+    if: needs.extract.outputs.changed == 'true' && (github.event_name == 'schedule' || inputs.publish == true) && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check existing publication credential
+        env:
+          FDA_UPDATE_TOKEN: ${{ secrets.FDA_UPDATE_TOKEN }}
+        run: |
+          if [ -z "$FDA_UPDATE_TOKEN" ]; then
+            echo '::error::Configure the FDA_UPDATE_TOKEN repository secret with Contents read/write permission.'
+            exit 1
+          fi
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.sha }}
+          token: ${{ secrets.FDA_UPDATE_TOKEN }}
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: python -m pip install beautifulsoup4==4.14.2
+      - uses: actions/download-artifact@v7
+        with:
+          name: ICH-extraction
+          path: ${{ runner.temp }}/ich
+      - name: Verify fast-load index and publish together
+        run: |
+          set -euo pipefail
+          python automation/ICH.py --output "$RUNNER_TEMP/ich" --verify-only
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          cp "$RUNNER_TEMP/ich/public.sqlite3" public.sqlite3
+          cp "$RUNNER_TEMP/ich/search-index.json.gz" search-index.json.gz
+          git add -- public.sqlite3 search-index.json.gz
+          git diff --cached --quiet && exit 0
+          git commit -m 'Automated ICH catalogue update'
+          # Refuse to overwrite concurrent FDA/admin updates: no force push.
+          git push origin HEAD:refs/heads/main
+
