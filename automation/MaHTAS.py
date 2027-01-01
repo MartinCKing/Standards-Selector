@@ -1,6 +1,6 @@
 """Independent catalogue adapter. Only official public metadata; never fetch PDF contents."""
 from __future__ import annotations
-import argparse, datetime as dt, gzip, hashlib, json, re, sqlite3, time
+import argparse, datetime as dt, gzip, hashlib, html, json, re, sqlite3, time
 from pathlib import Path
 from contextlib import closing
 from urllib.parse import urljoin,urlsplit,urlunsplit,parse_qs
@@ -75,6 +75,8 @@ def keyurl(u):
 class Fetcher:
     def __init__(self,ref=None,out=None):self.ref=ref;self.out=out;self.robots={};self.last=0
     def request(self,u):
+        if self.out:dump(self.out/'progress.json', {'phase':'request','url':u})
+        print(f'MaHTAS request: {u}', flush=True)
         if not allowed(u):raise ValueError('Unexpected host: '+u)
         time.sleep(max(0,2.5-(time.monotonic()-self.last)))
         self.last=time.monotonic()
@@ -91,15 +93,17 @@ class Fetcher:
             if origin not in self.robots:
                 try:r=self.request(origin+'/robots.txt');rp=RobotFileParser();rp.parse(r.decode('utf-8','replace').splitlines())
                 except HTTPError as e:
-                    if e.code not in (404,410):raise
+                    if e.code not in (404,410):raise ValueError(f"Cannot read robots.txt: HTTP {e.code} {e.reason}; {origin}/robots.txt. Stopping live extraction; use a current browser-saved reference.") from e
                     rp=RobotFileParser();rp.allow_all=True
                 self.robots[origin]=rp
             if not self.robots[origin].can_fetch(UA,u):raise ValueError('Robots rules disallow '+u)
-            raw=self.request(u)
+            try: raw=self.request(u)
+            except HTTPError as e:
+                raise ValueError(f"Catalogue HTTP {e.code} {e.reason}; {u}; Retry-After={e.headers.get('Retry-After','not specified')}. No further requests; use a current browser-saved reference.") from e
         if len(raw)>12_000_000 or len(raw)<100:raise ValueError('Invalid page size '+u)
         soup=BeautifulSoup(raw,'html.parser')
         if soup.title and re.search(r'just a moment|access denied|verify you are human',txt(soup.title),re.I):raise ValueError('Access denied or human verification')
-        if self.out:dump(self.out/'progress.json',{'page':name,'url':u})
+        if self.out:dump(self.out/'progress.json',{'phase':'parsed HTML','page':name,'url':u,'mode':'saved reference' if self.ref else 'live'})
         return soup
 
 def pagination(soup,base):
@@ -208,7 +212,7 @@ def stage(dbpath,out,rows,skip,expected=''):
     return dict(changed=changed,removed=removed,existing=len(old),final_count=final,source_before=before,missing_retained=warnings)
 def main():
     p=argparse.ArgumentParser();p.add_argument('--db',type=Path,default=Path('public.sqlite3'));p.add_argument('--output',type=Path,required=True);p.add_argument('--reference-dir',type=Path);p.add_argument('--replay',type=Path);p.add_argument('--expected-source-hash',default='');a=p.parse_args()
-    out=a.output;out.mkdir(parents=True,exist_ok=True);report={'eligible':False,'changed':0,'authority':NAME,'catalogues':CATALOGUES}
+    out=a.output;out.mkdir(parents=True,exist_ok=True);report={'eligible':False,'changed':0,'authority':NAME,'catalogues':CATALOGUES,'mode':'replay' if a.replay else ('saved-reference' if a.reference_dir else 'live')}
     try:
         if a.replay:
             d=json.loads(a.replay.read_text(encoding='utf-8'));assert d['authority']==NAME;rows,skip=d['rows'],d['excluded']
@@ -237,6 +241,47 @@ def parse(soup,base):
         r=row('review-'+keyurl(u),title,u,d,'Technology Review','Publication year',inactive_status(title) if INACTIVE.search(title.replace("_"," ")) else 'published')
         (skip if INACTIVE.search(title.replace("_"," ")) else rows).append(r)
     return rows,skip,count
-def extract(f):return paged(f,BASE,'reviews',parse,MINIMUM,require_total=True,fullsize=20)
+def catalogue_range(soup):
+    m=re.search(r'(?:Results|Keputusan)\s+(\d+)\s*[-–]\s*(\d+)\s+(?:of|daripada)\s+(\d+)',soup.get_text(' ',strip=True),re.I)
+    if not m:raise ValueError('Missing official advertised catalogue range')
+    first,last,total=map(int,m.groups())
+    if not 1<=first<=last<=total:raise ValueError('Invalid catalogue range')
+    return first,last,total
+
+def next_page(soup,offset):
+    # HTML entities in the catalogue pager can be double-encoded.
+    # Normalize those entities only; do not alter the host or bypass access rules.
+    for a in soup.find_all('a',href=True):
+        href=html.unescape(a['href'])
+        href=href.replace('%26amp%3B','&').replace('amp%3B','').replace('amp;','')
+        u=link(BASE,{'href':href})
+        if not u:continue
+        p=urlsplit(u)
+        if p.path.rstrip('/')!=urlsplit(BASE).path.rstrip('/'):continue
+        if parse_qs(p.query).get('start')==[str(offset)]:return u
+    raise ValueError(f'Official next-page link for offset {offset} missing')
+
+def extract(f):
+    offset=0;url=BASE;expected=None;seen=set();rows=[];skip=[]
+    while True:
+        if len(seen)>10000: raise ValueError('Catalogue exceeded safety limit')
+        soup=f.get(url,f'reviews-{offset}')
+        first,last,total=catalogue_range(soup)
+        if expected is None:expected=total
+        if total!=expected or first!=offset+1:raise ValueError(f'Wrong or changing page: expected offset {offset}, observed range {first}-{last} of {total}')
+        batch,rejected,count=parse(soup,url)
+        if count!=last-first+1:raise ValueError(f'Page {offset}: {count} parsed rows, expected {last-first+1}')
+        for r in batch+rejected:
+            if r['key'] in seen:raise ValueError('Duplicate record across pages: '+r['key'])
+            seen.add(r['key'])
+        rows.extend(batch);skip.extend(rejected)
+        print(f'MaHTAS range {first}-{last} / {total}; {len(rows)} accepted',flush=True)
+        if last==total:break
+        offset=last
+        # References are selected by the exact verified offset; no network request.
+        if getattr(f,'ref',None):url=BASE+'?start='+str(offset)
+        else:url=next_page(soup,offset)
+    if len(seen)!=expected or len(rows)<MINIMUM:raise ValueError('Incomplete MaHTAS catalogue')
+    return rows,skip
 
 if __name__=='__main__': raise SystemExit(main())
