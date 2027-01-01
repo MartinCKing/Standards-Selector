@@ -1,5 +1,6 @@
 """Independent TGA updater; approval-gated publication."""
 from contextlib import closing
+from email.utils import parsedate_to_datetime
 import argparse, datetime as dt, gzip, hashlib, json, os, re, sqlite3, time, subprocess, tempfile
 from pathlib import Path
 from urllib.parse import urljoin, urlsplit, urlunsplit, urlencode, parse_qs
@@ -10,7 +11,7 @@ NAME = 'TGA'
 SOURCE = 'Guidance_TGA.csv'
 CATALOGUE = 'https://www.tga.gov.au/resources/guidance'
 LINK_PATTERN = '/articles/|/uploads/|\\.pdf'
-BUILTIN = 'tga-rss-v5'
+BUILTIN = 'tga-rss-v6-publisher-dates'
 
 EXCLUDE = re.compile(r"\b(?:withdrawn|superseded|obsolete|archived|draft|consultation|concept paper)\b", re.I)
 
@@ -45,7 +46,15 @@ def parse_feed(content, designation):
         if not title or not urlsplit(link).path: raise ValueError('Missing publication title or link')
         desc=item.findtext('description') or ''
         abstract=clean(html.fromstring('<div>'+desc+'</div>').text_content()) if desc else ''
-        row=dict(title=title,link=link,abstract=abstract,designation=designation)
+        # Preserve the calendar date in the original publisher's timezone.
+        # Converting Australian midnight to UTC would move it to the prior date.
+        raw_date=clean(item.findtext('pubDate') or '')
+        published=''
+        if raw_date:
+            value=parsedate_to_datetime(raw_date)
+            if value.tzinfo is None: raise ValueError('TGA RSS date has no timezone: '+raw_date)
+            published=value.date().isoformat()
+        row=dict(title=title,link=link,abstract=abstract,designation=designation,published=published)
         if link in rows and rows[link]!=row: raise ValueError('Conflicting duplicate feed item')
         rows[link]=row
     if not rows: raise ValueError('Empty feed')
@@ -103,7 +112,18 @@ def prepare(dbpath,out,candidates,result):
         if len(links)!=len(old): raise ValueError('Duplicate existing TGA URLs')
         for c in candidates:
             r=links.get(c['link'])
-            row=(NAME,c['designation'],c['title'],c['abstract'] or (r[4] if r else ''),c['link'],SOURCE)
+            date=c['published']
+            previous=re.match(r'^((?:19|20)\d{2}-\d{2}-\d{2})\s*\|',r[2]) if r else None
+            prior_date=previous[1] if previous else ''
+            if prior_date and date and date<prior_date:
+                # An older local feed must not replace a fresher dated record.
+                continue
+            date=date or prior_date
+            designation=(date+' | ' if date else '')+c['designation']
+            abstract=c['abstract'] or (r[4] if r else '')
+            abstract=re.sub(r'^TGA RSS publication date: \d{4}-\d{2}-\d{2}\.\s*','',abstract)
+            if date: abstract=('TGA RSS publication date: '+date+'. '+abstract).strip()
+            row=(NAME,designation,c['title'],abstract,c['link'],SOURCE)
             if r:
                 if r[1:]!=row:
                     db.execute('UPDATE standards SET acronym=?,designation=?,title=?,abstract=?,link=?,source=? WHERE id=? AND source=?',row+(r[0],SOURCE)); updates[r[0]]=(r[0],)+row; changes.append(dict(change='updated',id=r[0],before=r[1:],after=row))
@@ -116,7 +136,9 @@ def prepare(dbpath,out,candidates,result):
         (out/'search-index.json.gz').write_bytes(gzip.compress(json.dumps(payload(db),ensure_ascii=False,separators=(',',':')).encode(),mtime=0))
     verify(out)
     (out/'catalogue-changes.json').write_text(json.dumps(changes,ensure_ascii=False,indent=2))
-    result.update(new=additions,updated=len(updates),removed=0,unchanged=len(old)-len(updates),status='validated')
+    tga_rows=[r for r in after if r[6]==SOURCE]
+    dated=sum(bool(re.match(r'^\d{4}-\d{2}-\d{2}\s*\|',r[2])) for r in tga_rows)
+    result.update(new=additions,updated=len(updates),removed=0,unchanged=len(old)-len(updates),dated=dated,undated=len(tga_rows)-dated,status='validated')
     return len(changes)
 
 def payload(db):
