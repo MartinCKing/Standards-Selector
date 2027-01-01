@@ -44,7 +44,7 @@ document.body.classList.add('hide-abstract');
 function matcher(q){q=normalizeSpaces(q);if(!q)return ()=>true;if(!q.includes('*'))return v=>normalizeSpaces(v).includes(q);const pattern=new RegExp(q.split('*').map(x=>x.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('.*'),'i');return v=>pattern.test(normalizeSpaces(v));}
 function groupScore(r,g){if(!g)return 0;let name=r[6].replace(/\.csv$/i,'').toLowerCase();const bySource=name===`standards_${g}`||name===`guidance_${g}`||g==='iso'&&name==='standards_iso_2026'||g==='fdacs'&&name==='fda_consensus_standards'||g==='sopp'&&name==='fda_cber_sopps'||g==='meddev'&&name==='meddev_guidance';const score=getDropdownSourceScore({'ASD Acronym':r[1],Designation:r[2],'Title of Standard':r[3]},g);return Math.max(score,bySource?5:0);}
 function fields(){return [$('designationSearch').value,$('titleSearch').value,$('abstractSearch').value];}
-// Catalogue order: formal reference numbers first; otherwise verified publication dates newest first.
+// Standards: natural reference order. Guidance: official publication/update dates newest first.
 const orderCache=new WeakMap();
 const monthNumbers={jan:1,feb:2,mar:3,apr:4,may:5,jun:6,jul:7,aug:8,sep:9,oct:10,nov:11,dec:12};
 function catalogueDate(value){
@@ -75,45 +75,82 @@ function designationParts(row){
   const code=ref.replace(/\b(?:version|ver\.?|revision|rev\.?|edition|ed\.?)\s*[:.]?\s*v?\d+(?:[.\-/]\d+)*[a-z]?\b/gi,'').replace(/\b\d+(?:st|nd|rd|th)\s+edition\b/gi,'').replace(/^\s*v\d+(?:\.\d+)*\s*$/i,'');
   return {numbered:/\d/.test(code),date};
 }
+function isNonStandard(row){
+  return /^(?:guidance_|fda_cber_sopps\.csv$|standards_(?:globalaci|iaf)\.csv$)/i.test(String(row[6]||''));
+}
+function sourceDate(value,source){
+  const s=String(value||'').trim();
+  // These catalogues explicitly use day-first numerical dates.
+  const m=s.match(/^(\d{1,2})[./](\d{1,2})[./]((?:19|20)\d{2})(?!\d)/);
+  if(m&&/^guidance_(?:mdsap|team-nb)\.csv$/i.test(source)){
+    return catalogueDate(`${m[3]}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}`);
+  }
+  return catalogueDate(s);
+}
 function catalogueOrder(row){
   if(orderCache.has(row))return orderCache.get(row);
-  const result=designationParts(row);
-  if(!result.numbered&&!result.date){
-    // Use only explicitly labelled publisher dates, not first-seen dates or years in titles.
-    const metadata=String(row[4]||'')+'\n'+String(row[3]||'');
-    const match=metadata.match(/\b(?:publication date|published\/listed|published(?: on)?|issue date|date of publication|EDQM RSS publication notice)\s*(?::|\|)\s*([^\n;|]+)/i);
-    if(match)result.date=catalogueDate(match[1]);
+  const result=designationParts(row), source=String(row[6]||''), metadata=String(row[4]||'');
+  result.nonstandard=isNonStandard(row);
+  // Only an official FDA Issue Date counts for FDA catalogue ordering.
+  if(/^guidance_fda\.csv$/i.test(source)){
+    const official=String(row[2]||'').match(/^((?:19|20)\d{2}-\d{2}-\d{2})\s*\|/);
+    result.date=official?catalogueDate(official[1]):0;
+    result.position=Number(metadata.match(/FDA same-day order:\s*(\d+)/i)?.[1]||Number.MAX_SAFE_INTEGER);
+  }else if(result.nonstandard){
+    // Prefer explicitly labelled publication/issue dates over last-updated dates.
+    // Do not use implementation/effective dates, years in titles or detection dates.
+    const publication=metadata.match(/\b(?:publication(?: date)?|published\/listed|published(?: on)?|issue date|date of publication|release date|EDQM RSS publication notice)\s*(?::|\|)\s*([^\n;|]+)/i);
+    const updated=metadata.match(/\b(?:last updated|last revised|updated on|revision date)\s*(?::|\|)\s*([^\n;|]+)/i);
+    const bare=/^guidance_(?:cioms|mdsap)\.csv$/i.test(source)&&/^(?:(?:19|20)\d{2}|\d{1,2}[./]\d{1,2}[./]\d{4})$/.test(metadata.trim())?sourceDate(metadata,source):0;
+    result.date=result.date||sourceDate(publication?.[1],source)||bare||sourceDate(updated?.[1],source);
   }
   orderCache.set(row,result);
   return result;
 }
+function formatCatalogueDate(n){
+  const y=Math.floor(n/10000),m=Math.floor(n/100)%100,d=n%100;
+  return String(y)+(m?'-'+String(m).padStart(2,'0'):'')+(d?'-'+String(d).padStart(2,'0'):'');
+}
+function displayDesignation(row){
+  const raw=String(row[2]||'').trim(),order=catalogueOrder(row);
+  if(!order.nonstandard||!order.date)return raw;
+  const date=formatCatalogueDate(order.date);
+  // Preserve the existing FDA date prefix and official designation without duplication.
+  if(raw===date||raw.startsWith(date+' |'))return raw;
+  const suffix=raw.match(/\s+\|\s+((?:19|20)\d{2}(?:-\d{2}(?:-\d{2})?)?)$/);
+  const ref=suffix&&catalogueDate(suffix[1])===order.date?raw.slice(0,suffix.index):raw;
+  return date+' | '+(ref||'Guidance');
+}
 function compareCatalogue(a,b,group,rank){
-  // Preserve relevance when the user explicitly requests ranking.
   if(rank){const relevance=b.score-a.score||b.hits-a.hits;if(relevance)return relevance;}
-  if(group==='team-nb'&&!rank){
-    const team=r=>String(r[6]).toLowerCase()==='guidance_team-nb.csv';
-    const exact=Number(team(b.r))-Number(team(a.r));if(exact)return exact;
-  }
-  if(group==='fda'&&!rank){
-    const fda=r=>String(r[6]).toLowerCase()==='guidance_fda.csv';
-    const exact=Number(fda(b.r))-Number(fda(a.r));if(exact)return exact;
-    if(fda(a.r)&&fda(b.r)){
-      // FDA catalogue uses Issue Date, not the date of a Federal Register notice.
-      const published=r=>{const d=String(r[2]).match(/^((?:19|20)\d{2}-\d{2}-\d{2})\s*\|/);return d?catalogueDate(d[1]):0;};
-      const pos=r=>Number(String(r[4]||'').match(/FDA same-day order:\s*(\d+)/i)?.[1]||Number.MAX_SAFE_INTEGER);
-      return published(b.r)-published(a.r)||pos(a.r)-pos(b.r)||designations.compare(a.r[3],b.r[3])||a.r[0]-b.r[0];
-    }
+  // Preserve exact source priority on the FDA and Team-NB dropdowns.
+  if(!rank&&['fda','team-nb'].includes(group)){
+    const exact=r=>String(r[6]).toLowerCase()===`guidance_${group}.csv`;
+    const priority=Number(exact(b.r))-Number(exact(a.r));if(priority)return priority;
   }
   const x=catalogueOrder(a.r),y=catalogueOrder(b.r);
-  // Numbered items remain in natural designation order; undated items follow dated ones.
+  // In mixed views retain standards first; guidance rows then follow date order.
+  if(x.nonstandard!==y.nonstandard)return Number(x.nonstandard)-Number(y.nonstandard);
+  if(x.nonstandard){
+    const chronological=y.date-x.date;if(chronological)return chronological;
+    if(x.date&&/^guidance_fda\.csv$/i.test(a.r[6])&&/^guidance_fda\.csv$/i.test(b.r[6])){
+      const sameDay=x.position-y.position;if(sameDay)return sameDay;
+    }
+    // Explicit source key makes ties transitive across FDA and other catalogues.
+    if(x.date){const source=designations.compare(a.r[6],b.r[6]);if(source)return source;}
+    // Unknown dates last; retain designation order where dates are unavailable.
+    if(x.numbered!==y.numbered)return Number(y.numbered)-Number(x.numbered);
+    if(x.numbered){const ref=designations.compare(a.r[2],b.r[2]);if(ref)return ref;}
+    return designations.compare(a.r[3],b.r[3])||designations.compare(a.r[2],b.r[2])||a.r[0]-b.r[0];
+  }
   if(x.numbered!==y.numbered)return Number(y.numbered)-Number(x.numbered);
   if(x.numbered)return designations.compare(a.r[2],b.r[2])||designations.compare(a.r[3],b.r[3])||a.r[0]-b.r[0];
   return y.date-x.date||designations.compare(a.r[3],b.r[3])||designations.compare(a.r[2],b.r[2])||a.r[0]-b.r[0];
 }
-function compute(){const q=fields(),m=q.map(matcher),group=mode==='isoFull'?'':$('guidanceDropdown').value.toLowerCase(),rank=$('rankAll').checked;if(isRecent(group)){if(recentPhase!=='ready')return [];return all.map(r=>({r,event:recentRecord(r,group),hits:m.map((fn,i)=>fn(r[i+2]))})).filter(x=>x.event&&(!selectedOnly||selected.has(x.r[0]))&&(rank||x.hits.every(Boolean))).sort((a,b)=>Date.parse(b.event.event_at)-Date.parse(a.event.event_at)||Date.parse(b.event.detected_at)-Date.parse(a.event.detected_at)||designations.compare(a.r[2],b.r[2])||a.r[0]-b.r[0]).map(x=>x.r);}return all.map(r=>{let hits=m.map((fn,i)=>fn(r[i+2]));return {r,score:groupScore(r,group),hits:hits.filter((x,i)=>x&&q[i].trim()).length,match:hits.every(Boolean)}}).filter(x=>(!selectedOnly||selected.has(x.r[0]))&&(rank||(x.match&&(!group||x.score>0)))).sort((a,b)=>compareCatalogue(a,b,group,rank)).map(x=>x.r);}
+function compute(){const q=fields(),m=q.map(matcher),group=mode==='isoFull'?'':$('guidanceDropdown').value.toLowerCase(),rank=$('rankAll').checked;if(isRecent(group)){if(recentPhase!=='ready')return [];return all.map(r=>({r,event:recentRecord(r,group),hits:m.map((fn,i)=>fn(i===0?displayDesignation(r):r[i+2]))})).filter(x=>x.event&&(!selectedOnly||selected.has(x.r[0]))&&(rank||x.hits.every(Boolean))).sort((a,b)=>Date.parse(b.event.event_at)-Date.parse(a.event.event_at)||Date.parse(b.event.detected_at)-Date.parse(a.event.detected_at)||designations.compare(a.r[2],b.r[2])||a.r[0]-b.r[0]).map(x=>x.r);}return all.map(r=>{let hits=m.map((fn,i)=>fn(i===0?displayDesignation(r):r[i+2]));return {r,score:groupScore(r,group),hits:hits.filter((x,i)=>x&&q[i].trim()).length,match:hits.every(Boolean)}}).filter(x=>(!selectedOnly||selected.has(x.r[0]))&&(rank||(x.match&&(!group||x.score>0)))).sort((a,b)=>compareCatalogue(a,b,group,rank)).map(x=>x.r);}
 function highlight(node,value,q){const text=String(value??'');const needle=String(q??'').trim();if(!needle||needle.includes('*')){node.textContent=text;return;}const re=new RegExp(needle.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'gi');let last=0;for(const m of text.matchAll(re)){node.append(document.createTextNode(text.slice(last,m.index)));let mark=document.createElement('mark');mark.textContent=m[0];node.append(mark);last=m.index+m[0].length;}node.append(document.createTextNode(text.slice(last)));}
 function contentCell(tr,value,link,q,cls){const td=tr.insertCell();if(cls)td.className=cls;let node=td;if(safeLink(link)){node=document.createElement('a');node.href=link;node.target='_blank';node.rel='noopener noreferrer';td.append(node);}highlight(node,value,q);}
-function appendRows(){const fragment=document.createDocumentFragment(),q=fields();for(const r of filtered.slice(displayed,displayed+batch)){const tr=document.createElement('tr');tr.dataset.id=r[0];tr.classList.toggle('selected-row',selected.has(r[0]));const td=tr.insertCell(),check=document.createElement('input');check.type='checkbox';check.disabled=!complete();check.checked=selected.has(r[0]);check.setAttribute('aria-label','Select '+(r[2]||r[3]));td.append(check);check.addEventListener('change',()=>toggle(r[0],check.checked,tr));const copilot='https://martincking.github.io/QA-RA-AI-Validation/?q='+encodeURIComponent((r[2]+' '+r[3]).trim());contentCell(tr,'Copilot',copilot,'');contentCell(tr,r[2],r[5],q[0]);contentCell(tr,r[3],r[5],q[1]);if(isRecent(recentGroup())){const event=recentRecord(r,recentGroup());if(event){const note=document.createElement('small');note.style.display='block';note.style.opacity='0.8';note.textContent=recentLabel(event);tr.cells[tr.cells.length-1].append(note);}}contentCell(tr,r[4],'',q[2],'abstract');tr.addEventListener('click',e=>{if(!complete()||e.target.closest('a,input,button'))return;check.checked=!check.checked;toggle(r[0],check.checked,tr);});fragment.append(tr);}tbody.append(fragment);displayed=Math.min(filtered.length,displayed+batch);}
+function appendRows(){const fragment=document.createDocumentFragment(),q=fields();for(const r of filtered.slice(displayed,displayed+batch)){const tr=document.createElement('tr');tr.dataset.id=r[0];tr.classList.toggle('selected-row',selected.has(r[0]));const td=tr.insertCell(),check=document.createElement('input');check.type='checkbox';check.disabled=!complete();check.checked=selected.has(r[0]);check.setAttribute('aria-label','Select '+(r[2]||r[3]));td.append(check);check.addEventListener('change',()=>toggle(r[0],check.checked,tr));const copilot='https://martincking.github.io/QA-RA-AI-Validation/?q='+encodeURIComponent((r[2]+' '+r[3]).trim());contentCell(tr,'Copilot',copilot,'');contentCell(tr,displayDesignation(r),r[5],q[0]);contentCell(tr,r[3],r[5],q[1]);if(isRecent(recentGroup())){const event=recentRecord(r,recentGroup());if(event){const note=document.createElement('small');note.style.display='block';note.style.opacity='0.8';note.textContent=recentLabel(event);tr.cells[tr.cells.length-1].append(note);}}contentCell(tr,r[4],'',q[2],'abstract');tr.addEventListener('click',e=>{if(!complete()||e.target.closest('a,input,button'))return;check.checked=!check.checked;toggle(r[0],check.checked,tr);});fragment.append(tr);}tbody.append(fragment);displayed=Math.min(filtered.length,displayed+batch);}
 function toggle(id,on,tr){if(!complete())return;if(on)selected.add(id);else selected.delete(id);tr.classList.toggle('selected-row',on);updateButtons();if(selectedOnly&&!on)refresh();}
 function updateButtons(){$('displaySelected').textContent=(selectedOnly?'Show search results':'Show selected')+' ('+selected.size.toLocaleString()+')';$('displaySelected').disabled=!complete();$('export').disabled=!complete()||!selected.size;$('exportExcel').disabled=$('exportJSON').disabled=!complete()||!filtered.length;$('hideAbstract').disabled=partial()||!ready;}
 function statusText(){if(isRecent(recentGroup())){if(recentPhase==='loading'||recentPhase==='idle')return 'Loading recent catalogue changes…';if(recentPhase==='error')return 'Recent catalogue history unavailable. Run the Recent catalogue history workflow, then refresh.';}const name=mode==='isoFull'?'ISO Full · ':$('guidanceDropdown').value==='ISO'?'ISO Lifescience · ':'';const recentName=isRecent(recentGroup())?(recentGroup()==='new-1d'?'Last 24 hours · ':'Last 7 days · '):'';const count=`${recentName}${name}${filtered.length.toLocaleString()} ${selectedOnly?'selected results':'matching entries'} · ${all.length.toLocaleString()} total`;const date=mode==='isoFull'?(snapshotUpstream||snapshotDate?` · ISO data ${String(snapshotUpstream||snapshotDate).slice(0,10)}`:'')+(snapshotSource.includes('relaton-data-iso')?' · via Relaton':''):(snapshotDate?` · snapshot ${snapshotDate.slice(0,10)}`:'');if(partial()&&$('abstractSearch').value.trim())return (phase==='preview-error'?'Abstract search unavailable until the full database loads':'Waiting for full database to search abstracts…')+date;if(phase==='preview')return count+' · Quick index; loading full database…'+date;if(phase==='preview-error')return count+' · Preview only; full database unavailable. Refresh to retry.'+date;if(phase==='cached')return count+' · Cached; checking for updates…'+date;if(phase==='offline')return count+' · Offline cache; may not be current'+date;return count+date+(isRecent(recentGroup())&&recentGenerated?' · changes checked '+new Date(recentGenerated).toLocaleString('en-GB',{timeZone:'Europe/Zurich'}):'');}
@@ -128,8 +165,8 @@ $('clearFilters').onclick=()=>{for(const id of ['designationSearch','titleSearch
 $('displaySelected').onclick=()=>{selectedOnly=!selectedOnly;if(selectedOnly){for(const id of ['designationSearch','titleSearch','abstractSearch'])$(id).value='';if(mode!=='isoFull')$('guidanceDropdown').value='';$('rankAll').checked=false;syncGroupURL();}refresh();};
 $('clearSelections').onclick=()=>{selected.clear();selectedOnly=false;refresh();};
 $('hideAbstract').onclick=()=>{let hidden=document.body.classList.toggle('hide-abstract');$('hideAbstract').textContent=hidden?'Show abstract':'Hide abstract';};
-const exportRows=rows=>rows.map(r=>r.slice(1));
-$('export').onclick=()=>{if(!complete())return;const esc=v=>'"'+String(v??'').replace(/"/g,'""')+'"';const csv=[catalogueColumns,...exportRows(all.filter(r=>selected.has(r[0])))].map(row=>row.map(esc).join(',')).join('\r\n');saveBlob(new Blob(['\ufeff',csv],{type:'text/csv;charset=utf-8'}),'Selected_Standards.csv');};
+const exportRows=rows=>rows.map(r=>{const values=r.slice(1);values[1]=displayDesignation(r);return values;});
+$('export').onclick=()=>{if(!complete())return;const esc=v=>'"'+String(v??'').replace(/"/g,'""')+'"';const csv=[catalogueColumns,...exportRows(all.filter(r=>selected.has(r[0])).map(r=>({r,score:0,hits:0})).sort((a,b)=>compareCatalogue(a,b,'',false)).map(x=>x.r))].map(row=>row.map(esc).join(',')).join('\r\n');saveBlob(new Blob(['\ufeff',csv],{type:'text/csv;charset=utf-8'}),'Selected_Standards.csv');};
 $('exportExcel').onclick=()=>{if(!complete())return;refresh();if(filtered.length)saveBlob(selectionExcel(exportRows(filtered)),'Standards_Selection.xlsx');};
 $('exportJSON').onclick=()=>{if(!complete())return;refresh();if(filtered.length)saveBlob(new Blob([selectionJSON(exportRows(filtered))],{type:'application/json'}),'Standards_Selection.json');};
 const query=new URLSearchParams(location.search);for(const [key,id] of [['dropdownwindow','guidanceDropdown'],['designation','designationSearch'],['title','titleSearch'],['abstract','abstractSearch']])if(query.has(key)){let value=query.get(key);if(key==='dropdownwindow'){const normalized=value.trim().toLowerCase().replace(/[\s_-]+/g,'');if(normalized==='new1d')value='NEW-1D';else if(normalized==='new7d')value='NEW-7D';else if(normalized==='isofull')value='ISO-FULL';else if(normalized==='iso'||normalized==='isolifescience'||normalized==='isolifesciences')value='ISO';}$(id).value=value;}
