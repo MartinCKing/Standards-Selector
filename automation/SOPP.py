@@ -178,6 +178,26 @@ def prepare(dbpath,out,old,rows,inactive,match_designation=False):
     (out/"catalogue-changes.json").write_text(json.dumps(changes,ensure_ascii=False,indent=2),encoding="utf-8")
     return changed,report
 SOPP = re.compile(r"^SOPP\s+(\d{4}(?:\.\d+)?)\s*[:–—-]\s*(.+)$", re.I)
+def effective_date(anchor):
+    pattern=re.compile(r'\bEffective Date:\s*([A-Za-z]+\s+\d{1,2},?\s+\d{4})\b',re.I)
+    # Only look within the unique SOPP's enclosing block, or immediate date-only sibling.
+    for node in [anchor.getparent(),*list(anchor.iterancestors())[1:5]]:
+        if node is None: continue
+        sopps=[a for a in node.xpath('.//a[@href]') if SOPP.match(clean(a.text_content()))]
+        if len(sopps)!=1: break
+        values=pattern.findall(clean(" ".join(node.itertext())))
+        next_node=node.getnext()
+        if next_node is not None and re.match(r'^Effective Date:',clean(" ".join(next_node.itertext())),re.I):
+            values+=pattern.findall(clean(" ".join(next_node.itertext())))
+        dates=set()
+        for value in values:
+            for fmt in ('%B %d, %Y','%B %d %Y','%b %d, %Y','%b %d %Y'):
+                try: dates.add(dt.datetime.strptime(value,fmt).date().isoformat());break
+                except ValueError: pass
+        if dates: return next(iter(dates)) if len(dates)==1 else ''
+    return ''
+
+
 def parse_sopp(tree, base, source, existing):
     # FDA's single official catalogue is organized by named sections.
     sections={m.group(1) for h in tree.xpath("//h2|//h3|//h4") if (m:=re.search(r"Section\s+(8\d{3})", clean(h.text_content()),re.I))}
@@ -191,7 +211,13 @@ def parse_sopp(tree, base, source, existing):
         if urlsplit(url).hostname not in ("www.fda.gov","fda.gov"): raise ValueError("Unexpected SOPP link host")
         if EXCLUDE.search(title): continue
         if code in found and found[code][4]!=url: raise ValueError("Duplicate SOPP designation")
-        found[code]=("SOPP",code,title,"",url,source)
+        date=effective_date(a)
+        prior=[r for r in existing if r[2]==code and norm(r[5])==norm(url)]
+        abstract=prior[0][4] if len(prior)==1 else ''
+        if date:
+            abstract=re.sub(r'^Effective date: \d{4}-\d{2}-\d{2};\s*','',abstract)
+            abstract=('Effective date: '+date+'; '+abstract).strip()
+        found[code]=("SOPP",code,title,abstract,url,source)
     if len(found)<max(45, int(len(existing)*0.85)):
         raise ValueError(f"Only {len(found)} SOPPs; expected complete catalogue")
     # Guard against source layout dropping a whole section or unexpectedly removing records.

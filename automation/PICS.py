@@ -220,7 +220,13 @@ def pics_rows(tree, base, tab):
         category=clean(cells[2].text_content());section=clean(cells[3].text_content())
         if not title or not category or not section: raise ValueError("Missing PIC/S document metadata")
         key=norm(url)
-        row=("PIC/S",reference,title,"Visit the link for more information",url,SOURCE)
+        date=clean(a.get('title') or '')
+        if not re.fullmatch(r'\d{4}-\d{2}-\d{2}',date): date=''
+        if date:
+            try: date=dt.date.fromisoformat(date).isoformat()
+            except ValueError: date=''
+        abstract=('Publication date: '+date+'; ' if date else '')+'Visit the link for more information'
+        row=("PIC/S",reference,title,abstract,url,SOURCE)
         if key in rows: raise ValueError("Duplicate PIC/S catalogue document: "+url)
         rows[key]=row
     if not rows: raise ValueError("Empty PIC/S "+tab+" table")
@@ -280,6 +286,16 @@ def excluded_title(row):
     return bool(re.search(r"^draft\b|\b(?:superseded|withdrawn|obsolete|archived)\b",row[2],re.I))
 
 
+def merge_publisher_date(row,oldrow):
+    if not oldrow: return row
+    new=re.match(r'^Publication date: (\d{4}-\d{2}-\d{2});',row[3])
+    old=re.match(r'^Publication date: (\d{4}-\d{2}-\d{2});',oldrow[4] or '')
+    if not new or (old and old[1]>=new[1]):
+        return (*row[:3],oldrow[4] or row[3],*row[4:])
+    rest=re.sub(r'^Publication date: \d{4}-\d{2}-\d{2};\s*','',oldrow[4] or '') or 'Visit the link for more information'
+    return (*row[:3],'Publication date: '+new[1]+'; '+rest,*row[4:])
+
+
 def extract_builtin(old,mode='full',saved_dir=None):
     # Saved files are used only after an explicit manual selection.
     def read(tab,suffix):
@@ -296,7 +312,7 @@ def extract_builtin(old,mode='full',saved_dir=None):
         if not chosen: raise ValueError('No eligible latest documents')
         # On an unchanged day only the small Latest page is needed. On a new
         # or changed document, verify the separate status views before adding.
-        candidates={k:r for k,r in chosen.items() if k not in previous or (r[1],r[2])!=(previous[k][2],previous[k][3])}
+        candidates={k:merge_publisher_date(r,previous.get(k)) for k,r in chosen.items() if k not in previous or merge_publisher_date(r,previous[k])!=tuple(previous[k][1:])}
         excluded=set(latest)-set(chosen)
         if candidates:
             drafts=read('Draft','?tri=draft'); archives=read('Archives','?tri=archives')
@@ -306,7 +322,7 @@ def extract_builtin(old,mode='full',saved_dir=None):
         for key,row in candidates.items():
             if key in excluded: continue
             oldrow=previous.get(key)
-            if oldrow and oldrow[4]: row=(*row[:3],oldrow[4],*row[4:])
+            row=merge_publisher_date(row,oldrow)
             merged[key]=row
         # A partial snapshot is never proof that absent records are obsolete.
         return list(merged.values()),set(),False,{'mode':'latest','latest':len(latest),'eligible_latest':len(set(chosen)-excluded),'candidate_changes':len(set(candidates)-excluded),'catalogue_after':len(merged),'removals':'none; full refresh required'}
@@ -321,7 +337,7 @@ def extract_builtin(old,mode='full',saved_dir=None):
         if key in excluded or excluded_title(row):
             inactive.add(key);continue
         oldrow=previous.get(key)
-        if oldrow and oldrow[4]: row=(*row[:3],oldrow[4],*row[4:])
+        row=merge_publisher_date(row,oldrow)
         active.append(row)
     if len(active)<60: raise ValueError("PIC/S current catalogue incomplete")
     return active,inactive,False,{'all':len(full),'drafts':len(results['Draft']),'archives':len(results['Archives']),'excluded':len(inactive),'current':len(active)}

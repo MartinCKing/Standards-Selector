@@ -91,7 +91,7 @@ def validate(current,superseded,out):
 
 def managed(row): return (row[4] or '').startswith(MARKER)
 def row_for(x):
-    return (NAME,'Guidance | '+x['date'],x['title'],MARKER+'EU Publications Office; no logical successor recorded in CELLAR. Check ECHA for regulatory status.',x['link'],SOURCE)
+    return (NAME,x['date']+' | Guidance',x['title'],MARKER+'Publication date: '+x['date']+'; EU Publications Office; no logical successor recorded in CELLAR. Check ECHA for regulatory status.',x['link'],SOURCE)
 
 def prepare(dbpath,out,candidates,retired):
     out.mkdir(parents=True,exist_ok=True)

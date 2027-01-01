@@ -117,7 +117,9 @@ def parse_detail(html,url,card_title):
     if sm and sm[0].casefold() in ('superseded','withdrawn'): return {}
     info=[]
     if sm: info.append('ICH status: '+sm[0])
-    if adopted: info.append('Adopted (Step 4): '+adopted[1])
+    if adopted:
+        try: info.append('Adoption date: '+datetime.strptime(adopted[1],'%d %B %Y').date().isoformat())
+        except ValueError: info.append('Adopted (Step 4): '+adopted[1])
     result={url:('ICH','ICH '+code,title,'; '.join(info) or 'Visit the ICH guideline page for details',url,SOURCE)}
     for a in root.select('a[href]'):
         link=canonical(a['href'],url); p=urlsplit(link)

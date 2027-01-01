@@ -118,7 +118,7 @@ def choose(candidates):
         designation=r['symbol']
         suffix=f' – {"Amendment" if kind=="amend" else "Corrigendum"} {num}' if kind else ''
         title=f'{TITLES[family]} – Revision {rev}{suffix} ({r["year"]})'
-        abstract='Official United Nations publication. English edition.'
+        abstract=f'Publication date: {r["year"]}; Official United Nations publication. English edition.'
         if family=='30' and not kind: abstract+=' Includes Annex 4: guidance on the preparation of Safety Data Sheets (SDS).'
         rows.append((NAME,designation,title,abstract,r['link'],SOURCE))
     return rows

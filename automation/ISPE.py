@@ -70,9 +70,25 @@ def allowed(url,cache):
         raise ValueError('robots.txt disallows this catalogue')
     return True
 
-def record(title,link,kind):
+def public_card_date(anchor,base,link):
+    for node in list(anchor.iterancestors())[:5]:
+        urls={norm(urljoin(base,a.get('href'))) for a in node.xpath('.//a[@href]') if link_type(urljoin(base,a.get('href')))}
+        if len(urls)>1: break
+        if urls!={norm(link)}: continue
+        dates=set()
+        for el in node.xpath('.//*[@itemprop="datePublished"]'):
+            raw=clean(el.get('datetime') or el.get('content') or el.text_content())
+            m=re.fullmatch(r'((?:19|20)\d{2}-\d{2}-\d{2})(?:T[^\s]+)?',raw)
+            if m:
+                try: dates.add(dt.date.fromisoformat(m[1]).isoformat())
+                except ValueError: pass
+        if dates: return next(iter(dates)) if len(dates)==1 else ''
+    return ''
+
+
+def record(title,link,kind,date=""):
     designation='White Paper' if kind=='white-paper' else 'ISPE Guidance'
-    return (NAME,designation,title,'Official ISPE publication metadata. See linked publication for details.',norm(link),SOURCE)
+    return (NAME,designation,title,('Publication date: '+date+'; ' if date else '')+'Official ISPE publication metadata. See linked publication for details.',norm(link),SOURCE)
 
 def parse(raw,base,expected):
     tree=html.fromstring(raw)
@@ -94,10 +110,10 @@ def parse(raw,base,expected):
                 skipped.append({'title':title,'link':url});continue
             if re.search(r'^(?:download|buy|purchase|view|read|access|learn more|click here|guidance documents|all guidance documents|white papers|publications)\b',title,re.I):
                 skipped.append({'title':title,'link':url});continue
-            key=norm(url); row=record(title,url,kind)
+            key=norm(url); row=record(title,url,kind,public_card_date(a,base,url))
             if key in results and titlekey(results[key][2])!=titlekey(title):
                 skipped.append({'title':title,'link':url,'reason':'conflicting duplicate label'});continue
-            results[key]=row
+            if key not in results or (not results[key][3].startswith('Publication date:') and row[3].startswith('Publication date:')): results[key]=row
     if not results: raise ValueError('No validated public publication links')
     return list(results.values()),skipped
 
@@ -124,7 +140,9 @@ def extract(out,allow_seed=False,input_html=None):
     dump(out/'discovery-report.json',reports)
     if not candidates: raise ValueError('No public ISPE catalogue links accessible; existing database retained')
     unique={}
-    for r in candidates: unique.setdefault(norm(r[4]),r)
+    for r in candidates:
+        key=norm(r[4])
+        if key not in unique or (not unique[key][3].startswith('Publication date:') and r[3].startswith('Publication date:')): unique[key]=r
     return list(unique.values()),reports
 
 def validate_candidate(r):
@@ -152,30 +170,41 @@ def prepare(dbpath,out,rows):
         src.backup(db)
         old=db.execute(f'SELECT {FIELDS} FROM standards WHERE source=? ORDER BY id',(SOURCE,)).fetchall()
         other=db.execute(f'SELECT {FIELDS} FROM standards WHERE source<>? ORDER BY id',(SOURCE,)).fetchall()
-        links={norm(r[5]) for r in old};titles={titlekey(r[3]) for r in old}
+        links={norm(r[5]) for r in old};titles={titlekey(r[3]) for r in old}; updated={}
         exact={tuple(r[1:]) for r in old}
         maxid=db.execute('SELECT coalesce(max(id),0) FROM standards').fetchone()[0]
         for r in rows:
             r=tuple(r)
             if r in exact: continue
             validate_candidate(r)
-            if norm(r[4]) in links or titlekey(r[2]) in titles: continue
+            if norm(r[4]) in links or titlekey(r[2]) in titles:
+                matches=[x for x in old if norm(x[5])==norm(r[4]) and titlekey(x[3])==titlekey(r[2])]
+                date=re.match(r'^Publication date: (\d{4}-\d{2}-\d{2});',r[3])
+                if len(matches)==1 and date:
+                    prev=matches[0]
+                    known=re.match(r'^Publication date: (\d{4}-\d{2}-\d{2});',prev[4])
+                    if not known:
+                        abstract=('Publication date: '+date[1]+'; '+prev[4]).strip()
+                        db.execute('UPDATE standards SET abstract=? WHERE id=? AND source=?',(abstract,prev[0],SOURCE))
+                        updated[prev[0]]=(*prev[:4],abstract,*prev[5:]);counts['updated']+=1
+                        changes.append({'change':'publication date','id':prev[0],'date':date[1]})
+                continue
             maxid+=1
             db.execute(f'INSERT INTO standards({FIELDS}) VALUES(?,?,?,?,?,?,?)',(maxid,*r))
             links.add(norm(r[4]));titles.add(titlekey(r[2]))
             counts['new']+=1;changes.append({'change':'new','after':list(r)})
-        counts['unchanged']=len(old)
+        counts['unchanged']=len(old)-len(updated)
         if db.execute(f'SELECT {FIELDS} FROM standards WHERE source<>? ORDER BY id',(SOURCE,)).fetchall()!=other:
             raise ValueError('Other catalogues changed')
         after=db.execute(f'SELECT {FIELDS} FROM standards WHERE source=? ORDER BY id',(SOURCE,)).fetchall()
-        if not set(old).issubset(set(after)) or len(after)!=len(old)+counts['new']:
+        if not {updated.get(r[0],r) for r in old}.issubset(set(after)) or len(after)!=len(old)+counts['new']:
             raise ValueError('Existing ISPE rows not preserved')
-        if counts['new']: db.execute("INSERT OR REPLACE INTO metadata(key,value) VALUES('exported_utc',?)",(dt.datetime.now(dt.timezone.utc).isoformat(),))
+        if counts['new'] or counts['updated']: db.execute("INSERT OR REPLACE INTO metadata(key,value) VALUES('exported_utc',?)",(dt.datetime.now(dt.timezone.utc).isoformat(),))
         db.commit()
         (out/'search-index.json.gz').write_bytes(gzip.compress(json.dumps(payload(db),ensure_ascii=False,separators=(',',':')).encode(),mtime=0))
     verify(out);dump(out/'catalogue-changes.json',changes)
     counts['final_count']=len(after)
-    return counts['new'],counts
+    return counts['new']+counts['updated'],counts
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)

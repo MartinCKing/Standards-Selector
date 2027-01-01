@@ -99,10 +99,14 @@ function catalogueOrder(row){
   }else if(result.nonstandard){
     // Prefer explicitly labelled publication/issue dates over last-updated dates.
     // Do not use implementation/effective dates, years in titles or detection dates.
-    const publication=metadata.match(/\b(?:publication(?: date)?|published\/listed|published(?: on)?|issue date|date of publication|release date|EDQM RSS publication notice)\s*(?::|\|)\s*([^\n;|]+)/i);
+    const publication=metadata.match(/(?<!First )\b(?:publication(?: date)?|published\/listed|published(?: on)?|issue date|date of publication|release date|EDQM RSS publication notice)\s*(?::|\|)\s*([^\n;|]+)/i);
     const updated=metadata.match(/\b(?:last updated|last revised|updated on|revision date)\s*(?::|\|)\s*([^\n;|]+)/i);
     const bare=/^guidance_(?:cioms|mdsap)\.csv$/i.test(source)&&/^(?:(?:19|20)\d{2}|\d{1,2}[./]\d{1,2}[./]\d{4})$/.test(metadata.trim())?sourceDate(metadata,source):0;
-    result.date=result.date||sourceDate(publication?.[1],source)||bare||sourceDate(updated?.[1],source);
+    const adopted=/^guidance_ich\.csv$/i.test(source)?metadata.match(/\b(?:Adoption date|Adopted\s*\(Step 4\))\s*:\s*([^\n;|]+)/i):null;
+    const first=/^guidance_ipec\.csv$/i.test(source)?metadata.match(/\bFirst publication date\s*:\s*([^\n;|]+)/i):null;
+    const effective=/^(?:fda_cber_sopps|guidance_mda)\.csv$/i.test(source)?metadata.match(/\bEffective date\s*:\s*([^\n;|]+)/i):null;
+    const unYear=/^guidance_ghs\.csv$/i.test(source)&&/Official United Nations publication/.test(metadata)?String(row[3]||'').match(/\(((?:19|20)\d{2})\)$/):null;
+    result.date=result.date||sourceDate(publication?.[1],source)||bare||sourceDate(adopted?.[1],source)||sourceDate(updated?.[1],source)||sourceDate(first?.[1],source)||sourceDate(effective?.[1],source)||sourceDate(unYear?.[1],source);
   }
   orderCache.set(row,result);
   return result;

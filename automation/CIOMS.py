@@ -119,7 +119,7 @@ def extract():
             if attempt: raise
             print('Catalogue consistency check failed; retrying after 20 seconds',flush=True)
             time.sleep(20)
-    active=[('CIOMS','CIOMS Publication',r['title'],r['year'],r['link'],SOURCE) for r in cards if r['status']=='listed']
+    active=[('CIOMS',r['year']+' | CIOMS Publication',r['title'],r['year'],r['link'],SOURCE) for r in cards if r['status']=='listed']
     inactive={(norm(r['link']),r['year']) for r in cards if r['status']=='excluded'}
     if not active: raise ValueError('No published publications')
     return active,inactive,cards,pages

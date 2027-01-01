@@ -77,7 +77,7 @@ def parse_page(html):
             code = clean(' '.join(parts[j+1:i]))
             if len(dates) != 1 or not code:
                 continue
-            date = datetime.strptime(dates[0].title(), '%d %B %Y').strftime('%d.%m.%Y')
+            date = 'Published/listed: '+datetime.strptime(dates[0].title(), '%d %B %Y').date().isoformat()
             rows[url] = (parts[j], code, title, date, url, SOURCE)
             break
     return expected, rows

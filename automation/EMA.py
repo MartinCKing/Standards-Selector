@@ -163,15 +163,27 @@ def prepare(dbpath,out,candidates,result):
             if label and label != r[2]:
                 db.execute('UPDATE standards SET designation=? WHERE id=? AND source=?',(label,r[0],SOURCE))
                 updated=list(r); updated[2]=label
-                expected_updates[r[0]]=label
+                expected_updates[r[0]]=(label,r[4])
                 changes.append(dict(change='designation',id=r[0],before=list(r[1:]),after=updated[1:]))
         links={norm(r[5]) for r in old}; titles={clean(r[3]).casefold() for r in old}
         for c in candidates:
             if c['decision']!='include': continue
+            date=dt.datetime.strptime(c['date'],'%d/%m/%Y').date().isoformat()
+            kind='Last updated' if c['status']=='Updated' else 'Published/listed'
             if c['link'] in links or c['title'].casefold() in titles:
+                matches=[r for r in old if norm(r[5])==c['link'] and clean(r[3]).casefold()==c['title'].casefold()]
+                if len(matches)==1:
+                    r=matches[0]; label,abstract=expected_updates.get(r[0],(r[2],r[4]))
+                    prior=re.search(r'\b'+re.escape(kind)+r': (\d{4}-\d{2}-\d{2})',abstract)
+                    if not prior or date>prior[1]:
+                        if prior: abstract=abstract[:prior.start(1)]+date+abstract[prior.end(1):]
+                        else: abstract=(kind+': '+date+'. '+abstract).strip()
+                        db.execute('UPDATE standards SET abstract=? WHERE id=? AND source=?',(abstract,r[0],SOURCE))
+                        expected_updates[r[0]]=(label,abstract)
+                        changes.append(dict(change='publisher listing date',id=r[0],date=date,role=kind))
                 c['decision']='existing match: review revision manually' if c['status']=='Updated' else 'existing match'
                 continue
-            row=(NAME,designation(c['title']),c['title'],'',c['link'],SOURCE)
+            row=(NAME,designation(c['title']),c['title'],kind+': '+date+'.',c['link'],SOURCE)
             db.execute('INSERT INTO standards(acronym,designation,title,abstract,link,source) VALUES(?,?,?,?,?,?)',row)
             additions+=1; changes.append(dict(change='new',after=list(row))); links.add(c['link']); titles.add(c['title'].casefold()); c['decision']='proposed addition'
         if not old and not changes: raise ValueError('Initial extraction yielded no eligible documents')
@@ -182,7 +194,7 @@ def prepare(dbpath,out,candidates,result):
         byid={r[id_col]:r for r in after}
         for r in before:
             expected=list(r)
-            if r[id_col] in expected_updates: expected[des_col]=expected_updates[r[id_col]]
+            if r[id_col] in expected_updates: expected[des_col],expected[columns.index('abstract')]=expected_updates[r[id_col]]
             if byid.get(r[id_col])!=tuple(expected): raise ValueError('Unexpected existing record change')
         if len(after)!=len(before)+additions: raise ValueError('Unexpected row count')
         if changes: db.execute("INSERT OR REPLACE INTO metadata(key,value) VALUES('exported_utc',?)",(dt.datetime.now(dt.timezone.utc).isoformat(),))

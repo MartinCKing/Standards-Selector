@@ -233,9 +233,13 @@ def extract_builtin(old, result):
             c['decision'] = 'manual review: access or status ambiguity'
         elif c['link'] in links_seen or title_key(c['title']) in titles_seen:
             c['decision'] = 'existing match: retain metadata; review revision manually'
+            for i,oldrow in enumerate(rows):
+                if norm(oldrow[4])==c['link'] and title_key(oldrow[2])==title_key(c['title']):
+                    if not re.search(r'\b(?:First publication date|Publication date|Issue date):',oldrow[3],re.I):
+                        rows[i]=(*oldrow[:3],('First publication date: '+c['first_publication']+'; '+oldrow[3]).strip(),*oldrow[4:])
         else:
             c['decision'] = 'proposed addition: public catalogue listing'
-            rows.append((NAME, 'Version ' + c['version'], c['title'], '', c['link'], SOURCE))
+            rows.append((NAME, 'Version ' + c['version'], c['title'], 'First publication date: '+c['first_publication'], c['link'], SOURCE))
             links_seen.add(c['link'])
             titles_seen.add(title_key(c['title']))
     result['coverage'] = 'public guidelines only; additive; no current-status certification'

@@ -76,18 +76,24 @@ def select_rows(rows, ids, result):
     for r in rows:
         w=r['work']['value']; title=clean(r['title']['value'])
         if w not in ids: raise ValueError('Unexpected work identifier')
-        if title: grouped.setdefault(w,[]).append((title,abstract_text(r.get('abstract',{}).get('value',''))))
+        if title: grouped.setdefault(w,[]).append((title,abstract_text(r.get('abstract',{}).get('value','')),r.get('date',{}).get('value','')))
     docs=[]; review=[]
     for w in sorted(ids):
         choices=grouped.get(w,[])
-        titles={t for t,a in choices}
+        titles={t for t,a,d in choices}
         if len(titles)!=1:
             review.append(dict(work=w,reason='missing or ambiguous English title',titles=sorted(titles))); continue
         title=next(iter(titles))
         if ADMIN.search(title) or EXCLUDE.search(title):
             review.append(dict(work=w,reason='administrative or excluded title',titles=[title])); continue
-        abstracts={a for t,a in choices if a}
-        docs.append(dict(title=title,abstract=next(iter(abstracts)) if len(abstracts)==1 else '',link=viewer(w)))
+        abstracts={a for t,a,d in choices if a}
+        dates=set()
+        for _,_,value in choices:
+            try:
+                if re.fullmatch(r'\d{4}-\d{2}-\d{2}',value): dates.add(dt.date.fromisoformat(value).isoformat())
+            except ValueError: pass
+        date=next(iter(dates)) if len(dates)==1 else ''
+        docs.append(dict(title=title,abstract=next(iter(abstracts)) if len(abstracts)==1 else '',link=viewer(w),date=date))
     result.update(found=len(docs),review=review,missing_abstracts=sum(not d['abstract'] for d in docs),coverage='partial CELLAR coverage; title-based exclusions')
     if not docs: raise ValueError('No eligible English publications')
     return docs
@@ -106,7 +112,7 @@ def extract(result):
     ordered=sorted(ids)
     for i in range(0,len(ordered),40):
         values=' '.join('<'+w+'>' for w in ordered[i:i+40])
-        q=PREFIX+"SELECT DISTINCT ?work ?title ?abstract WHERE { VALUES ?work { "+values+" } ?expression cdm:expression_belongs_to_work ?work ; cdm:expression_uses_language <http://publications.europa.eu/resource/authority/language/ENG> ; cdm:expression_title ?title . OPTIONAL { ?expression cdm:expression_abstract ?abstract . FILTER(lang(?abstract) = '' || langMatches(lang(?abstract), 'en')) } }"
+        q=PREFIX+"SELECT DISTINCT ?work ?title ?abstract ?date WHERE { VALUES ?work { "+values+" } OPTIONAL { ?work cdm:work_date_document ?date . } ?expression cdm:expression_belongs_to_work ?work ; cdm:expression_uses_language <http://publications.europa.eu/resource/authority/language/ENG> ; cdm:expression_title ?title . OPTIONAL { ?expression cdm:expression_abstract ?abstract . FILTER(lang(?abstract) = '' || langMatches(lang(?abstract), 'en')) } }"
         rows.extend(query('english-'+str(i),q,result))
     docs=select_rows(rows,ids,result)
     result['candidates']=docs
@@ -122,9 +128,14 @@ def prepare(dbpath,out,candidates,result):
         links={work_id(r[5]):r for r in old}
         if len(links)!=len(old): raise ValueError('Duplicate existing ENISA URLs')
         for c in candidates:
-            row=(NAME,designation(c['title']),c['title'],c['abstract'],c['link'],SOURCE)
             r=links.get(work_id(c['link']))
-            if r and not row[3] and r[4]: row=row[:3]+(r[4],)+row[4:]
+            previous=re.match(r'^((?:19|20)\d{2}-\d{2}-\d{2}) \| ',r[2]) if r else None
+            date=c.get('date') or (previous[1] if previous else '')
+            label=(date+' | ' if date else '')+designation(c['title'])
+            abstract=c['abstract'] or (r[4] if r else '')
+            abstract=re.sub(r'^Publication date: \d{4}-\d{2}-\d{2};\s*','',abstract)
+            if date: abstract=('Publication date: '+date+'; '+abstract).strip()
+            row=(NAME,label,c['title'],abstract,c['link'],SOURCE)
             if r:
                 if r[1:]!=row:
                     db.execute('UPDATE standards SET acronym=?,designation=?,title=?,abstract=?,link=?,source=? WHERE id=? AND source=?',row+(r[0],SOURCE)); updates[r[0]]=(r[0],)+row; changes.append(dict(change='updated',id=r[0],before=r[1:],after=row))
