@@ -40,6 +40,19 @@ const designations=new Intl.Collator(undefined,{numeric:true,sensitivity:'base'}
 const complete=()=>phase==='full'||phase==='offline';
 const partial=()=>phase==='preview'||phase==='preview-error';
 const batch=250;
+// Sorting control lives beside the Designation filter; no index.html edits needed.
+const sortSelect=document.createElement('select');sortSelect.id='designationSort';
+sortSelect.setAttribute('aria-label','Sort results by designation or date');
+sortSelect.title='Choose automatic catalogue order, reference order, or publication date';
+Object.assign(sortSelect.style,{display:'block',maxWidth:'100%',width:'100%',marginTop:'3px',fontSize:'12px'});
+for(const [value,label] of [['auto','Sort: Automatic'],['designation','Sort: Designation'],['date','Sort: Date (newest first)']]){
+  const option=document.createElement('option');option.value=value;option.textContent=label;sortSelect.append(option);
+}
+$('designationSearch').insertAdjacentElement('afterend',sortSelect);
+const requestedSort=new URLSearchParams(location.search).get('sort');
+if(['auto','designation','date'].includes(requestedSort))sortSelect.value=requestedSort;
+function sortMode(){return sortSelect.value;}
+
 document.body.classList.add('hide-abstract');
 function matcher(q){q=normalizeSpaces(q);if(!q)return ()=>true;if(!q.includes('*'))return v=>normalizeSpaces(v).includes(q);const pattern=new RegExp(q.split('*').map(x=>x.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('.*'),'i');return v=>pattern.test(normalizeSpaces(v));}
 function groupScore(r,g){if(!g)return 0;let name=r[6].replace(/\.csv$/i,'').toLowerCase();const bySource=name===`standards_${g}`||name===`guidance_${g}`||g==='iso'&&name==='standards_iso_2026'||g==='fdacs'&&name==='fda_consensus_standards'||g==='sopp'&&name==='fda_cber_sopps'||g==='meddev'&&name==='meddev_guidance';const score=getDropdownSourceScore({'ASD Acronym':r[1],Designation:r[2],'Title of Standard':r[3]},g);return Math.max(score,bySource?5:0);}
@@ -129,8 +142,30 @@ function displayDesignation(row){
   const ref=suffix&&catalogueDate(suffix[1])===order.date?raw.slice(0,suffix.index):raw;
   return date+' | '+(ref||'Guidance');
 }
-function compareCatalogue(a,b,group,rank){
+function referenceForSort(row){
+  let ref=String(row[2]||'').trim();
+  // Strip only the date decoration, not a year inside a formal designation.
+  if(catalogueOrder(row).showDate){
+    ref=ref.replace(/^(?:18|19|20)\d{2}(?:-\d{2}(?:-\d{2})?)?\s*\|\s*/,'')
+           .replace(/\s*\|\s*(?:18|19|20)\d{2}(?:-\d{2}(?:-\d{2})?)?$/,'');
+  }
+  return ref;
+}
+function compareCatalogue(a,b,group,rank,sort='auto'){
   if(rank){const relevance=b.score-a.score||b.hits-a.hits;if(relevance)return relevance;}
+  if(sort==='designation'){
+    return designations.compare(referenceForSort(a.r),referenceForSort(b.r))||designations.compare(a.r[3],b.r[3])||a.r[0]-b.r[0];
+  }
+  if(sort==='date'){
+    const x=catalogueOrder(a.r),y=catalogueOrder(b.r),dx=x.showDate?x.date:0,dy=y.showDate?y.date:0;
+    if(dx!==dy)return dy-dx;
+    if(dx&&a.r[6]===b.r[6]&&/^guidance_fda\.csv$/i.test(a.r[6])){
+      const sameDay=x.position-y.position;if(sameDay)return sameDay;
+    }
+    // Group same-day results by source for a transitive, deterministic tie-break.
+    if(dx){const source=designations.compare(a.r[6],b.r[6]);if(source)return source;}
+    return designations.compare(referenceForSort(a.r),referenceForSort(b.r))||designations.compare(a.r[3],b.r[3])||a.r[0]-b.r[0];
+  }
   // Preserve exact source priority on the FDA and Team-NB dropdowns.
   if(!rank&&['fda','team-nb'].includes(group)){
     const exact=r=>String(r[6]).toLowerCase()===`guidance_${group}.csv`;
@@ -155,7 +190,7 @@ function compareCatalogue(a,b,group,rank){
   if(x.numbered)return designations.compare(a.r[2],b.r[2])||designations.compare(a.r[3],b.r[3])||a.r[0]-b.r[0];
   return y.date-x.date||designations.compare(a.r[3],b.r[3])||designations.compare(a.r[2],b.r[2])||a.r[0]-b.r[0];
 }
-function compute(){const q=fields(),m=q.map(matcher),group=mode==='isoFull'?'':$('guidanceDropdown').value.toLowerCase(),rank=$('rankAll').checked;if(isRecent(group)){if(recentPhase!=='ready')return [];return all.map(r=>({r,event:recentRecord(r,group),hits:m.map((fn,i)=>fn(i===0?displayDesignation(r):r[i+2]))})).filter(x=>x.event&&(!selectedOnly||selected.has(x.r[0]))&&(rank||x.hits.every(Boolean))).sort((a,b)=>Date.parse(b.event.event_at)-Date.parse(a.event.event_at)||Date.parse(b.event.detected_at)-Date.parse(a.event.detected_at)||designations.compare(a.r[2],b.r[2])||a.r[0]-b.r[0]).map(x=>x.r);}return all.map(r=>{let hits=m.map((fn,i)=>fn(i===0?displayDesignation(r):r[i+2]));return {r,score:groupScore(r,group),hits:hits.filter((x,i)=>x&&q[i].trim()).length,match:hits.every(Boolean)}}).filter(x=>(!selectedOnly||selected.has(x.r[0]))&&(rank||(x.match&&(!group||x.score>0)))).sort((a,b)=>compareCatalogue(a,b,group,rank)).map(x=>x.r);}
+function compute(){const q=fields(),m=q.map(matcher),group=mode==='isoFull'?'':$('guidanceDropdown').value.toLowerCase(),rank=$('rankAll').checked;if(isRecent(group)){if(recentPhase!=='ready')return [];return all.map(r=>({r,event:recentRecord(r,group),hits:m.map((fn,i)=>fn(i===0?displayDesignation(r):r[i+2]))})).filter(x=>x.event&&(!selectedOnly||selected.has(x.r[0]))&&(rank||x.hits.every(Boolean))).sort((a,b)=>sortMode()!=='auto'?compareCatalogue(a,b,group,false,sortMode()):Date.parse(b.event.event_at)-Date.parse(a.event.event_at)||Date.parse(b.event.detected_at)-Date.parse(a.event.detected_at)||designations.compare(a.r[2],b.r[2])||a.r[0]-b.r[0]).map(x=>x.r);}return all.map(r=>{let hits=m.map((fn,i)=>fn(i===0?displayDesignation(r):r[i+2]));return {r,score:groupScore(r,group),hits:hits.filter((x,i)=>x&&q[i].trim()).length,match:hits.every(Boolean)}}).filter(x=>(!selectedOnly||selected.has(x.r[0]))&&(rank||(x.match&&(!group||x.score>0)))).sort((a,b)=>compareCatalogue(a,b,group,rank,sortMode())).map(x=>x.r);}
 function highlight(node,value,q){const text=String(value??'');const needle=String(q??'').trim();if(!needle||needle.includes('*')){node.textContent=text;return;}const re=new RegExp(needle.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'gi');let last=0;for(const m of text.matchAll(re)){node.append(document.createTextNode(text.slice(last,m.index)));let mark=document.createElement('mark');mark.textContent=m[0];node.append(mark);last=m.index+m[0].length;}node.append(document.createTextNode(text.slice(last)));}
 function contentCell(tr,value,link,q,cls){const td=tr.insertCell();if(cls)td.className=cls;let node=td;if(safeLink(link)){node=document.createElement('a');node.href=link;node.target='_blank';node.rel='noopener noreferrer';td.append(node);}highlight(node,value,q);}
 function appendRows(){const fragment=document.createDocumentFragment(),q=fields();for(const r of filtered.slice(displayed,displayed+batch)){const tr=document.createElement('tr');tr.dataset.id=r[0];tr.classList.toggle('selected-row',selected.has(r[0]));const td=tr.insertCell(),check=document.createElement('input');check.type='checkbox';check.disabled=!complete();check.checked=selected.has(r[0]);check.setAttribute('aria-label','Select '+(r[2]||r[3]));td.append(check);check.addEventListener('change',()=>toggle(r[0],check.checked,tr));const copilot='https://martincking.github.io/QA-RA-AI-Validation/?q='+encodeURIComponent((r[2]+' '+r[3]).trim());contentCell(tr,'Copilot',copilot,'');contentCell(tr,displayDesignation(r),r[5],q[0]);contentCell(tr,r[3],r[5],q[1]);if(isRecent(recentGroup())){const event=recentRecord(r,recentGroup());if(event){const note=document.createElement('small');note.style.display='block';note.style.opacity='0.8';note.textContent=recentLabel(event);tr.cells[tr.cells.length-1].append(note);}}contentCell(tr,r[4],'',q[2],'abstract');tr.addEventListener('click',e=>{if(!complete()||e.target.closest('a,input,button'))return;check.checked=!check.checked;toggle(r[0],check.checked,tr);});fragment.append(tr);}tbody.append(fragment);displayed=Math.min(filtered.length,displayed+batch);}
@@ -169,12 +204,13 @@ for(const id of ['designationSearch','titleSearch','abstractSearch']){$(id).addE
 function syncGroupURL(){const url=new URL(location.href);if($('guidanceDropdown').value)url.searchParams.set('dropdownwindow',$('guidanceDropdown').value);else url.searchParams.delete('dropdownwindow');history.replaceState(null,'',url);}
 $('guidanceDropdown').onchange=()=>{selectedOnly=false;syncGroupURL();if(isRecent(recentGroup()))loadRecent();if(desiredMode()!==mode||phase==='error')startCatalogue(desiredMode());else refresh();};
 $('rankAll').onchange=()=>{selectedOnly=false;refresh();};
-$('clearFilters').onclick=()=>{for(const id of ['designationSearch','titleSearch','abstractSearch'])$(id).value='';if(mode!=='isoFull')$('guidanceDropdown').value='';$('rankAll').checked=false;selectedOnly=false;syncGroupURL();refresh();};
+sortSelect.onchange=()=>{const url=new URL(location.href);if(sortMode()==='auto')url.searchParams.delete('sort');else url.searchParams.set('sort',sortMode());history.replaceState(null,'',url);refresh();};
+$('clearFilters').onclick=()=>{for(const id of ['designationSearch','titleSearch','abstractSearch'])$(id).value='';if(mode!=='isoFull')$('guidanceDropdown').value='';$('rankAll').checked=false;sortSelect.value='auto';const url=new URL(location.href);url.searchParams.delete('sort');history.replaceState(null,'',url);selectedOnly=false;syncGroupURL();refresh();};
 $('displaySelected').onclick=()=>{selectedOnly=!selectedOnly;if(selectedOnly){for(const id of ['designationSearch','titleSearch','abstractSearch'])$(id).value='';if(mode!=='isoFull')$('guidanceDropdown').value='';$('rankAll').checked=false;syncGroupURL();}refresh();};
 $('clearSelections').onclick=()=>{selected.clear();selectedOnly=false;refresh();};
 $('hideAbstract').onclick=()=>{let hidden=document.body.classList.toggle('hide-abstract');$('hideAbstract').textContent=hidden?'Show abstract':'Hide abstract';};
 const exportRows=rows=>rows.map(r=>{const values=r.slice(1);values[1]=displayDesignation(r);return values;});
-$('export').onclick=()=>{if(!complete())return;const esc=v=>'"'+String(v??'').replace(/"/g,'""')+'"';const csv=[catalogueColumns,...exportRows(all.filter(r=>selected.has(r[0])).map(r=>({r,score:0,hits:0})).sort((a,b)=>compareCatalogue(a,b,'',false)).map(x=>x.r))].map(row=>row.map(esc).join(',')).join('\r\n');saveBlob(new Blob(['\ufeff',csv],{type:'text/csv;charset=utf-8'}),'Selected_Standards.csv');};
+$('export').onclick=()=>{if(!complete())return;const esc=v=>'"'+String(v??'').replace(/"/g,'""')+'"';const csv=[catalogueColumns,...exportRows(all.filter(r=>selected.has(r[0])).map(r=>({r,score:0,hits:0})).sort((a,b)=>compareCatalogue(a,b,'',false,sortMode())).map(x=>x.r))].map(row=>row.map(esc).join(',')).join('\r\n');saveBlob(new Blob(['\ufeff',csv],{type:'text/csv;charset=utf-8'}),'Selected_Standards.csv');};
 $('exportExcel').onclick=()=>{if(!complete())return;refresh();if(filtered.length)saveBlob(selectionExcel(exportRows(filtered)),'Standards_Selection.xlsx');};
 $('exportJSON').onclick=()=>{if(!complete())return;refresh();if(filtered.length)saveBlob(new Blob([selectionJSON(exportRows(filtered))],{type:'application/json'}),'Standards_Selection.json');};
 const query=new URLSearchParams(location.search);for(const [key,id] of [['dropdownwindow','guidanceDropdown'],['designation','designationSearch'],['title','titleSearch'],['abstract','abstractSearch']])if(query.has(key)){let value=query.get(key);if(key==='dropdownwindow'){const normalized=value.trim().toLowerCase().replace(/[\s_-]+/g,'');if(normalized==='new1d')value='NEW-1D';else if(normalized==='new7d')value='NEW-7D';else if(normalized==='isofull')value='ISO-FULL';else if(normalized==='iso'||normalized==='isolifescience'||normalized==='isolifesciences')value='ISO';}$(id).value=value;}
