@@ -70,6 +70,26 @@ def crossref_page(query,offset):
             if attempt==3: raise
             time.sleep(2**(attempt+2))
 
+def date_parts(record):
+    for key in ('published','published-print','published-online','issued'):
+        v=record.get(key,{}); parts=v.get('date-parts',[]) if isinstance(v,dict) else []
+        if not isinstance(parts,list) or len(parts)!=1 or not isinstance(parts[0],list): continue
+        p=parts[0]
+        if not 1<=len(p)<=3 or any(type(x) is not int for x in p) or not 1800<=p[0]<=2099: continue
+        try: dt.date(p[0],p[1] if len(p)>1 else 1,p[2] if len(p)>2 else 1)
+        except ValueError: continue
+        return '-'.join([str(p[0])]+[f'{x:02d}' for x in p[1:]])
+    return ''
+
+
+def explicit_publication_date(value):
+    if not isinstance(value,str) or not re.fullmatch(r'(?:18|19|20)\d{2}(?:-\d{2}(?:-\d{2})?)?',value): return ''
+    try:
+        parts=value.split('-');dt.date(int(parts[0]),int(parts[1]) if len(parts)>1 else 1,int(parts[2]) if len(parts)>2 else 1)
+    except ValueError: return ''
+    return value
+
+
 def discover(old,out,fetch_page=crossref_page,queries=QUERIES,pause=time.sleep):
     previous={family(r[2]) for r in old}-{""}
     found={}; seen=set(); coverage=[]
@@ -101,7 +121,7 @@ def discover(old,out,fetch_page=crossref_page,queries=QUERIES,pause=time.sleep):
                 if ident not in found:
                     found[ident]={"designation_hint":code,"title":title,"doi":doi,
                                   "link":"https://doi.org/"+quote(doi,safe="/"),
-                                  "status":"unverified","matched_existing_family":family(code) in previous,
+                                  "status":"unverified","publication_date":date_parts(record),"matched_existing_family":family(code) in previous,
                                   "matched_queries":[]}
                 if query not in found[ident]["matched_queries"]:
                     found[ident]["matched_queries"].append(query)
@@ -197,7 +217,7 @@ def parse_feed(data):
         title=row.get("title");designation=row.get("designation")
         if not isinstance(title,str) or not title.strip() or not isinstance(designation,str) or not designation.strip():
             raise ValueError("Current record missing title or designation")
-        acronym=row.get("acronym",NAME);abstract=""
+        acronym=row.get("acronym",NAME);date=explicit_publication_date(row.get("publication_date"));abstract=("Publication date: "+date+"; " if date else "")
         if not all(isinstance(v,str) for v in (acronym,abstract)): raise ValueError("Invalid metadata")
         active.append((acronym,designation,title,abstract,link,SOURCE))
     if not active: raise ValueError("No current records in feed")
@@ -220,6 +240,10 @@ def prepare(dbpath,out,old,rows,inactive,match_designation=False):
     key=lambda row: row[1] if match_designation else norm(row[4])
     if not rows or any(len(row)!=6 or row[5]!=SOURCE for row in rows): raise ValueError("Invalid catalogue records")
     new={key(r):r for r in rows}
+    for prev in old:
+        ident=key(prev[1:]);row=new.get(ident)
+        if row and row[1]==prev[2] and row[2]==prev[3] and not row[3].startswith('Publication date:') and prev[4].startswith('Publication date:'):
+            new[ident]=(*row[:3],prev[4],*row[4:])
     if len(new)!=len(rows): raise ValueError("Duplicate current record identity")
     oldkeys={key(r[1:]) for r in old}
     removed=[r for r in old if key(r[1:]) not in new]

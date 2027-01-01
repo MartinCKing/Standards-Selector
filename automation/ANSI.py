@@ -45,6 +45,15 @@ def load_exclusions():
 DIRECT=re.compile(r'medical (?:device|equipment|imaging|software|electrical)|clinical (?:laborator|diagnos|trial|chemistry|microbiolog)|health.?care|pharma|biotech|biocompatib|biological evaluation|in vitro diagnos|cell (?:and gene )?therapy|gene therapy|blood bank|transfusion|surgical|dental|bioprocess|tissue engineer|sterili[sz]ation of health',re.I)
 ROGUE=re.compile(r'nuclear (?:power|material|fuel)|paper pulp|pulp and paper|detection dogs|forensic|fire department|drinking.water treatment|jet fans',re.I)
 SUPPORT=re.compile(r'clean.?room|laboratory fume hood|health.?care ventilation',re.I)
+def approval_date(block):
+    dates=set()
+    for raw in re.findall(r'\bFinal Action:\s*([A-Za-z]{3,9} \d{1,2}, \d{4})\s+Approved\b',block,re.I):
+        for fmt in ('%b %d, %Y','%B %d, %Y'):
+            try: dates.add(dt.datetime.strptime(raw,fmt).date().isoformat());break
+            except ValueError: pass
+    return next(iter(dates)) if len(dates)==1 else ''
+
+
 def pdf_records(raw,review=None):
     import fitz
     with fitz.open(stream=raw,filetype='pdf') as doc:
@@ -67,7 +76,7 @@ def pdf_records(raw,review=None):
                     if ROGUE.search(t) or pub in {'TAPPI','ASB','AMCA'} or re.match(r'ANSI/NSF 401\b',d,re.I):
                         continue
                     if DIRECT.search(t) or SUPPORT.search(t) or pub in {'CLSI','AABB'}:
-                        records[norm(d)]=(pub,d,t)
+                        records[norm(d)]=(pub,d,t,approval_date(block))
                     elif RELEVANCE.search(t) and review is not None:
                         review[norm(d)]={'publisher':pub,'designation':d,'title':t,'reason':'Contextual relevance requires review'}
         if total<5000 or len(records)<50:raise ValueError(f'Incomplete PDF extraction: {total}, {len(records)}')
@@ -129,9 +138,9 @@ def extract(audit,old,other,state,force,review):
     audit.update(pdf_records=total,candidates=len(records))
     other_ids={norm(r[0]) for r in other if r[0]}
     current={}
-    for ident,(pub,d,t) in records.items():
+    for ident,(pub,d,t,approved) in records.items():
         if ident in other_ids:continue
-        current[ident]=(pub,d,t,'',search_url(d),SOURCE)
+        current[ident]=(pub,d,t,('Approval date: '+approved+'; ANSI final action.' if approved else ''),search_url(d),SOURCE)
     from collections import Counter
     audit.update(publishers=dict(Counter(r[0] for r in current.values())),generated_links=len(current),cross_catalogue_matches=len(records)-len(current))
     return current,set(),{'date':date}

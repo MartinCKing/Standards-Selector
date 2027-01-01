@@ -55,6 +55,11 @@ def read_reference(path,now=None):
             if key in seen: raise ValueError('Repeated product link in reference: '+key)
             seen.add(key)
             row={k:clean(c[k]) for k in ('designation','title','link','type','status')}
+            raw_date=c.get('publication_date','')
+            if isinstance(raw_date,str) and re.fullmatch(r'(?:18|19|20)\d{2}(?:-\d{2}(?:-\d{2})?)?',raw_date):
+                try:
+                    parts=raw_date.split('-');dt.date(int(parts[0]),int(parts[1]) if len(parts)>1 else 1,int(parts[2]) if len(parts)>2 else 1);row['publication_date']=raw_date
+                except ValueError:pass
             if INACTIVE.search(row['designation']) or INACTIVE.search(row['title']): row['status']='excluded'
             records.append(row)
     if len(records)!=total or captured<last_time: raise ValueError('Incomplete catalogue reference')
@@ -65,7 +70,7 @@ def select_rows(cards):
     for c in cards:
         if c['status']!='active' or c['type'] not in PRODUCT_TYPES: continue
         designation=c['designation']
-        rows.append((designation.split()[0],designation,c['title'],'Visit the link for more information',c['link'],SOURCE))
+        rows.append((designation.split()[0],designation,c['title'],('Publication date: '+c['publication_date']+'; ' if c.get('publication_date') else '')+'Visit the link for more information',c['link'],SOURCE))
     if len(rows)<50: raise ValueError('Unexpectedly few active standards and amendments')
     if len({clean(r[1]).casefold() for r in rows})!=len(rows): raise ValueError('Duplicate designation')
     return rows
@@ -86,6 +91,10 @@ def prepare(dbpath,out,old,rows,inactive,replace_scope=False):
     key=lambda row: clean(row[1]).casefold()
     if not rows or any(len(row)!=6 or row[5]!=SOURCE for row in rows): raise ValueError("Invalid catalogue records")
     new={key(r):r for r in rows}
+    for prev in old:
+        ident=key(prev[1:]);row=new.get(ident)
+        if row and norm(row[4])==norm(prev[5]) and row[2]==prev[3] and not row[3].startswith('Publication date:') and prev[4].startswith('Publication date:'):
+            new[ident]=(*row[:3],prev[4],*row[4:])
     if len(new)!=len(rows): raise ValueError("Duplicate current record identity")
     oldkeys={key(r[1:]) for r in old}
     removed=[r for r in old if key(r[1:]) not in new]

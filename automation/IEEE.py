@@ -400,6 +400,25 @@ def discover(browser_page,read=load_search,delay=5.0,progress=None,topic_delay=2
     return combined,stats
 
 
+def ieee_publication_date(tree):
+    values=[]
+    for el in tree.xpath('//*[@id="stnd-publication-date" or @id="stnd-pub-date" or @itemprop="datePublished"]'):
+        values.append(clean(el.get('datetime') or el.get('content') or el.text_content()))
+    for el in tree.xpath('//*[self::dt or self::th or self::label][translate(normalize-space(.),"ABCDEFGHIJKLMNOPQRSTUVWXYZ","abcdefghijklmnopqrstuvwxyz")="publication date"]'):
+        sib=el.getnext()
+        if sib is not None:values.append(clean(sib.text_content()))
+    dates=set()
+    for value in values:
+        value=re.sub(r'^Publication date:\s*','',value,flags=re.I)
+        for fmt in ('%Y-%m-%d','%B %d, %Y','%d %B %Y','%b %d, %Y','%Y-%m','%Y'):
+            try:
+                d=dt.datetime.strptime(value,fmt);dates.add(d.strftime(fmt) if fmt in ('%Y-%m','%Y') else d.date().isoformat());break
+            except ValueError:pass
+    if not dates:return ''
+    best=max(dates,key=len)
+    return best if all(x==best or best.startswith(x+'-') for x in dates) else ''
+
+
 def parse_detail(raw, original_url, final_url):
     final=ieee_url(final_url)
     if not final or record_key(original_url)!=record_key(final):
@@ -417,7 +436,7 @@ def parse_detail(raw, original_url, final_url):
     elif re.search(r"\b(superseded|withdrawn|inactive|reserved|draft|project|archived|cancelled|obsolete|replaced)\b",state):
         kind="inactive"
     else: raise ValueError("Unrecognized IEEE publication status: "+status)
-    return {"link":final,"designation":designation,"title":title,"status":status,"kind":kind}
+    return {"link":final,"designation":designation,"title":title,"status":status,"kind":kind,"publication_date":ieee_publication_date(tree)}
 
 def load_detail(context,url,budget=None):
     budget=budget or RateBudget()
@@ -473,6 +492,10 @@ def reconcile(old,candidates,read,output,delay=3.5,progress=None):
                 if not prev:
                     prev=next((previous[k] for k in card.get("legacy_keys",[]) if k in previous),None)
                 abstract=prev[4] if prev and prev[4] else "Visit the link for more information"
+                date=info.get('publication_date','')
+                if date:
+                    abstract=re.sub(r'^Publication date: (?:18|19|20)\d{2}(?:-\d{2}(?:-\d{2})?)?;\s*','',abstract)
+                    abstract='Publication date: '+date+'; '+abstract
                 rows[key]=(NAME,info["designation"],info["title"],abstract,info["link"],SOURCE)
                 for k in card.get("legacy_keys",[]): inactive.add(k)
             else:

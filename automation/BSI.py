@@ -471,7 +471,7 @@ def verify(out):
     with gzip.open(out/"search-index.json.gz","rt",encoding="utf-8") as f:
         if json.load(f)!=expected:raise ValueError("Fast-load index mismatch")
 def prepare(dbpath,out,active,first,last,scope,link_state=None):
-    rows={k:("BSI",v["code"],v["title"],"",v["link"],SOURCE) for k,v in active.items()}
+    rows={k:("BSI",v["code"],v["title"],"Publication bulletin month: "+v["edition"]+"; BSI Update Standards Magazine (month of listing, not exact publication day).",v["link"],SOURCE) for k,v in active.items()}
     if not rows:raise ValueError("No relevant BSI publications; refusing empty replacement")
     stats=Counter(new=0,updated=0,removed=0,unchanged=0)
     changes=[]
