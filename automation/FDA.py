@@ -287,13 +287,24 @@ def prepare_update(db_path, output, records):
             if not old:
                 raise ValueError(f'Expected source {SOURCE} not present; choose the current Standards Selector database')
             existing = {}
+            notice_only = []
             for ident, title, link, designation, abstract in old:
+                # Federal Register incremental updates may have no official FDA
+                # guidance page yet. Preserve those rows without treating a notice
+                # publication date as an FDA Issue Date or accepting notice URLs
+                # in the extracted official guidance catalogue.
+                u = urlsplit(link.strip())
+                if (u.scheme.lower() == 'https' and
+                    (u.hostname or '').lower() in ('www.federalregister.gov', 'federalregister.gov') and
+                    u.path.startswith('/documents/')):
+                    notice_only.append((ident, title, link))
+                    continue
                 key = url_key(link)
                 if key in existing:
                     raise ValueError(f'Existing database has a duplicate FDA URL: {link}')
                 existing[key] = (ident, title, link, designation, abstract)
             extracted = {url_key(link) for _, link, _, _ in records}
-            if len(records) < len(old) * 0.9:
+            if not existing or len(records) < len(existing) * 0.9:
                 raise ValueError('FDA returned fewer than 90% of existing guidance rows; review the extraction before applying it')
             total_before = con.execute('SELECT COUNT(*) FROM standards').fetchone()[0]
             for title, link, issued, order in records:
@@ -316,6 +327,9 @@ def prepare_update(db_path, output, records):
                 if key not in extracted:
                     diff['missing_retained'] += 1
                     changes.append(('Missing from FDA; retained', title, '', link))
+            for ident, title, link in notice_only:
+                diff['missing_retained'] += 1
+                changes.append(('Federal Register notice; retained', title, '', link))
             con.execute('INSERT OR REPLACE INTO metadata(key,value) VALUES (?,?)', ('exported_utc', now))
             total_after = con.execute('SELECT COUNT(*) FROM standards').fetchone()[0]
             if total_after != total_before + diff['new']:
@@ -334,7 +348,7 @@ def prepare_update(db_path, output, records):
         w = csv.writer(f)
         w.writerow(['Change', 'Previous title', 'FDA title', 'Link'])
         w.writerows(changes)
-    report = dict(diff, eligible=True, extracted=len(records), dated=sum(bool(r[2]) for r in records), undated=sum(not r[2] for r in records), total_before=total_before, total_after=total_after, exported_utc=now)
+    report = dict(diff, eligible=True, federal_register_notices_retained=len(notice_only), extracted=len(records), dated=sum(bool(r[2]) for r in records), undated=sum(not r[2] for r in records), total_before=total_before, total_after=total_after, exported_utc=now)
     (output / 'update-report.json').write_text(json.dumps(report, indent=2), encoding='utf-8')
     return report
 
