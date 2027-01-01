@@ -44,7 +44,62 @@ document.body.classList.add('hide-abstract');
 function matcher(q){q=normalizeSpaces(q);if(!q)return ()=>true;if(!q.includes('*'))return v=>normalizeSpaces(v).includes(q);const pattern=new RegExp(q.split('*').map(x=>x.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('.*'),'i');return v=>pattern.test(normalizeSpaces(v));}
 function groupScore(r,g){if(!g)return 0;let name=r[6].replace(/\.csv$/i,'').toLowerCase();const bySource=name===`standards_${g}`||name===`guidance_${g}`||g==='iso'&&name==='standards_iso_2026'||g==='fdacs'&&name==='fda_consensus_standards'||g==='sopp'&&name==='fda_cber_sopps'||g==='meddev'&&name==='meddev_guidance';const score=getDropdownSourceScore({'ASD Acronym':r[1],Designation:r[2],'Title of Standard':r[3]},g);return Math.max(score,bySource?5:0);}
 function fields(){return [$('designationSearch').value,$('titleSearch').value,$('abstractSearch').value];}
-function compareCatalogue(a,b,group,rank){if(group==='team-nb'&&!rank){const team=r=>String(r[6]).toLowerCase()==='guidance_team-nb.csv',date=r=>String(r[2]).match(/^\d{4}-\d{2}-\d{2}/)?.[0]||'';const exact=Number(team(b.r))-Number(team(a.r));if(exact)return exact;if(team(a.r)&&team(b.r)){const byDate=date(b.r).localeCompare(date(a.r));if(byDate)return byDate;}}return b.score-a.score||b.hits-a.hits||designations.compare(a.r[2],b.r[2])||a.r[0]-b.r[0];}
+// Catalogue order: formal reference numbers first; otherwise verified publication dates newest first.
+const orderCache=new WeakMap();
+const monthNumbers={jan:1,feb:2,mar:3,apr:4,may:5,jun:6,jul:7,aug:8,sep:9,oct:10,nov:11,dec:12};
+function catalogueDate(value){
+  const s=String(value||'').trim();
+  let m=s.match(/^((?:19|20)\d{2})(?:-(\d{2})(?:-(\d{2}))?)?(?![\d-])/),y,mo=0,d=0;
+  if(m){y=Number(m[1]);mo=Number(m[2]||0);d=Number(m[3]||0);if((m[2]&&!mo)||(m[3]&&!d))return 0;}
+  else if(m=s.match(/^(\d{1,2})[. ]+([a-z]{3,9})[ ,]+((?:19|20)\d{2})\b/i)){d=Number(m[1]);mo=monthNumbers[m[2].slice(0,3).toLowerCase()];y=Number(m[3]);}
+  else if(m=s.match(/^([a-z]{3,9})[ ,]+(?:(\d{1,2}),?\s+)?((?:19|20)\d{2})\b/i)){mo=monthNumbers[m[1].slice(0,3).toLowerCase()];d=Number(m[2]||0);y=Number(m[3]);}
+  else return 0;
+  if(!Number.isInteger(mo)||mo<0||mo>12||d<0||d>31||d&&!mo)return 0;
+  if(d&&new Date(Date.UTC(y,mo-1,d)).getUTCMonth()!==mo-1)return 0;
+  return y*10000+mo*100+d;
+}
+function designationParts(row){
+  let ref=String(row[2]||'').trim(),date=0;
+  // Date-only values and date prefixes/suffixes separated from the document type.
+  const prefix=ref.match(/^((?:19|20)\d{2}-\d{2}(?:-\d{2})?)(?=$|\s|[|:])/);
+  if(prefix&&(date=catalogueDate(prefix[1])))ref=ref.slice(prefix[0].length).replace(/^[\s|:–—-]+/,'');
+  const labeled=ref.match(/^((?:19|20)\d{2})\s*\|\s*/);
+  if(labeled){date=catalogueDate(labeled[1]);ref=ref.slice(labeled[0].length);}
+  const suffix=ref.match(/\s+\|\s+((?:19|20)\d{2}(?:-\d{2}(?:-\d{2})?)?)$/);
+  if(suffix&&(date=catalogueDate(suffix[1])))ref=ref.slice(0,suffix.index);
+  // A bare year on a guidance entry is not a formal reference.
+  if(/^(?:19|20)\d{2}$/.test(ref)&&/^guidance_/i.test(row[6]||'')){date=catalogueDate(ref);ref='';}
+  const genericYear=ref.match(/^(.*?\b(?:guidance|guideline|guide|article|publication|report|white paper|position paper|technical document|information document|notice|book|resource))\s*\(?(?:\s*)((?:19|20)\d{2})\)?$/i);
+  if(genericYear){date=catalogueDate(genericYear[2]);ref=genericYear[1];}
+  // Version/revision/edition alone does not identify a numbered document series.
+  const code=ref.replace(/\b(?:version|ver\.?|revision|rev\.?|edition|ed\.?)\s*[:.]?\s*v?\d+(?:[.\-/]\d+)*[a-z]?\b/gi,'').replace(/\b\d+(?:st|nd|rd|th)\s+edition\b/gi,'').replace(/^\s*v\d+(?:\.\d+)*\s*$/i,'');
+  return {numbered:/\d/.test(code),date};
+}
+function catalogueOrder(row){
+  if(orderCache.has(row))return orderCache.get(row);
+  const result=designationParts(row);
+  if(!result.numbered&&!result.date){
+    // Use only explicitly labelled publisher dates, not first-seen dates or years in titles.
+    const metadata=String(row[4]||'')+'\n'+String(row[3]||'');
+    const match=metadata.match(/\b(?:publication date|published\/listed|published(?: on)?|issue date|date of publication|EDQM RSS publication notice)\s*(?::|\|)\s*([^\n;|]+)/i);
+    if(match)result.date=catalogueDate(match[1]);
+  }
+  orderCache.set(row,result);
+  return result;
+}
+function compareCatalogue(a,b,group,rank){
+  // Preserve relevance when the user explicitly requests ranking.
+  if(rank){const relevance=b.score-a.score||b.hits-a.hits;if(relevance)return relevance;}
+  if(group==='team-nb'&&!rank){
+    const team=r=>String(r[6]).toLowerCase()==='guidance_team-nb.csv';
+    const exact=Number(team(b.r))-Number(team(a.r));if(exact)return exact;
+  }
+  const x=catalogueOrder(a.r),y=catalogueOrder(b.r);
+  // Numbered items remain in natural designation order; undated items follow dated ones.
+  if(x.numbered!==y.numbered)return Number(y.numbered)-Number(x.numbered);
+  if(x.numbered)return designations.compare(a.r[2],b.r[2])||designations.compare(a.r[3],b.r[3])||a.r[0]-b.r[0];
+  return y.date-x.date||designations.compare(a.r[3],b.r[3])||designations.compare(a.r[2],b.r[2])||a.r[0]-b.r[0];
+}
 function compute(){const q=fields(),m=q.map(matcher),group=mode==='isoFull'?'':$('guidanceDropdown').value.toLowerCase(),rank=$('rankAll').checked;if(isRecent(group)){if(recentPhase!=='ready')return [];return all.map(r=>({r,event:recentRecord(r,group),hits:m.map((fn,i)=>fn(r[i+2]))})).filter(x=>x.event&&(!selectedOnly||selected.has(x.r[0]))&&(rank||x.hits.every(Boolean))).sort((a,b)=>Date.parse(b.event.event_at)-Date.parse(a.event.event_at)||Date.parse(b.event.detected_at)-Date.parse(a.event.detected_at)||designations.compare(a.r[2],b.r[2])||a.r[0]-b.r[0]).map(x=>x.r);}return all.map(r=>{let hits=m.map((fn,i)=>fn(r[i+2]));return {r,score:groupScore(r,group),hits:hits.filter((x,i)=>x&&q[i].trim()).length,match:hits.every(Boolean)}}).filter(x=>(!selectedOnly||selected.has(x.r[0]))&&(rank||(x.match&&(!group||x.score>0)))).sort((a,b)=>compareCatalogue(a,b,group,rank)).map(x=>x.r);}
 function highlight(node,value,q){const text=String(value??'');const needle=String(q??'').trim();if(!needle||needle.includes('*')){node.textContent=text;return;}const re=new RegExp(needle.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'gi');let last=0;for(const m of text.matchAll(re)){node.append(document.createTextNode(text.slice(last,m.index)));let mark=document.createElement('mark');mark.textContent=m[0];node.append(mark);last=m.index+m[0].length;}node.append(document.createTextNode(text.slice(last)));}
 function contentCell(tr,value,link,q,cls){const td=tr.insertCell();if(cls)td.className=cls;let node=td;if(safeLink(link)){node=document.createElement('a');node.href=link;node.target='_blank';node.rel='noopener noreferrer';td.append(node);}highlight(node,value,q);}
