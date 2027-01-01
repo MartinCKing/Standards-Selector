@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FDA issue date reference capture</title>
+<style>body{font:16px/1.6 system-ui,sans-serif;max-width:720px;margin:60px auto;padding:20px;color:#17243a}h1{line-height:1.2}#capture{display:inline-block;background:#205b86;color:white;padding:12px 20px;border-radius:5px;font-weight:700;text-decoration:none}code{background:#eef2f6;padding:2px 5px}li{margin:8px 0}</style>
+<h1>FDA guidance catalogue capture</h1>
+<p>Drag the button to your favourites bar, then use it on the FDA website.</p>
+<a id="capture" href="#">Capture FDA catalogue</a>
+<ol>
+<li>Show the favourites bar with Ctrl+Shift+B in Edge.</li>
+<li>Open the <a href="https://www.fda.gov/regulatory-information/search-fda-guidance-documents" target="_blank" rel="noopener">FDA guidance catalogue</a> and let it load.</li>
+<li>Clear filters, keep Issue Date newest first, select <strong>All</strong> and wait for the entire table.</li>
+<li>On the FDA tab, click the favourite to download <code>FDA-reference.txt</code>.</li>
+<li>Upload the reference to the Standards-Selector repository root and run <strong>FDA issue date backfill</strong>.</li>
+</ol>
+<p>The capture saves public table metadata and links (not the documents), directly to your computer.</p>
+<script>
+const capture=()=>{
+ try{
+ if(!['www.fda.gov','fda.gov'].includes(location.hostname)||location.pathname.replace(/\/$/,'')!=='/regulatory-information/search-fda-guidance-documents')throw Error('Open the FDA guidance catalogue before using the favourite.');
+ const table=[...document.querySelectorAll('table')].find(t=>[...t.querySelectorAll('thead th')].map(h=>h.innerText.trim()).includes('Issue Date')&&[...t.querySelectorAll('thead th')].map(h=>h.innerText.trim()).includes('Summary'));
+ if(!table)throw Error('Wait until the FDA guidance table loads.');
+ const info=document.getElementById(table.id+'_info');
+ const m=info?.innerText.trim().match(/^Showing\s+([\d,]+)\s+to\s+([\d,]+)\s+of\s+([\d,]+)\s+entries$/i);
+ if(!m)throw Error('Clear filters and wait for the count.');
+ const [first,last,total]=m.slice(1).map(x=>Number(x.replace(/,/g,'')));
+ const rows=[...table.tBodies[0].rows];
+ if(first!==1||last!==total||rows.length!==total||total<1)throw Error('Select All and wait for every row.');
+ const h=[...table.querySelectorAll('thead th')].map(x=>x.innerText.trim());
+ const summary=h.indexOf('Summary'),issue=h.indexOf('Issue Date');
+ let prev='9999-99-99';const urls=new Set();
+ for(const r of rows){const a=r.cells[summary]?.querySelector('a[href]'),d=r.cells[issue]?.innerText.trim();if(!a||d===undefined)throw Error('Incomplete FDA row');const x=d?d.split('/'):[];if(d&&!/^\d{2}\/\d{2}\/\d{4}$/.test(d))throw Error('Unexpected FDA Issue Date');const key=d?x[2]+'-'+x[0]+'-'+x[1]:'';if(key>prev)throw Error('Set Issue Date newest first.');prev=key;if(urls.has(a.href))throw Error('Duplicate FDA link');urls.add(a.href);}
+ const html=document.implementation.createHTMLDocument('FDA guidance reference');
+ const t=html.createElement('table');t.id='fda-reference';const header=t.createTHead().insertRow();
+ for(const name of ['Summary','Document','Issue Date','Guidance Status']){const th=html.createElement('th');th.textContent=name;header.append(th);}
+ const body=t.createTBody();for(const r of rows){const tr=body.insertRow();const a=r.cells[summary].querySelector('a[href]');const link=html.createElement('a');link.href=a.href;link.textContent=a.innerText;tr.insertCell().append(link);tr.insertCell();tr.insertCell().textContent=r.cells[issue].innerText.trim();tr.insertCell().textContent=r.cells[h.indexOf('Guidance Status')]?.innerText.trim()||'';}
+ html.body.append(t);const count=html.createElement('div');count.id=t.id+'_info';count.textContent=info.innerText.trim();html.body.append(count);
+ const url=URL.createObjectURL(new Blob(['<!doctype html>'+html.documentElement.outerHTML],{type:'text/plain;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='FDA-reference.txt';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);alert('Captured '+total+' FDA catalogue rows.');
+ }catch(e){alert('FDA capture stopped: '+e.message);}
+};
+document.getElementById('capture').href='javascript:('+capture.toString()+')()';
+</script>
+</html>
