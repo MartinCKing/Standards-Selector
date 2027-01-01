@@ -94,6 +94,16 @@ function compareCatalogue(a,b,group,rank){
     const team=r=>String(r[6]).toLowerCase()==='guidance_team-nb.csv';
     const exact=Number(team(b.r))-Number(team(a.r));if(exact)return exact;
   }
+  if(group==='fda'&&!rank){
+    const fda=r=>String(r[6]).toLowerCase()==='guidance_fda.csv';
+    const exact=Number(fda(b.r))-Number(fda(a.r));if(exact)return exact;
+    if(fda(a.r)&&fda(b.r)){
+      // FDA catalogue uses Issue Date, not the date of a Federal Register notice.
+      const published=r=>{const d=String(r[2]).match(/^((?:19|20)\d{2}-\d{2}-\d{2})\s*\|/);return d?catalogueDate(d[1]):0;};
+      const pos=r=>Number(String(r[4]||'').match(/FDA same-day order:\s*(\d+)/i)?.[1]||Number.MAX_SAFE_INTEGER);
+      return published(b.r)-published(a.r)||pos(a.r)-pos(b.r)||designations.compare(a.r[3],b.r[3])||a.r[0]-b.r[0];
+    }
+  }
   const x=catalogueOrder(a.r),y=catalogueOrder(b.r);
   // Numbered items remain in natural designation order; undated items follow dated ones.
   if(x.numbered!==y.numbered)return Number(y.numbered)-Number(x.numbered);
