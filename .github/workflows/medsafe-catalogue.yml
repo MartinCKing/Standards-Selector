@@ -6,7 +6,7 @@ on:
         description: Commit validated SQLite and fast-load index to main
         type: boolean
         required: true
-        default: false
+        default: true
       use_reference:
         description: Use manually saved official HTML pages from references/medsafe
         type: boolean
@@ -24,7 +24,7 @@ jobs:
   update:
     if: github.repository == 'MartinCKing/Standards-Selector' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v6
         with:
@@ -79,3 +79,4 @@ jobs:
             sleep "$((10 * attempt))"
           done
           exit 1
+
