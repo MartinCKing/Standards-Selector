@@ -1,0 +1,106 @@
+name: MDA Malaysia catalogue update
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Commit validated SQLite and fast-load index to main
+        type: boolean
+        required: true
+        default: true
+
+permissions:
+  contents: read
+concurrency:
+  group: standards-selector-fda-update
+  queue: max
+
+jobs:
+  extract:
+    if: github.repository == 'MartinCKing/Standards-Selector' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    outputs:
+      base_sha: ${{ steps.prepare.outputs.base_sha }}
+      changed: ${{ steps.prepare.outputs.changed }}
+      source_hash: ${{ steps.prepare.outputs.source_hash }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: python -m pip install 'beautifulsoup4>=4.13,<5'
+      - name: Validate repository references and stage the MDA update
+        id: prepare
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "base_sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          python automation/MDA.py --db public.sqlite3 --reference-dir references/mda --output "$RUNNER_TEMP/mda"
+          python - <<'PY'
+          import json,os
+          from pathlib import Path
+          r=json.loads((Path(os.environ['RUNNER_TEMP'])/'mda/update-report.json').read_text())
+          assert r['eligible'] is True
+          with open(os.environ['GITHUB_OUTPUT'],'a') as f:
+              f.write('changed='+str(bool(r['changed'])).lower()+'\n')
+              f.write('source_hash='+r['source_before']+'\n')
+          with open(os.environ['GITHUB_STEP_SUMMARY'],'a') as f:
+              f.write('## MDA Malaysia catalogue\n\n')
+              for k,v in r['catalogues'].items():f.write(f"- {k}: {v['listed']} listed, {v['excluded']} excluded\n")
+              for k in ('existing','found','new','updated','removed','missing_retained','final_count'):f.write(f"- {k}: {r[k]}\n")
+          PY
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: mda-catalogue-extraction
+          path: ${{ runner.temp }}/mda/
+          if-no-files-found: warn
+          retention-days: 14
+  publish:
+    needs: extract
+    if: needs.extract.outputs.changed == 'true' && inputs.publish == true && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Verify publication credential
+        env:
+          FDA_UPDATE_TOKEN: ${{ secrets.FDA_UPDATE_TOKEN }}
+        run: test -n "$FDA_UPDATE_TOKEN" || { echo "::error::Configure FDA_UPDATE_TOKEN with Contents read/write"; exit 1; }
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ needs.extract.outputs.base_sha }}
+          token: ${{ secrets.FDA_UPDATE_TOKEN }}
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: python -m pip install 'beautifulsoup4>=4.13,<5'
+      - name: Reconcile MDA only with latest main and publish
+        env:
+          BASE_SHA: ${{ needs.extract.outputs.base_sha }}
+          SOURCE_HASH: ${{ needs.extract.outputs.source_hash }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          for attempt in 1 2 3 4; do
+            git fetch --no-tags origin refs/heads/main
+            git checkout --detach FETCH_HEAD
+            git diff --quiet "$BASE_SHA" HEAD -- automation/MDA.py references/mda || { echo "::error::MDA adapter/reference changed after validation; rerun."; exit 1; }
+            out="$RUNNER_TEMP/mda-reconcile-$attempt"
+            python automation/MDA.py --db public.sqlite3 --reference-dir references/mda --output "$out" --expected-source-hash "$SOURCE_HASH"
+            cp "$out/public.sqlite3" public.sqlite3
+            cp "$out/search-index.json.gz" search-index.json.gz
+            git add -- public.sqlite3 search-index.json.gz
+            if git diff --cached --quiet; then exit 0; fi
+            git commit -m "Automated MDA Malaysia catalogue update"
+            if git push origin HEAD:refs/heads/main; then exit 0; fi
+            # A different catalogue may have published concurrently. Rebuild from latest; no force push.
+            sleep "$((10 * attempt))"
+          done
+          echo "::error::Main changed repeatedly; rerun MDA manually."
+          exit 1

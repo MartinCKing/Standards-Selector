@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MDA guidance reference capture</title>
+<style>body{font:16px/1.6 Arial,sans-serif;max-width:760px;margin:45px auto;padding:0 20px;color:#172b42}input,button{font:inherit}button{background:#163f70;color:white;border:0;border-radius:6px;padding:10px 18px;cursor:pointer}button:disabled{opacity:.5;cursor:default}pre{white-space:pre-wrap;background:#eef3f7;padding:16px;border-radius:6px}</style>
+</head><body>
+<h1>MDA guidance reference capture</h1>
+<ol><li>Open the <a href="https://portal.mda.gov.my/index.php/doc-list/guidance-document" target="_blank" rel="noopener noreferrer">official MDA guidance catalogue</a> yourself.</li><li>Save the page as HTML after it has loaded. You do not need to expand the category buttons.</li><li>Select the saved HTML file below. Only catalogue metadata and stable public links are retained.</li><li>Download the cleaned <code>guidance.html</code> and replace <code>references/mda/guidance.html</code> on GitHub.</li></ol>
+<input id="file" type="file" accept=".html,.htm,text/html"><p><button id="download" disabled>Download guidance.html</button></p><pre id="status" role="status">Select a saved catalogue.</pre>
+<script>
+"use strict";
+const file=document.getElementById("file"), status=document.getElementById("status"), button=document.getElementById("download");
+let output="";
+function copyText(source,target,doc){
+ for(const n of source.childNodes){
+  if(n.nodeType===3){target.append(doc.createTextNode(n.textContent));continue;}
+  if(n.nodeType!==1||["SCRIPT","STYLE","IFRAME","IMG","OBJECT","EMBED","VIDEO","AUDIO"].includes(n.tagName))continue;
+  if(n.tagName==="A"){
+   let url; try{url=new URL(n.getAttribute("href"),"https://portal.mda.gov.my/index.php/doc-list/guidance-document")}catch{}
+   if(url&&url.protocol==="https:"&&url.hostname==="portal.mda.gov.my"&&!url.username&&!url.password&&!url.pathname.includes("/doclink/")){
+    const a=doc.createElement("a");a.setAttribute("href",url.origin+url.pathname);a.textContent=n.textContent;target.append(a);
+   }else target.append(doc.createTextNode(n.textContent));
+   target.append(doc.createTextNode(" "));
+  }else{copyText(n,target,doc);target.append(doc.createTextNode(" "));}
+ }
+}
+file.addEventListener("change",async()=>{
+ output="";button.disabled=true;
+ try{
+  if(!file.files[0])return;
+  const template=document.createElement("template");template.innerHTML=await file.files[0].text();const parsed=template.content;
+  const sections=[...parsed.querySelectorAll("#mdaGdContainer > details")];
+  const expected=["PRE-MARKET MEDICAL DEVICE REGISTRATION (GENERAL MEDICAL DEVICE)","PRE-MARKET MEDICAL DEVICE REGISTRATION (IN-VITRO DIAGNOSTIC (IVD) MEDICAL DEVICE)","ESTABLISHMENT LICENSE","CONFORMITY ASSESSMENT PROCEDURE AND CONFORMITY ASSESSMENT BODY (CAB)","REFURBISHED MEDICAL DEVICE","ADVERTISEMENT","POST MARKET SURVEILLANCE AND VIGILANCE","MEDICAL DEVICE EXEMPTION","EXPORTATION OF MEDICAL DEVICE","GLOBAL HARMONIZATION REGULATORY DOCUMENTS"];
+  const names=sections.map(d=>d.querySelector(":scope > summary")?.textContent.trim().replace(/\s+/g," "));
+  if(names.length!==10||expected.some(x=>!names.includes(x)))throw Error("Missing or changed catalogue categories.");
+  const doc=document.implementation.createHTMLDocument("MDA guidance reference"), meta=doc.createElement("meta");meta.charset="utf-8";doc.head.prepend(meta);
+  const root=doc.createElement("div");root.id="mdaGdContainer";doc.body.append(root);
+  let count=0,tables=0;
+  for(const [i,d] of sections.entries()){
+   const section=doc.createElement("details"),summary=doc.createElement("summary");summary.textContent=names[i];section.append(summary);root.append(section);
+   const list=d.querySelectorAll("table.doc-table");if(!list.length)throw Error("Missing table for "+names[i]);
+   let rows=0;
+   for(const t of list){
+    const table=doc.createElement("table");table.className="doc-table";section.append(table);tables++;
+    for(const src of t.querySelectorAll(":scope > thead, :scope > tbody")){
+     const group=doc.createElement(src.tagName.toLowerCase());table.append(group);
+     for(const row of src.rows){
+      const tr=doc.createElement("tr");group.append(tr);
+      for(const c of row.cells){const cell=doc.createElement(c.tagName.toLowerCase());copyText(c,cell,doc);tr.append(cell);}
+      if(src.tagName==="TBODY"){rows++;count++;}
+     }
+    }
+   }
+   if(!rows)throw Error("Empty category "+names[i]);
+  }
+  if(count<35)throw Error("Incomplete catalogue: only "+count+" rows.");
+  output="<!doctype html>\n"+doc.documentElement.outerHTML;
+  status.textContent=sections.length+" categories, "+tables+" tables, "+count+" listed rows. Ready to download.";button.disabled=false;
+ }catch(e){status.textContent="Capture stopped: "+e.message;}
+});
+button.addEventListener("click",()=>{if(!output)return;const url=URL.createObjectURL(new Blob([output],{type:"text/html;charset=utf-8"}));const a=document.createElement("a");a.href=url;a.download="guidance.html";a.click();setTimeout(()=>URL.revokeObjectURL(url),3000);});
+</script></body></html>
