@@ -7,7 +7,7 @@ on:
         type: boolean
         default: true
   schedule:
-    - cron: '52 1 * * *'
+    - cron: '19 21 * * *'
       timezone: Europe/Zurich
 
 permissions:

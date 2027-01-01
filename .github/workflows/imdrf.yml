@@ -10,7 +10,8 @@ on:
         default: false
   # Enable these lines after a successful manual test and publish:
   schedule:
-    - cron: '17 7 * * *' # 07:17 UTC (08:17 CET / 09:17 CEST)
+    - cron: '31 23 * * *'
+      timezone: Europe/Zurich
 
 permissions:
   contents: read

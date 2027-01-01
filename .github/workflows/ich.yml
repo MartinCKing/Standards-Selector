@@ -10,13 +10,14 @@ on:
         default: false
   # Enable these lines after a successful manual test and publish:
   schedule:
-    - cron: '13 6 * * *' # 06:13 UTC (07:13 CET / 08:13 CEST)
+    - cron: '19 23 * * *'
+      timezone: Europe/Zurich
 
 permissions:
   contents: read
 concurrency:
-  group: standards-selector-ich-update
-  cancel-in-progress: false
+  group: standards-selector-fda-update
+  queue: max
 jobs:
   extract:
     if: github.repository == 'MartinCKing/Standards-Selector' && github.ref == 'refs/heads/main'

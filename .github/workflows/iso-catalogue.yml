@@ -15,7 +15,8 @@ on:
         default: false
   # Enable these two lines only after successful preview and publication tests.
   schedule:
-    - cron: '47 5 * * *' # 06:47 CET / 07:47 CEST
+    - cron: '31 21 * * *'
+      timezone: Europe/Zurich
 
 permissions:
   contents: read
@@ -23,7 +24,7 @@ permissions:
 # EXACT same group as the existing FDA guidance workflow.
 concurrency:
   group: standards-selector-fda-update
-  cancel-in-progress: false
+  queue: max
 
 jobs:
   prepare:

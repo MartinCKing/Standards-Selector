@@ -10,14 +10,15 @@ on:
         default: false
   # After a successful manual publish, uncomment these two lines to run daily.
   schedule:
-     - cron: '17 5 * * *' # 05:17 UTC (06:17 CET / 07:17 CEST)
+    - cron: '43 22 * * *'
+      timezone: Europe/Zurich
 
 permissions:
   contents: read
 
 concurrency:
   group: standards-selector-fda-update
-  cancel-in-progress: false
+  queue: max
 
 jobs:
   extract:
