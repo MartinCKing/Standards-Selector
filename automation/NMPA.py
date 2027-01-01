@@ -165,35 +165,69 @@ def stage(dbpath,out,rows,skip,expected=''):
         before=digest(old)
         if expected and expected!=before:raise ValueError('Same authority changed during publication; rerun')
         unrelated=db.execute(f'SELECT {FIELDS} FROM standards WHERE lower(source)<>lower(?) OR source IS NULL ORDER BY id',(source,)).fetchall()
-        existing={};manual={}
-        for r in old:
-            m=re.search(r'Catalogue key: ([^;]+);',(r[4] or ''))
-            if m:
-                if m[1] in existing:raise ValueError('Duplicate existing catalogue key')
-                existing[m[1]]=r
-            else:manual.setdefault(norm(r[3]),[]).append(r)
-        changed=0;removed=0;warnings=[];used_legacy=set();active={r['key'] for r in rows}
-        for r in sorted(rows,key=lambda x:(x['date'],x['title']),reverse=True):
+        # Resolve exact identities globally before considering title-only legacy matches.
+        # Never use one database row twice; never delete or arbitrarily overwrite
+        # legacy records if the source returns competing URLs for one title.
+        existing={};byurl={};bytitle={}
+        for oldrow in old:
+            match=re.search(r'Catalogue key: ([^;]+);',(oldrow[4] or ''))
+            if match:existing.setdefault(match[1],[]).append(oldrow)
+            if oldrow[5] and allowed(oldrow[5]):
+                byurl.setdefault(keyurl(oldrow[5]),[]).append(oldrow)
+            if oldrow[3]:bytitle.setdefault(norm(oldrow[3]),[]).append(oldrow)
+        grouped={}
+        for r in rows:grouped.setdefault(norm(r['title']),[]).append(r)
+        planned={};held=set();used=set();conflicts=[]
+        def hold(r,reason,matched=()):
+            held.add(r['key'])
+            conflicts.append({'reason':reason,'candidate':r,'existing_row_ids':[x[0] for x in matched]})
+        def reserve(r,prev):
+            if prev is not None:
+                if prev[0] in used:
+                    hold(r,'Existing row already matched by a different candidate',[prev])
+                    return
+                used.add(prev[0])
+            planned[r['key']]=(r,prev)
+        for r in sorted(rows,key=lambda x:x['key']):
+            matches=existing.get(r['key'],[])
+            if not matches:matches=byurl.get(r['key'],[])
+            if len(matches)>1:hold(r,'Multiple existing rows have this identity',matches)
+            elif matches:reserve(r,matches[0])
+        for title,group in sorted(grouped.items()):
+            pending=[r for r in group if r['key'] not in planned and r['key'] not in held]
+            if not pending:continue
+            oldmatches=bytitle.get(title,[])
+            if len(group)==1 and len(oldmatches)==1:
+                prev=oldmatches[0]
+                # Title-only migration is safe only for a single, unused legacy
+                # row. An already keyed record with another URL is not replaced.
+                if not re.search(r'Catalogue key: ([^;]+);',prev[4] or '') and prev[0] not in used:
+                    reserve(pending[0],prev);continue
+            if oldmatches or any(r['key'] in planned or r['key'] in held for r in group):
+                for r in pending:hold(r,'Conflicting title/URL; retained existing record for review',oldmatches)
+                continue
+            if len(group)>1:
+                # Unseen title repeated across URLs: retain all candidates in
+                # records.json, but hold the competing versions for review
+                # rather than inventing which one is authoritative.
+                for r in pending:hold(r,'New title appears at multiple official URLs; review before import')
+                continue
+            reserve(pending[0],None)
+        changed=0;removed=0;warnings=[]
+        for r,prev in sorted(planned.values(),key=lambda pair:(pair[0]['date'],pair[0]['title'],pair[0]['key']),reverse=True):
             key=r['key'];designation=(r['date']+' | ' if r['date'] else '')+r['kind']
             abstract=f"Catalogue key: {key}; {NAME} official catalogue; Candidate metadata; Language: {r.get('language','unknown')}; Status: {r['status']};"
             if r['date']:abstract+=f" {r['role']}: {r['date']};"
             data=(NAME,designation,r['title'],abstract,r['link'],source)
-            prev=existing.get(key)
             if prev is None:
-                matches=manual.get(norm(r['title']),[])
-                if len(matches)>1:raise ValueError('Multiple legacy title matches')
-                prev=matches[0] if matches else None
-                if prev is not None:
-                    if prev[0] in used_legacy:raise ValueError('Ambiguous repeated legacy match')
-                    used_legacy.add(prev[0])
-            if prev is None:db.execute('INSERT INTO standards(acronym,designation,title,abstract,link,source) VALUES(?,?,?,?,?,?)',data);changed+=1
-            elif tuple(prev[1:])!=data:db.execute('UPDATE standards SET acronym=?,designation=?,title=?,abstract=?,link=?,source=? WHERE id=?',(*data,prev[0]));changed+=1
-        for r in skip:
-            prev=existing.get(r['key'])
-            if prev and r['status']=='withdrawn' and r['key'] not in active:
-                db.execute('DELETE FROM standards WHERE id=? AND source=?',(prev[0],source));removed+=1;changed+=1
-        for key in existing.keys()-active:
-            if not any(r['key']==key and r['status']=='withdrawn' for r in skip):warnings.append(key)
+                db.execute('INSERT INTO standards(acronym,designation,title,abstract,link,source) VALUES(?,?,?,?,?,?)',data);changed+=1
+            elif tuple(prev[1:])!=data:
+                db.execute('UPDATE standards SET acronym=?,designation=?,title=?,abstract=?,link=?,source=? WHERE id=?',(*data,prev[0]));changed+=1
+        active=set(planned)
+        warnings=[key for key in existing if key not in active]
+        if skip:raise ValueError('This trial never deletes existing records')
+        dump(out/'matching-review.json',{'held_count':len(held),'held_candidates':conflicts,
+             'strategy':'Exact URL/key first. Only unambiguous single-title legacy matches. Chinese and English titles retained independently.'})
         if db.execute(f'SELECT {FIELDS} FROM standards WHERE lower(source)<>lower(?) OR source IS NULL ORDER BY id',(source,)).fetchall()!=unrelated:raise ValueError('Unrelated rows changed')
         if changed:db.execute("INSERT OR REPLACE INTO metadata(key,value) VALUES('exported_utc',?)",(dt.datetime.now(dt.timezone.utc).isoformat(),))
         db.commit()
@@ -204,7 +238,7 @@ def stage(dbpath,out,rows,skip,expected=''):
     (out/'search-index.json.gz').write_bytes(gzip.compress(json.dumps(index,ensure_ascii=False,separators=(',',':')).encode(),mtime=0))
     if json.loads(gzip.decompress((out/'search-index.json.gz').read_bytes()))!=index:raise ValueError('Index validation failed')
     if target.stat().st_size>=95_000_000 or (out/'search-index.json.gz').stat().st_size>=95_000_000:raise ValueError('Database exceeds safe GitHub limit')
-    return dict(changed=changed,removed=removed,existing=len(old),final_count=final,source_before=before,missing_retained=warnings)
+    return dict(changed=changed,removed=removed,existing=len(old),final_count=final,source_before=before,missing_retained=warnings,matched_candidates=len(planned),held_for_review=len(held))
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)
@@ -229,6 +263,7 @@ def main():
         validate(rows,skip)
         dump(out/'records.json',dict(authority=NAME,rows=rows,excluded=skip,sources=sources))
         report.update(stage(a.db,out,rows,skip,a.expected_source_hash),eligible=True,found=len(rows),excluded=0)
+        report['partial']=report['partial'] or bool(report['held_for_review'])
     except Exception as exc:
         report['error']=str(exc)
         for name in ('public.sqlite3','search-index.json.gz'):(out/name).unlink(missing_ok=True)
