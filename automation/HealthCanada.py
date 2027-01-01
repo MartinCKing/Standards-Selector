@@ -13,8 +13,8 @@ URLS=[
     'https://www.canada.ca/en/health-canada/services/drugs-health-products/drug-products/applications-submissions/guidance-documents.html',
 ]
 PATH=re.compile(r'^/en/health-canada/services/drugs-health-products/(?:medical-devices|drug-products)/.*guidance-documents/[^?]+\.html$',re.I)
-TYPES={'guidance':'Guidance','guide':'Guidance','notice':'Notice','policy':'Policy','regulation':'Regulation'}
-TITLE_TYPE=re.compile(r'\b(?:GUI|GN|GL|TR)[- ]?\d{1,4}(?:[- ]?R\d{1,3})?\b',re.I)
+TYPES={'guidance':'Guidance','guide':'Guidance','guidelines':'Guidance','guidance - summary':'Guidance','notice':'Notice','policy':'Policy','regulation':'Regulation'}
+TITLE_TYPE=re.compile(r'\b(?:GUI|GN|GL|TR|POL)[- ]?\d{1,4}(?:[- ]?R\d{1,3})?\b',re.I)
 
 def valid_url(link):
     u=urlsplit(link)
@@ -43,23 +43,33 @@ def parse(raw,url):
         listed+=1
         if len(cells)!=len(headers):raise ValueError('Unexpected catalogue table row structure: '+url)
         tc=cells[headers.index('title')]
-        title=clean(tc.get_text(' ',strip=True))
+        cell_title=clean(tc.get_text(' ',strip=True))
         typ=clean(cells[headers.index('type')].get_text(' ',strip=True))
-        anchors=tc.find_all('a',href=True)
-        links={canonical(urljoin(url,a['href'])) for a in anchors}
-        links={link for link in links if valid_url(link)}
-        if len(links)>1:raise ValueError('Multiple distinct eligible document links in one Title cell: '+title)
-        if not links:continue
-        link=next(iter(links))
-        if not title or len(title)>400:raise ValueError('Invalid guidance title: '+link)
-        if INACTIVE.search(title) or INACTIVE.search(typ) or NOISE.search(title):
-            excluded.append({'title':title,'link':link,'reason':'inactive, draft or non-guidance'});continue
-        label=TYPES.get(typ.casefold())
-        if not label:
-            excluded.append({'title':title,'link':link,'reason':'out of scope type: '+typ});continue
-        code=TITLE_TYPE.search(title)
-        date=parse_date(cells[headers.index('date')].get_text(' ',strip=True)) if 'date' in headers else ''
-        rows.append({'title':title,'link':link,'date':date,'label':code.group() if code else label,'catalogue':url})
+        named=[]
+        for anchor in tc.find_all('a',href=True):
+            link=canonical(urljoin(url,anchor['href']))
+            if not valid_url(link):continue
+            title=clean(anchor.get_text(' ',strip=True))
+            if not title:
+                # Live publisher HTML contains an empty anchor to another document.
+                # Never give it the neighbouring document title.
+                excluded.append({'title':'','link':link,'reason':'unnamed anchor; use its own named listing','cell_title':cell_title})
+                continue
+            named.append((link,title))
+        distinct={link for link,_ in named}
+        for link,title in named:
+            if len(title)>400:
+                excluded.append({'title':title,'link':link,'reason':'overlong anchor title; review'});continue
+            status_text=cell_title if len(distinct)==1 else title
+            if INACTIVE.search(status_text) or INACTIVE.search(typ) or NOISE.search(title):
+                excluded.append({'title':title,'link':link,'reason':'inactive, draft or non-guidance'});continue
+            label=TYPES.get(typ.casefold())
+            if not label:
+                excluded.append({'title':title,'link':link,'reason':'out of scope type: '+typ});continue
+            code=TITLE_TYPE.search(title)
+            # A shared date is not necessarily attributable to multiple documents.
+            date=parse_date(cells[headers.index('date')].get_text(' ',strip=True)) if 'date' in headers and len(distinct)==1 else ''
+            rows.append({'title':title,'link':link,'date':date,'label':code.group() if code else label,'catalogue':url})
     if len({r['link'] for r in rows})<5:raise ValueError(f'Only {len(rows)} matched documents on {url}; inspection required')
     return rows,excluded,listed
 
@@ -91,7 +101,7 @@ def validate(rows):
 def main():
     p=argparse.ArgumentParser();p.add_argument('--db',type=Path,default=Path('public.sqlite3'));p.add_argument('--output',type=Path,required=True);p.add_argument('--reference-dir',type=Path);p.add_argument('--replay',type=Path);a=p.parse_args()
     out=a.output;out.mkdir(parents=True,exist_ok=True)
-    report={'eligible':False,'changed':0,'authority':NAME,'mode':'structured official catalogue tables; deduplicate by URL','catalogues':URLS}
+    report={'eligible':False,'changed':0,'authority':NAME,'mode':'structured official catalogue tables; named anchors only; deduplicate by URL','catalogues':URLS}
     try:
         if a.replay:rows=json.loads(a.replay.read_text(encoding='utf8'))
         else:
