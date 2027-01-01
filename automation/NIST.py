@@ -294,6 +294,30 @@ def mods_status(el,title):
         if re.search(r"superseded by|replaced by|withdrawn",label): return "inactive"
     return "current" if current else "unknown"
 
+def issued_date(el):
+    """Use only the publisher's MODS originInfo/dateIssued, not cataloguing dates."""
+    dates=set()
+    for node in el.findall(MODS+'originInfo/'+MODS+'dateIssued'):
+        # Ranges, uncertain dates and supplied dates are not exact issue dates.
+        if node.get('point') or node.get('qualifier'): continue
+        value=xmltext(node)
+        m=re.fullmatch(r'((?:18|19|20)\d{2})(?:-(\d{2})(?:-(\d{2}))?)?',value)
+        if not m: continue
+        y,month,day=m.groups()
+        try:
+            if month: dt.date(int(y),int(month),int(day or '1'))
+            dates.add(value)
+        except ValueError: continue
+    return compatible_date(dates), bool(dates and not compatible_date(dates))
+
+
+def compatible_date(dates):
+    dates={x for x in dates if x}
+    if not dates: return ''
+    best=max(dates,key=len)
+    return best if all(best==x or best.startswith(x+'-') for x in dates) else ''
+
+
 def parse_mods(raw,minimum=1000):
     from lxml import etree
     root=etree.fromstring(raw,parser=etree.XMLParser(resolve_entities=False,no_network=True,huge_tree=True))
@@ -322,13 +346,19 @@ def parse_mods(raw,minimum=1000):
             designation=parts[1].upper()+" "+".".join(parts[2:])
             if parts[1]!="fips": designation=parts[0].upper()+" "+designation
         else: designation=suffix
+        date,date_conflict=issued_date(el)
         row={"doi":doi,"designation":designation,"title":title,
              "abstract":"\n".join(xmltext(n) for n in el.findall(MODS+"abstract") if xmltext(n)),
-             "status":mods_status(el,title)}
+             "status":mods_status(el,title),"date":date,"date_conflict":date_conflict}
         if doi in result:
             prev=result[doi]
             if prev["status"]=="inactive" or row["status"]=="inactive": prev["status"]="inactive"
             elif titlekey(prev["title"])!=titlekey(title): conflicts.add(doi)
+            elif doi not in conflicts:
+                # Compatible partial dates may be combined; never choose between conflicting issue dates.
+                if prev.get("date_conflict") or row.get("date_conflict") or (prev["date"] and row["date"] and not compatible_date([prev["date"],row["date"]])):
+                    prev["date"]="";prev["date_conflict"]=True
+                else: prev["date"]=compatible_date([prev["date"],row["date"]])
         else: result[doi]=row
     if len(result)<minimum: raise ValueError(f"Unexpectedly small MODS catalogue: {len(result)}")
     if invalid>max(10,len(result)*0.15): raise ValueError(f"Too many incomplete MODS records: {invalid}")
@@ -420,7 +450,17 @@ def reconcile(mods, current, old):
             for doi in dois: verified.pop(doi)
             continue
         doi=dois[0];r=mods[doi];url=verified[doi]
-        rows[key]=(NAME,r["designation"],r["title"],r["abstract"],url,SOURCE)
+        abstract=r["abstract"]
+        date=r.get("date","")
+        # Preserve a previously verified issue date only for an unchanged identity/title,
+        # and never for explicitly conflicting metadata.
+        if not date and not r.get("date_conflict"):
+            prior=[x for x in old if pubkey(x[2])==key and titlekey(x[3])==titlekey(r["title"])]
+            if len(prior)==1:
+                m=re.match(r'^Publication date: ((?:18|19|20)\d{2}(?:-\d{2}(?:-\d{2})?)?);',prior[0][4])
+                if m:date=m[1]
+        if date: abstract=('Publication date: '+date+'; '+abstract).strip()
+        rows[key]=(NAME,r["designation"],r["title"],abstract,url,SOURCE)
     for doi,r in mods.items():
         if doi not in verified and r["status"]!="inactive":
             review.append({"designation":r["designation"],"title":r["title"],"link":"https://doi.org/"+doi,"status":r["status"]})
