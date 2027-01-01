@@ -6,12 +6,18 @@ on:
         description: Commit validated SQLite and fast-load index to main
         type: boolean
         required: true
-        default: true
+        default: false
       use_reference:
-        description: Use manually saved official HTML pages from references/npra
+        description: Use saved official HTML pages from references/npra
         type: boolean
         required: true
-        default: false
+        default: true
+  push:
+    branches: [main]
+    paths:
+      - 'references/npra/**'
+      - 'automation/NPRA.py'
+      - '.github/workflows/npra-catalogue.yml'
   schedule:
     - cron: '15 22 * * *'
       timezone: Europe/Zurich
@@ -33,10 +39,10 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
-      - run: python -m pip install 'beautifulsoup4>=4.13,<5'
+      - run: python -m pip install 'beautifulsoup4>=4.13,<5' 'lxml>=5,<7'
       - name: Extract and validate NPRA catalogue metadata
         env:
-          USE_REFERENCE: ${{ inputs.use_reference }}
+          USE_REFERENCE: ${{ github.event_name != 'workflow_dispatch' || inputs.use_reference }}
         shell: bash
         run: |
           set -euo pipefail
@@ -51,7 +57,7 @@ jobs:
           retention-days: 7
           if-no-files-found: warn
       - name: Publish validated incremental update
-        if: inputs.publish == true || (github.event_name == 'schedule' && vars.MALAYSIA_AUTO_PUBLISH == 'true')
+        if: (github.event_name == 'workflow_dispatch' && inputs.publish == true) || (github.event_name != 'workflow_dispatch' && vars.MALAYSIA_AUTO_PUBLISH == 'true')
         env:
           UPDATE_TOKEN: ${{ secrets.FDA_UPDATE_TOKEN }}
         shell: bash
@@ -67,7 +73,7 @@ jobs:
           for attempt in 1 2 3 4; do
             git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" fetch --no-tags origin refs/heads/main
             git checkout --detach FETCH_HEAD
-            git diff --quiet "$base" HEAD -- automation/NPRA.py || { echo 'Adapter changed; rerun'; exit 1; }
+            git diff --quiet "$base" HEAD -- automation/NPRA.py references/npra || { echo 'Adapter changed; rerun'; exit 1; }
             out="$RUNNER_TEMP/npra-publish-$attempt"
             python automation/NPRA.py --db public.sqlite3 --output "$out" --replay "$RUNNER_TEMP/npra/records.json" --expected-source-hash "$source_hash"
             changed=$(python -c 'import json,sys; print(json.load(open(sys.argv[1]))["changed"])' "$out/update-report.json")

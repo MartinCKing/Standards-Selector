@@ -1,0 +1,37 @@
+name: Malaysia HTML snapshot preview
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - references/mda/**
+      - references/npra/**
+      - automation/Malaysia_Download_v2.py
+      - automation/malaysia_snapshot_preview.py
+      - .github/workflows/malaysia-snapshot-preview.yml
+
+permissions:
+  contents: read
+
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Validate and preview saved reference files
+        run: python automation/malaysia_snapshot_preview.py --report malaysia-snapshot-preview.json
+      - name: Upload candidate-link report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: malaysia-snapshot-preview
+          path: malaysia-snapshot-preview.json
+          if-no-files-found: warn
+          retention-days: 14

@@ -155,7 +155,7 @@ def parse_reference(category,path):
             status_text=' '.join((title,note,edition))
             # When columns separately say Revoked (not in title), include those markers.
             inactive=INACTIVE.search(title) or INACTIVE.search(note) or INACTIVE.search(edition)
-            if re.search(r'\((?:withdrawn|revoked|superseded|obsolete|cancelled|draft)\)',status_text,re.I):inactive=True
+            if re.search(r'\((?:withdrawn|revoked|superseded|obsolete|cancelled|draft|not effective)\)',status_text,re.I):inactive=True
             row=dict(category=category,title=title,code=code,edition=edition,date=date,date_precision=precision if date else '',date_role=role,raw_date=rawdate,link=link,link_kind=link_kind,note=note,reference=rawcode)
             if inactive:excluded.append(row)
             else:rows.append(row)
@@ -270,8 +270,8 @@ def main():
                 old=db.execute(f'SELECT {FIELDS} FROM standards WHERE source=? ORDER BY id',(SOURCE,)).fetchall()
             if source_hash(old)!=a.expected_source_hash:raise ValueError('MDA rows changed during publication; rerun workflow')
         allrows=[];excluded=[]
-        for cat in ('guidance',):
-            path=a.reference_dir/(cat+'.html')
+        for cat in ('guidance','guidelines'):
+            path=a.reference_dir/('guideline.html' if cat=='guidelines' else cat+'.html')
             if not path.is_file():raise ValueError('Missing complete reference: '+str(path))
             rows,skip,info=parse_reference(cat,path);allrows.extend(rows);excluded.extend(skip);report['catalogues'][cat]=info
         jsonwrite(out/'mda-reference-rows.json',allrows);jsonwrite(out/'excluded-status.json',excluded)

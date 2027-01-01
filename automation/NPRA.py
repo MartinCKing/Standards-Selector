@@ -7,7 +7,7 @@ from urllib.parse import urljoin,urlsplit,urlunsplit,parse_qs
 from urllib.request import Request,urlopen
 from urllib.error import HTTPError,URLError
 from urllib.robotparser import RobotFileParser
-from bs4 import BeautifulSoup
+
 
 FIELDS='id,acronym,designation,title,abstract,link,source'
 UA='Standards-Selector metadata catalogue (+https://github.com/MartinCKing/Standards-Selector)'
@@ -97,6 +97,7 @@ class Fetcher:
             if not self.robots[origin].can_fetch(UA,u):raise ValueError('Robots rules disallow '+u)
             raw=self.request(u)
         if len(raw)>12_000_000 or len(raw)<100:raise ValueError('Invalid page size '+u)
+        from bs4 import BeautifulSoup
         soup=BeautifulSoup(raw,'html.parser')
         if soup.title and re.search(r'just a moment|access denied|verify you are human',txt(soup.title),re.I):raise ValueError('Access denied or human verification')
         if self.out:dump(self.out/'progress.json',{'page':name,'url':u})
@@ -208,11 +209,12 @@ def stage(dbpath,out,rows,skip,expected=''):
     return dict(changed=changed,removed=removed,existing=len(old),final_count=final,source_before=before,missing_retained=warnings)
 def main():
     p=argparse.ArgumentParser();p.add_argument('--db',type=Path,default=Path('public.sqlite3'));p.add_argument('--output',type=Path,required=True);p.add_argument('--reference-dir',type=Path);p.add_argument('--replay',type=Path);p.add_argument('--expected-source-hash',default='');a=p.parse_args()
-    out=a.output;out.mkdir(parents=True,exist_ok=True);report={'eligible':False,'changed':0,'authority':NAME,'catalogues':CATALOGUES}
+    out=a.output;out.mkdir(parents=True,exist_ok=True);report={'eligible':False,'changed':0,'authority':NAME,'catalogues':([DRGD,COMPLIANCE,DIRECTIVES] if a.reference_dir else CATALOGUES)}
     try:
         if a.replay:
             d=json.loads(a.replay.read_text(encoding='utf-8'));assert d['authority']==NAME;rows,skip=d['rows'],d['excluded']
-        else:rows,skip=extract(Fetcher(a.reference_dir,out))
+        elif a.reference_dir:rows,skip=extract_reference(a.reference_dir,out)
+        else:rows,skip=extract(Fetcher(None,out))
         validate(rows,skip)
         dump(out/'records.json',dict(authority=NAME,rows=rows,excluded=skip))
         report.update(stage(a.db,out,rows,skip,a.expected_source_hash),eligible=True,found=len(rows),excluded=len(skip))
@@ -225,12 +227,13 @@ def main():
 NAME='NPRA'
 HOSTS=('npra.gov.my',)
 MINIMUM=36
-DRGD='https://www.npra.gov.my/index.php/en/drug-registration-guidance-documents-drgd-e-book'
+DRGD='https://www.npra.gov.my/index.php/en/component/sppagebuilder/925-drug-registration-guidance-document-drgd.html'
 COMPLIANCE='https://www.npra.gov.my/index.php/en/guidelines-for-compliance-licensing.html'
 VIGILANCE='https://www.npra.gov.my/index.php/en/guideline-for-pharmacovigilance.html'
 GLP='https://www.npra.gov.my/index.php/en/npra-glp-compliance-programme-manual.html'
 TRIAL='https://npra.gov.my/~npraweb/index.php/en/guideline-for-the-submission-of-product-samples-for-laboratory-testing/clinical-trial/clinical-trial-guidelines.html'
-CATALOGUES=[DRGD,COMPLIANCE,VIGILANCE,GLP,TRIAL]
+DIRECTIVES='https://www.npra.gov.my/index.php/en/directives-circulars'
+CATALOGUES=[DRGD,COMPLIANCE,DIRECTIVES,VIGILANCE,GLP,TRIAL]
 def parse_drgd(soup,base):
     matches=tables(soup,['documentname','updated']);rows=[];skip=[];nums=set()
     for t,m,h in matches:
@@ -288,5 +291,108 @@ def extract(f):
             continue
         unique[x['link']]=x
     return list(unique.values()),s
+
+
+def extract_reference(ref,out):
+    """Parse confirmed, public static tables from saved HTML; never access network."""
+    from lxml import html
+    def load(name, expected):
+        path=ref/name
+        with path.open('rb') as f: raw=f.read(12_000_001)
+        if not 1000<=len(raw)<=12_000_000:raise ValueError('Invalid reference size '+name)
+        doc=html.fromstring(raw,parser=html.HTMLParser(no_network=True,encoding='utf-8'))
+        title=clean(' '.join(doc.xpath('//title/text()')))
+        if expected.casefold() not in title.casefold():raise ValueError('Unexpected title '+name)
+        return doc
+    def table_rows(doc, headings):
+        for table in doc.xpath('//table'):
+            mapping=None;batch=[]
+            for tr in table.xpath('.//tr'):
+                parents=tr.xpath('ancestor::table[1]')
+                if not parents or parents[0]!=table:continue
+                cs=tr.xpath('./td|./th')
+                if not cs:continue
+                vals=[norm(c.text_content()) for c in cs]
+                if all(h in vals for h in headings):
+                    mapping={h:vals.index(h) for h in headings};continue
+                if mapping is None:continue
+                if len(cs)==1 and cs[0].get('colspan'):continue
+                if len(cs)<=max(mapping.values()):
+                    if not clean(tr.text_content()):continue
+                    raise ValueError('Malformed reference row')
+                batch.append({h:cs[i] for h,i in mapping.items()})
+            if mapping is not None: yield batch
+    def href(cell, base):
+        links=set()
+        for anchor in cell.xpath('.//a[@href]'):
+            u=urljoin(base,anchor.get('href').strip())
+            if allowed(u):
+                p=urlsplit(u);links.add(urlunsplit((p.scheme,p.netloc,p.path,p.query,'')))
+        if len(links)!=1:raise ValueError('Expected one official document link: '+clean(cell.text_content()))
+        return links.pop()
+    def text(cell):return clean(cell.text_content())
+    rows=[];skip=[];nums=set()
+    drgd=load('drgd.html','Drug Registration Guidance Document')
+    for batch in table_rows(drgd,['documentname','updated']):
+        for c in batch:
+            title=text(c['documentname'])
+            a=re.match(r'^Appendix\s+(\d+[A-Z]?)\s*[:–-]',title,re.I)
+            main=re.match(r'^Drug Registration Guidance Document \(DRGD\).*Main body',title,re.I)
+            if not a and not main:continue
+            code='appendix-'+a[1].upper() if a else 'main'
+            if a:nums.add(int(re.match(r'\d+',a[1])[0]))
+            rows.append(row('drgd-'+code,title,href(c['documentname'],DRGD),date(text(c['updated'])),'DRGD','Updated date'))
+    if not set(range(1,35))<=nums or not any(x['key']=='drgd-main' for x in rows):raise ValueError('Incomplete DRGD current appendices/main')
+    expected_pages={0:'compliance-guidelines.html',10:'compliance-guidelines-10.html'}
+    seen={};done=set()
+    while set(expected_pages)-done:
+        if len(done)>=25:raise ValueError('Compliance pagination limit')
+        offset=min(set(expected_pages)-done);name=expected_pages[offset]
+        doc=load(name,'Guidelines for Compliance & Licensing');done.add(offset)
+        batches=list(table_rows(doc,['title','createddate']))
+        if len(batches)!=1 or not batches[0]:raise ValueError('Missing dated compliance table '+name)
+        added=0
+        for c in batches[0]:
+            title=text(c['title']);u=href(c['title'],COMPLIANCE)
+            if '/guidelines-for-compliance-licensing/' not in urlsplit(u).path:raise ValueError('Unexpected compliance article '+u)
+            d=date(text(c['createddate']))
+            inactive=bool(INACTIVE.search(title.replace('_',' ')))
+            clean_title=re.sub(r'^(?:obsolete|withdrawn|superseded|revoked|draft)[_ :–-]+','',title,flags=re.I)
+            item=row('article-'+keyurl(u),clean_title,u,d,'Guidance','Catalogue created date',inactive_status(title) if inactive else 'published')
+            key=item['key']
+            if key in seen:
+                if seen[key]!=item:raise ValueError('Conflicting compliance records '+key)
+                continue
+            seen[key]=item;added+=1
+        if not added:raise ValueError('No novel compliance rows at offset '+str(offset))
+        for anchor in doc.xpath('//a[@href]'):
+            u=urljoin(COMPLIANCE,anchor.get('href'))
+            if not allowed(u) or urlsplit(u).path!=urlsplit(COMPLIANCE).path:continue
+            q=parse_qs(urlsplit(u).query)
+            if len(q.get('start',[]))==1 and re.fullmatch(r'\d{1,5}',q['start'][0]):
+                n=int(q['start'][0])
+                if n:expected_pages[n]=f'compliance-guidelines-{n}.html'
+    if len(seen)<16:raise ValueError('Incomplete compliance listing; expected at least 16 distinct entries')
+    for item in seen.values():(skip if item['status']!='published' else rows).append(item)
+    direct=load('directives-circulars.html','Directives & Circulars')
+    n=0
+    for batch in table_rows(direct,['documentname','updated']):
+        for c in batch:
+            title=text(c['documentname']);d=date(text(c['updated']))
+            if not d:continue # navigation row with no publication date
+            u=href(c['documentname'],DIRECTIVES)
+            if not ('.pdf' in urlsplit(u).path.lower() or '/directive-general/' in urlsplit(u).path):raise ValueError('Unexpected directive link '+u)
+            inactive=bool(INACTIVE.search(title.replace('_',' ')))
+            item=row('other-'+keyurl(u),title,u,d,'Directive / Circular','Updated date',inactive_status(title) if inactive else 'published')
+            (skip if inactive else rows).append(item);n+=1
+    if n<6:raise ValueError('Incomplete directives list')
+    unique={}
+    for item in rows:
+        key=item['key']
+        if key in unique and unique[key]!=item:raise ValueError('Conflicting document key '+key)
+        unique[key]=item
+    dump(out/'reference-coverage.json',{'included':['DRGD','Compliance guidelines','GCP/GLP directives and circulars'],'compliance_pages':sorted(done),'not_refreshed':['Pharmacovigilance','GLP manual','Clinical trial catalogue','General circulars'],'note':'Previously imported missing records are retained; landing pages and administrative forms are not imported.'})
+    return list(unique.values()),skip
+
 
 if __name__=='__main__': raise SystemExit(main())
