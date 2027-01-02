@@ -10,6 +10,10 @@ on:
         description: 'Optional exclusive end date (YYYY-MM-DD); blank means no upper limit'
         type: string
         default: ''
+      allow_partial:
+        description: 'Allow validated subset only; unresolved CELEX records held for review (manual runs only)'
+        type: boolean
+        default: false
       publish:
         description: 'Approve and publish validated catalogue and search index'
         type: boolean
@@ -46,6 +50,7 @@ jobs:
         env:
           SINCE: ${{ inputs.since }}
           UNTIL: ${{ inputs.until }}
+          ALLOW_PARTIAL: ${{ inputs.allow_partial }}
           EVENT: ${{ github.event_name }}
         run: |
           set -euo pipefail
@@ -57,6 +62,7 @@ jobs:
           fi
           args=()
           if [ -n "$UNTIL" ]; then args+=(--until "$UNTIL"); fi
+          if [ "$EVENT" = "workflow_dispatch" ] && [ "$ALLOW_PARTIAL" = "true" ]; then args+=(--allow-partial); fi
           set +e
           python automation/EURLEX.py --db public.sqlite3 --output "$RUNNER_TEMP/eurlex" --since "$SINCE" --timeout 90 "${args[@]}"
           rc=$?
@@ -78,9 +84,13 @@ jobs:
               for key,val in {"eligible":eligible,"changed":bool(r["changed"]),"approved":approved}.items():f.write(f"{key}={str(val).lower()}\n")
           with open(os.environ["GITHUB_STEP_SUMMARY"],"a") as f:
               f.write("## EUR-Lex catalogue\n\n")
-              for k in ("since","until","existing","found","with_publication_date","linked_consolidated","linked_summaries","new","updated","unchanged","removed","final_count","error"):
+              for k in ("since","until","existing","distinct_discovered","partial","allow_partial","found","with_publication_date","linked_consolidated","linked_summaries","new","updated","unchanged","removed","final_count","error"):
                   if k in r: f.write(f"- {k}: {r[k]}\n")
               f.write(f"- Adapter approved: {approved}\n- Eligible: {eligible}\n")
+              d=r.get("details",{})
+              if d:
+                  f.write(f"- Detail records requested: {d['requested']}\n- Validated: {d['validated']}\n- Missing: {len(d['missing'])}\n- Invalid: {len(d['invalid'])}\n- Identity conflicts: {len(r.get('identity_conflicts',[]))}\n")
+              if r.get("partial"): f.write("\n**Partial extraction: missing or ambiguous acts excluded; existing rows retained. Review detail-diagnostics.json before approval.**\n")
               f.write("\n| Sector | Concepts | Pages | Original acts | Unresolved labels |\n|---|---:|---:|---:|---|\n")
               for k,v in r.get("sectors",{}).items():
                   f.write(f"| {k} | {len(v.get('matched',{}))} | {v.get('pages',0)} | {v.get('found',0)} | {', '.join(v.get('unresolved',[]))} |\n")

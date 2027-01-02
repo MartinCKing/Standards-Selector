@@ -25,9 +25,27 @@ def adapter_id():
     return hashlib.sha256(Path(__file__).read_bytes()+Path(p.__file__).read_bytes()).hexdigest()
 def pages_query(seeds,since,narrower,after,until=None):
     return PREFIX+"SELECT DISTINCT ?celex WHERE {\n"+p.base_pattern(seeds,since,narrower)+("\nFILTER(?date < "+p.lit(until)+"^^xsd:date)" if until else "")+("\nFILTER(STR(?celex) > "+p.lit(after)+")" if after else "")+"\n} ORDER BY STR(?celex) LIMIT "+str(PAGE)
-def detail_query(ids):
+def rdf_celex(term,celex):
+    """Preserve the exact RDF literal observed during discovery."""
+    if not p.CELEX.fullmatch(celex) or term.get("value")!=celex or term.get("type") not in {"literal","typed-literal"}:
+        raise ValueError("Unexpected CELEX RDF term")
+    value=p.lit(celex)
+    lang=term.get("xml:lang") or term.get("lang")
+    datatype=term.get("datatype")
+    if lang:
+        if not re.fullmatch(r"[A-Za-z]{1,8}(?:-[A-Za-z0-9]{1,8})*",lang):raise ValueError("Invalid RDF language tag")
+        return value+"@"+lang
+    if datatype:
+        if not re.fullmatch(r"https?://[A-Za-z0-9._:/#-]+",datatype):raise ValueError("Invalid RDF datatype")
+        return value+"^^<"+datatype+">"
+    return value
+
+def detail_query(ids,terms=None,lexical=False):
+    terms=terms or {}
+    values=" ".join(sorted({rdf_celex(t,k) for k in ids for t in terms.get(k,[{"type":"literal","value":k}])}))
+    restriction=("VALUES ?wanted { "+p.vals(ids)+" }\n FILTER(STR(?celex)=?wanted)" if lexical else "VALUES ?celex { "+values+" }")
     return PREFIX+"""SELECT DISTINCT ?celex ?work ?title ?date ?pub ?oldpub ?force WHERE {
- VALUES ?celex { """+p.vals(ids)+""" }
+ """+restriction+"""
  ?work cdm:resource_legal_id_celex ?celex ; cdm:work_date_document ?date .
  FILTER NOT EXISTS { ?work cdm:do_not_index "true"^^xsd:boolean }
  ?expression cdm:expression_belongs_to_work ?work ; cdm:expression_uses_language """+p.ENG+""" ;
@@ -72,7 +90,7 @@ def validate_record(r):
         u=urlsplit(a["link"])
         if u.scheme!="https" or u.netloc!="eur-lex.europa.eu" or not ("/summary/" in u.path.lower() or "LEGISSUM:" in a["link"].upper()):
             raise ValueError("Unverified summary URL")
-def discover(client,since,narrower,max_pages,report,until=None):
+def discover(client,since,narrower,max_pages,report,until=None,terms=None):
     probe=client.query("connectivity-check",'SELECT ("1" AS ?probe) WHERE {}')
     if len(probe)!=1 or binding(probe[0],"probe")!="1":raise ValueError("Connectivity check failed")
     ids={}
@@ -95,48 +113,83 @@ def discover(client,since,narrower,max_pages,report,until=None):
             if len(keys)>PAGE or keys!=sorted(set(keys)) or any(not p.CELEX.fullmatch(k) or k<=after for k in keys):
                 raise ValueError("Invalid or repeated pagination for "+sector)
             diag["pages"]+=1;diag["found"]+=len(keys)
-            for k in keys:ids.setdefault(k,set()).add(sector)
+            for item,k in zip(page,keys):
+                ids.setdefault(k,set()).add(sector)
+                if terms is not None:
+                    term=item.get("celex",{})
+                    rdf_celex(term,k)
+                    if term not in terms.setdefault(k,[]):terms[k].append(term)
             if len(keys)<PAGE:break
             after=keys[-1]
         else:raise ValueError("Pagination cap reached for "+sector+"; narrow date range or raise cap")
     if not ids:raise ValueError("No acts returned; refuse empty publication")
     return ids
-def records(client,ids,report):
+def records(client,ids,report,terms=None):
     out={};conflicts=[];keys=sorted(ids)
-    for i in range(0,len(keys),DETAIL_BATCH):
-        batch=keys[i:i+DETAIL_BATCH];raw=client.query(f"details-{i//DETAIL_BATCH+1}",detail_query(batch))
+    missing=[];invalid=[];retry_log=[];batch_errors=[]
+    report["details"]={"requested":len(keys),"received":0,"validated":0,"missing":[],"invalid":[],"retries":[],"batch_errors":[]}
+    details=report["details"]
+    # Batches are normally complete. Retry only missing keys, once as a
+    # batch with original RDF terms, then individually using lexical matching.
+    def retrieve(name,batch,lexical=False):
+        try:
+            raw=client.query(name,detail_query(batch,terms,lexical))
+        except p.AccessRefused:raise
+        except Exception as e:
+            batch_errors.append({"query":name,"requested":batch,"error":str(e)})
+            return {}
         by={}
         for item in raw:
             k=binding(item,"celex")
-            if k not in batch:raise ValueError("Unexpected detail CELEX")
+            if k not in batch:raise ValueError("Unexpected detail CELEX "+k)
             by.setdefault(k,[]).append(item)
-        if set(by)!=set(batch):raise ValueError("Incomplete act details")
+        return by
+    for i in range(0,len(keys),DETAIL_BATCH):
+        batch=keys[i:i+DETAIL_BATCH]
+        n=i//DETAIL_BATCH+1
+        by=retrieve(f"details-{n}",batch)
+        absent=sorted(set(batch)-set(by))
+        if absent:
+            retry_log.append({"batch":n,"missing_initially":absent})
+            by.update(retrieve(f"details-{n}-retry",absent))
+            absent=sorted(set(batch)-set(by))
+            # Avoid an unbounded retry loop or hammering an unavailable endpoint.
+            remaining_budget=max(0,100-sum(x.get("individual_attempts",0) for x in retry_log))
+            attempts=absent[:remaining_budget]
+            retry_log[-1]["individual_attempts"]=len(attempts)
+            for j,k in enumerate(attempts,1):
+                by.update(retrieve(f"details-{n}-individual-{j}",[k],True))
+            missing.extend(sorted(set(batch)-set(by)))
+        details["received"]+=len(by)
         for k,items in by.items():
-            titles={p.binding(x,"title").strip() for x in items};titles={" ".join(x.split()) for x in titles if x}
-            dates={iso(binding(x,"date")[:10]) for x in items}
-            works={binding(x,"work") for x in items}
-            if len(titles)!=1 or len(dates)!=1 or len(works)!=1:
-                conflicts.append({"celex":k,"titles":sorted(titles),"dates":sorted(dates),"works":sorted(works)})
-                continue
-            title=next(iter(titles));docdate=next(iter(dates))
-            pubs=set()
-            for item in items:
-                for fld in ("pub","oldpub"):
-                    v=binding(item,fld)
-                    if v and DATE_RE.fullmatch(v[:10]):
-                        try:pubs.add(iso(v[:10]))
-                        except ValueError:pass
-            # Conflicting OJ dates do not become a fabricated news date.
-            pub=next(iter(pubs)) if len(pubs)==1 else ""
-            if pub and (pub<docdate or pub>dt.date.today().isoformat()):pub=""
-            if len(pubs)>1:report["date_conflicts"].append({"celex":k,"dates":sorted(pubs)})
-            force={ {"1":"true","true":"true","0":"false","false":"false"}.get(binding(x,"force").lower(),"unknown") for x in items }-{"unknown"}
-            r={"celex":k,"title":title,"document_date":docdate,"publication_date":pub,"type":p.classify(k,title),
-               "in_force":next(iter(force)) if len(force)==1 else "unknown","work":next(iter(works)),
-               "link":official_link(k),"sectors":sorted(ids[k]),"consolidated":[],"summaries":[]}
-            validate_record(r);out[k]=r
-    report["identity_conflicts"]=conflicts
-    if conflicts:raise ValueError("Ambiguous CELEX metadata; inspect identity_conflicts")
+            try:
+                titles={p.binding(x,"title").strip() for x in items};titles={" ".join(x.split()) for x in titles if x}
+                dates={iso(binding(x,"date")[:10]) for x in items}
+                works={binding(x,"work") for x in items}
+                if len(titles)!=1 or len(dates)!=1 or len(works)!=1:
+                    conflicts.append({"celex":k,"titles":sorted(titles),"dates":sorted(dates),"works":sorted(works)})
+                    continue
+                title=next(iter(titles));docdate=next(iter(dates))
+                pubs=set()
+                for item in items:
+                    for fld in ("pub","oldpub"):
+                        v=binding(item,fld)
+                        if v and DATE_RE.fullmatch(v[:10]):
+                            try:pubs.add(iso(v[:10]))
+                            except ValueError:pass
+                # Conflicting OJ dates do not become a fabricated news date.
+                pub=next(iter(pubs)) if len(pubs)==1 else ""
+                if pub and (pub<docdate or pub>dt.date.today().isoformat()):pub=""
+                if len(pubs)>1:report["date_conflicts"].append({"celex":k,"dates":sorted(pubs)})
+                force={ {"1":"true","true":"true","0":"false","false":"false"}.get(binding(x,"force").lower(),"unknown") for x in items }-{"unknown"}
+                r={"celex":k,"title":title,"document_date":docdate,"publication_date":pub,"type":p.classify(k,title),
+                   "in_force":next(iter(force)) if len(force)==1 else "unknown","work":next(iter(works)),
+                   "link":official_link(k),"sectors":sorted(ids[k]),"consolidated":[],"summaries":[]}
+                validate_record(r);out[k]=r
+            except (ValueError,KeyError,TypeError) as e:
+                invalid.append({"celex":k,"error":str(e)})
+        details.update(validated=len(out),missing=missing.copy(),invalid=invalid.copy(),retries=retry_log.copy(),batch_errors=batch_errors.copy())
+        report["identity_conflicts"]=conflicts.copy()
     return out
 def enrich(client,rows,report):
     bywork={r["work"]:r for r in rows.values()}
@@ -254,7 +307,7 @@ def main():
     a=argparse.ArgumentParser(description=__doc__)
     a.add_argument("--db",type=Path,default=Path("public.sqlite3"));a.add_argument("--output",type=Path,required=True)
     a.add_argument("--since",default="2020-01-01");a.add_argument("--until",help="Exclusive end of document-date window");a.add_argument("--timeout",type=int,default=90)
-    a.add_argument("--max-pages",type=int,default=50);a.add_argument("--narrower",action="store_true")
+    a.add_argument("--max-pages",type=int,default=50);a.add_argument("--narrower",action="store_true");a.add_argument("--allow-partial",action="store_true",help="Stage only validated acts; missing and ambiguous acts are excluded and reported. Never delete.")
     a.add_argument("--verify-only",action="store_true")
     args=a.parse_args()
     if args.verify_only:verify(args.output);return 0
@@ -269,8 +322,18 @@ def main():
         with closing(sqlite3.connect(args.db.resolve().as_uri()+"?mode=ro",uri=True)) as db:
             report["existing"]=db.execute("SELECT count(*) FROM standards WHERE source=?",(SOURCE,)).fetchone()[0]
         client=p.Cellar(args.timeout,args.output)
-        ids=discover(client,args.since,args.narrower,args.max_pages,report,args.until)
-        rows=records(client,ids,report)
+        terms={}
+        ids=discover(client,args.since,args.narrower,args.max_pages,report,args.until,terms)
+        report["distinct_discovered"]=len(ids)
+        rows=records(client,ids,report,terms)
+        report["partial"]=len(rows)!=len(ids)
+        report["allow_partial"]=args.allow_partial
+        # Save validated originals and exclusions even when publication is blocked.
+        dump(args.output/"detail-diagnostics.json",report["details"])
+        dump(args.output/"original-records.json",list(rows.values()))
+        if not rows:raise ValueError("No valid acts after detail retrieval")
+        if report["partial"] and not args.allow_partial:
+            raise ValueError(f"Incomplete act details: {len(rows)} of {len(ids)} validated. Inspect detail-diagnostics.json and identity_conflicts; explicit partial preview required.")
         review=enrich(client,rows,report)
         dump(args.output/"relationship-review.json",review)
         values=list(rows.values());dump(args.output/"records.json",values)
