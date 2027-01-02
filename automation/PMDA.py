@@ -112,17 +112,6 @@ def once(f,root,parser):
         if not rows:raise ValueError('No recognized documents')
         return rows,source_report(root,rows)
     except Exception as exc:return [],source_report(root,[],[{'error':str(exc)}])
-def extract(max_pages,f,out):
-    rows={};reports={}
-    for slug,records,report in collect(f,max_pages):
-        reports[slug]=report
-        for r in records:
-            if r['key'] in rows and rows[r['key']]!=r:
-                # Same official document in two lists: retain first and report conflicts.
-                if rows[r['key']]['title']!=r['title']:report['errors'].append({'error':'Repeated identity with differing title','url':r['link']})
-            else:rows[r['key']]=r
-        dump(out/'source-report.json',reports)
-    return list(rows.values()),reports
 NAME='PMDA'
 HOSTS={'laws.e-gov.go.jp','www.pmda.go.jp','pmda.go.jp','www.mhlw.go.jp','mhlw.go.jp'}
 LANGUAGES={'ja','en'}
@@ -158,10 +147,105 @@ def pmda(raw,base,lang):
         r=row(title,link,lang,'Guidance / notification',nearby_date(a),ident=lang+':'+keyurl(link),note='PMDA published list: '+base)
         out[r['key']]=r
     return list(out.values())
+from email.utils import parsedate_to_datetime
+from html import unescape
+RSS_FEEDS=[
+    ('rss-all-en','https://www.pmda.go.jp/rss_008.xml','en'),
+    ('rss-all-ja','https://www.pmda.go.jp/rss_015.xml','ja'),
+    ('rss-review-ja','https://www.pmda.go.jp/rss_021.xml','ja'),
+    ('rss-science-ja','https://www.pmda.go.jp/rss_024.xml','ja'),
+]
+RSS_KIND='Regulatory update (RSS)'
+INCLUDE_EN=re.compile(r'\b(?:guidelines?|guidance|regulations?|regulatory|notifications?|pharmacopoeia|standards?|questions?\s+(?:and|&)\s+answers?|Q\s*&\s*A|considerations\s+for|clinical\s+trial\s+consultations?|approval\s+procedures?|GMP|GCP|GVP|QMS)\b',re.I)
+EXCLUDE_EN=re.compile(r'\b(?:seminars?|workshops?|webinars?|recruitment|vacancies|procurement|tenders?|events?|newsletter|recalls?|minutes|job\s+openings?)\b',re.I)
+INCLUDE_JA=re.compile(r'ガイドライン|ガイダンス|通知|事務連絡|薬局方|規格|基準|指針|留意事項|取扱い|取り扱い|承認申請|審査.*(?:手続|要件|基本的考え方)|質疑応答|Q\s*&\s*A|GMP|GCP|GVP|QMS|治験相談|規制',re.I)
+EXCLUDE_JA=re.compile(r'セミナー|研修会|講習会|イベント|入札|調達|採用|求人|会議.*議事録|回収情報|リコール|メールマガジン|広報誌')
+def rss_day(value):
+    s=clean(value)
+    if not s:return ''
+    d=date(s)
+    if d:return d
+    try:return dt.datetime.fromisoformat(s.replace('Z','+00:00')).date().isoformat()
+    except ValueError:pass
+    try:return parsedate_to_datetime(s).date().isoformat()
+    except (ValueError,TypeError,OverflowError,AttributeError):raise ValueError('Unrecognized RSS publication date')
+def local_text(node,names):
+    for name in names:
+        children=node.xpath('./*[local-name()=$n]',n=name)
+        if children:
+            s=clean(' '.join(children[0].itertext()))
+            if s:return s
+    return ''
+def rss_parse(raw,root,lang):
+    d=xml(raw)
+    if d.getroottree().docinfo.doctype:raise ValueError('Unexpected XML DTD')
+    if etree.QName(d).localname not in ('rss','RDF','feed'):raise ValueError('Not an RSS or Atom feed')
+    nodes=d.xpath('//*[local-name()="item" or local-name()="entry"]')
+    if not nodes:raise ValueError('Feed contains no items; verify live source')
+    rows={};errors=[];filtered=0;overlaps=0
+    for i,n in enumerate(nodes):
+        try:
+            title=clean(unescape(local_text(n,('title',))))
+            if not title:raise ValueError('Missing RSS title')
+            desc=clean(unescape(local_text(n,('description','summary'))))
+            include=INCLUDE_EN if lang=='en' else INCLUDE_JA
+            exclude=EXCLUDE_EN if lang=='en' else EXCLUDE_JA
+            if exclude.search(title) or not include.search(title):
+                filtered+=1;continue
+            links=n.xpath('./*[local-name()="link"]')
+            href=''
+            for a in links:
+                if a.get('href') and a.get('rel','alternate')=='alternate':href=a.get('href');break
+                if clean(a.text):href=clean(a.text);break
+            if not href:raise ValueError('Missing RSS item link')
+            link=url(root,href)
+            if not link or urlsplit(link).hostname not in HOSTS or urlsplit(link).path in ('','/','/english/'):
+                raise ValueError('Unapproved or generic RSS item link')
+            pub=rss_day(local_text(n,('pubDate','published','date','updated')))
+            r=row(title,link,lang,RSS_KIND,pub,ident=lang+':'+keyurl(link),
+                  note='PMDA RSS announcement; linked page metadata (not necessarily the underlying document)')
+            r['role']='RSS publication/update date'
+            if ';' in r['key']:raise ValueError('Unsupported URL identity delimiter')
+            prev=rows.get(r['key'])
+            if prev:
+                overlaps+=1
+                if (r['date'],r['title'])>(prev['date'],prev['title']):rows[r['key']]=r
+            else:rows[r['key']]=r
+        except (ValueError,TypeError,AttributeError) as e:
+            errors.append({'item':i,'error':str(e)})
+    rep=source_report(root,rows,errors,filtered=filtered)
+    rep.update(total_feed_items=len(nodes),duplicate_occurrences=overlaps,language=lang,
+               coverage='Recent feed window; not historical catalogue',sha256=hashlib.sha256(raw).hexdigest())
+    return list(rows.values()),rep
 def collect(f,max_pages):
     r,p=once(f,EGOV,egov);yield 'egov-laws-ja',r,p
     for slug,root,lang in ROOTS:
         r,p=once(f,root,lambda raw,b:pmda(raw,b,lang));yield slug,r,p
+    for slug,root,lang in RSS_FEEDS:
+        try:
+            r,p=rss_parse(f.get(root),root,lang);yield slug,r,p
+        except Exception as exc:
+            yield slug,[],source_report(root,[],[{'error':str(exc)}])
+
+def extract(max_pages,f,out):
+    rows={};reports={}
+    for slug,records,report in collect(f,max_pages):
+        reports[slug]=report
+        overlaps=0
+        for r in records:
+            old=rows.get(r['key'])
+            if old is None:rows[r['key']]=r;continue
+            overlaps+=1
+            if r['kind']==RSS_KIND:
+                # A catalogue document is higher-priority than an announcement that links to it.
+                # Same-language RSS overlap is normal; newest date wins deterministically.
+                if old['kind']==RSS_KIND and (r['date'],r['title'])>(old['date'],old['title']):
+                    rows[r['key']]=r
+            elif old['title']!=r['title']:
+                report['errors'].append({'error':'Repeated catalogue identity with differing title','url':r['link']})
+        report['overlapping_identities']=overlaps
+        dump(out/'source-report.json',reports)
+    return list(rows.values()),reports
 
 def validate(rows,skip):
     if not rows:raise ValueError('No records; original database unchanged')
@@ -230,6 +314,13 @@ def stage(dbpath,out,rows,skip,expected=''):
             if prev is None:
                 db.execute('INSERT INTO standards(acronym,designation,title,abstract,link,source) VALUES(?,?,?,?,?,?)',data);changed+=1
             elif re.search(r'Catalogue key: ([^;]+);',prev[4] or '') and tuple(prev[1:])!=data:
+                if r['kind']==RSS_KIND:
+                    if 'PMDA published list:' in (prev[4] or ''):
+                        continue
+                    if 'PMDA RSS announcement' in (prev[4] or ''):
+                        old_date=re.match(r'^(\d{4}-\d{2}-\d{2})',prev[2] or '')
+                        if old_date and (not r['date'] or r['date']<old_date.group(1)):
+                            continue
                 db.execute('UPDATE standards SET acronym=?,designation=?,title=?,abstract=?,link=?,source=? WHERE id=?',(*data,prev[0]));changed+=1
         active=set(planned)
         warnings=[key for key in existing if key not in active]
