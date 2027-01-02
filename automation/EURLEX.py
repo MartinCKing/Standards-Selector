@@ -90,7 +90,7 @@ def validate_record(r):
         u=urlsplit(a["link"])
         if u.scheme!="https" or u.netloc!="eur-lex.europa.eu" or not ("/summary/" in u.path.lower() or "LEGISSUM:" in a["link"].upper()):
             raise ValueError("Unverified summary URL")
-def discover(client,since,narrower,max_pages,report,until=None,terms=None):
+def discover(client,since,narrower,max_pages,report,until=None,rdf_terms=None):
     probe=client.query("connectivity-check",'SELECT ("1" AS ?probe) WHERE {}')
     if len(probe)!=1 or binding(probe[0],"probe")!="1":raise ValueError("Connectivity check failed")
     ids={}
@@ -115,10 +115,10 @@ def discover(client,since,narrower,max_pages,report,until=None,terms=None):
             diag["pages"]+=1;diag["found"]+=len(keys)
             for item,k in zip(page,keys):
                 ids.setdefault(k,set()).add(sector)
-                if terms is not None:
+                if rdf_terms is not None:
                     term=item.get("celex",{})
                     rdf_celex(term,k)
-                    if term not in terms.setdefault(k,[]):terms[k].append(term)
+                    if term not in rdf_terms.setdefault(k,[]):rdf_terms[k].append(term)
             if len(keys)<PAGE:break
             after=keys[-1]
         else:raise ValueError("Pagination cap reached for "+sector+"; narrow date range or raise cap")
