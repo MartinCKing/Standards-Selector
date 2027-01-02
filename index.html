@@ -386,6 +386,54 @@
             }
             .toolbar input[type="checkbox"] { width: 18px; height: 18px; flex: 0 0 auto; }
 
+            /* Swipe across action buttons rather than using several wrapped rows. */
+            .toolbar .selector-action-strip {
+                display: flex;
+                flex: 1 0 100%;
+                width: 100%;
+                min-width: 0;
+                max-width: 100%;
+                flex-wrap: nowrap;
+                align-items: center;
+                justify-content: flex-start;
+                gap: 6px;
+                box-sizing: border-box;
+                padding: 3px 2px 6px;
+                overflow-x: auto;
+                overflow-y: hidden;
+                overscroll-behavior-x: contain;
+                -webkit-overflow-scrolling: touch;
+                scrollbar-width: thin;
+                scroll-padding-inline: 6px;
+            }
+            .selector-action-strip::-webkit-scrollbar { height: 5px; }
+            .selector-action-strip::-webkit-scrollbar-thumb { background: #a4b5c5; border-radius: 4px; }
+            .selector-action-strip > button, .selector-action-strip > label {
+                box-sizing: border-box;
+                flex: 0 0 auto;
+                min-width: max-content;
+                width: auto;
+                max-width: none;
+                min-height: 40px;
+                margin: 0;
+                white-space: nowrap;
+                padding: 7px 10px;
+                line-height: 1.2;
+                font-size: 13px;
+            }
+            .selector-action-strip > label {
+                display: inline-flex;
+                align-items: center;
+                gap: 6px;
+                padding-inline: 3px;
+            }
+            .selector-action-strip:focus-visible,
+            .selector-action-strip :focus-visible {
+                outline: 2px solid #85c6ff;
+                outline-offset: -2px;
+            }
+
+
             /* Keep the existing scrolling container and sentinel for continuous loading.
                A three-column grid lets the title and optional abstract span the phone. */
             body > #tableContainer {
@@ -652,6 +700,52 @@
         <button id="hideAbstract">Show abstract</button>
         <label>Abstract <input id="abstractSearch" placeholder="Keyword or wildcard"></label>
     </section>
+
+    <script>
+    (() => {
+        // Move the original live controls only in portrait mode. Restore the
+        // exact desktop structure when rotating or resizing; no duplicate IDs.
+        const mobile = window.matchMedia("(max-width: 650px) and (orientation: portrait)");
+        const controls = [
+            document.getElementById("rankAll")?.closest("label"),
+            ...["clearFilters", "displaySelected", "clearSelections", "export",
+                "exportExcel", "exportJSON", "hideAbstract"].map(id => document.getElementById(id))
+        ];
+        if (controls.some(control => !control)) return;
+        const toolbar = controls[0].parentElement;
+        if (!controls.every(control => control.parentElement === toolbar)) return;
+        let strip = null;
+        let markers = [];
+        function syncActions() {
+            if (mobile.matches && !strip) {
+                const focused = document.activeElement;
+                strip = document.createElement("div");
+                strip.className = "selector-action-strip";
+                strip.setAttribute("role", "region");
+                strip.setAttribute("aria-label", "Search actions, scroll horizontally for more");
+                strip.tabIndex = 0;
+                toolbar.insertBefore(strip, controls[0]);
+                markers = controls.map(control => {
+                    const marker = document.createComment("selector action position");
+                    toolbar.insertBefore(marker, control);
+                    strip.appendChild(control);
+                    return marker;
+                });
+                if (controls.some(control => control.contains(focused))) focused.focus({preventScroll:true});
+            } else if (!mobile.matches && strip) {
+                const focused = document.activeElement;
+                markers.forEach((marker, i) => marker.replaceWith(controls[i]));
+                strip.remove();
+                strip = null;
+                markers = [];
+                if (controls.some(control => control.contains(focused))) focused.focus({preventScroll:true});
+            }
+        }
+        syncActions();
+        if (typeof mobile.addEventListener === "function") mobile.addEventListener("change", syncActions);
+        else if (typeof mobile.addListener === "function") mobile.addListener(syncActions);
+    })();
+    </script>
 
     <!-- ============================================================
          6. RESULTS TABLE AND COLUMN SEARCH FIELDS
