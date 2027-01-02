@@ -1,0 +1,74 @@
+name: EUR-Lex CELLAR preview
+on:
+  workflow_dispatch:
+    inputs:
+      since:
+        description: 'Earliest date of document (YYYY-MM-DD)'
+        default: '2020-01-01'
+        type: string
+      count:
+        description: 'Request counts per sector as well as sample records'
+        default: true
+        type: boolean
+      narrower:
+        description: 'Include narrower EuroVoc concepts (slower)'
+        default: false
+        type: boolean
+permissions:
+  contents: read
+concurrency:
+  group: eurlex-cellar-preview
+  cancel-in-progress: false
+jobs:
+  preview:
+    if: github.repository == 'MartinCKing/Standards-Selector' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Query official CELLAR interface (read-only)
+        env:
+          SINCE: ${{ inputs.since }}
+          COUNT: ${{ inputs.count }}
+          NARROWER: ${{ inputs.narrower }}
+        run: |
+          set -euo pipefail
+          args=()
+          if [ "$COUNT" = "true" ]; then args+=(--count); fi
+          if [ "$NARROWER" = "true" ]; then args+=(--narrower); fi
+          python automation/EURLEX_probe.py --db public.sqlite3 --output "$RUNNER_TEMP/eurlex" --since "$SINCE" --sample 25 --timeout 60 "${args[@]}"
+      - name: Summarise preview
+        if: always()
+        run: |
+          python - <<'PY'
+          import json, os
+          from pathlib import Path
+          p=Path(os.environ["RUNNER_TEMP"])/"eurlex"/"preview-report.json"
+          with open(os.environ["GITHUB_STEP_SUMMARY"],"a",encoding="utf-8") as f:
+              if not p.exists():
+                  f.write("EUR-Lex preview failed before producing a report. Inspect the logs.\n")
+              else:
+                  r=json.loads(p.read_text())
+                  f.write(f"## EUR-Lex CELLAR preview\n\nDate window: {r['since']} onward. No database changes.\n\n")
+                  f.write("| Sector | Matched concepts | Exact count* | Sampled acts | Errors |\n|---|---:|---:|---:|---|\n")
+                  for k,s in r["sectors"].items():
+                      count=s["count"] if s["count"] is not None else "Unavailable"
+                      errors="; ".join(s["errors"]).replace("|","/").replace("\n"," ")
+                      f.write(f"| {k} | {s['seed_count']} | {count} | {s['sample_celex_count']} | {errors} |\n")
+                  f.write(f"\nDistinct sampled acts: {r['distinct_sampled_acts']}\n\n")
+                  for e in r["errors"]:f.write(f"- Error: {e}\n")
+                  f.write("\n*Counts are for the trial date window and selected concepts; overlapping sectors cannot be summed.\n")
+          PY
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: eurlex-cellar-preview
+          path: ${{ runner.temp }}/eurlex/
+          retention-days: 14
+          if-no-files-found: warn
