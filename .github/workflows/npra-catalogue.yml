@@ -18,9 +18,6 @@ on:
       - 'references/npra/**'
       - 'automation/NPRA.py'
       - '.github/workflows/npra-catalogue.yml'
-  schedule:
-    - cron: '15 22 * * *'
-      timezone: Europe/Zurich
 permissions:
   contents: read
 concurrency:

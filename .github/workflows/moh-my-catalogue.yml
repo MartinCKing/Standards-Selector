@@ -6,18 +6,15 @@ on:
         description: Commit validated SQLite and fast-load index to main
         type: boolean
         required: true
-        default: true
+        default: false
       use_reference:
         description: Use manually saved official HTML pages from references/moh-my
         type: boolean
         required: true
-        default: false
+        default: true
   push:
     branches: [main]
     paths: ['references/moh-my/**']
-  schedule:
-    - cron: '15 23 * * *'
-      timezone: Europe/Zurich
 permissions:
   contents: read
 concurrency:
@@ -44,7 +41,7 @@ jobs:
         run: |
           set -euo pipefail
           args=()
-          if [[ "$USE_REFERENCE" == true || ( "${{ github.event_name }}" == schedule && -f references/moh-my/pharmacy-0.html ) ]]; then args+=(--reference-dir references/moh-my); fi
+          if [[ "$USE_REFERENCE" == true ]]; then args+=(--reference-dir references/moh-my); fi
           python automation/MOH-MY.py --db public.sqlite3 --output "$RUNNER_TEMP/moh-my" "${args[@]}"
       - uses: actions/upload-artifact@v6
         if: always()
