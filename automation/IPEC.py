@@ -10,7 +10,7 @@ NAME = 'IPEC'
 SOURCE = 'Guidance_IPEC.csv'
 CATALOGUE = 'https://www.ipec-europe.org/guidelines.html'
 LINK_PATTERN = '/articles/|/uploads/|\\.pdf'
-BUILTIN = 'public-guidelines-additive-v2'
+BUILTIN = 'public-guidelines-date-enrichment-v3'
 
 EXCLUDE = re.compile(r"\b(?:withdrawn|superseded|obsolete|archived|draft|consultation|concept paper)\b", re.I)
 
@@ -164,10 +164,12 @@ def parse_feed(data):
 
 
 # Public catalogue is a discovery source, not a complete current-status feed.
-# Never delete or overwrite legacy metadata using this source.
+# Never delete or replace legacy metadata using this source.
+# A verified first-publication year may be prefixed to an undated abstract.
 RESOURCE = re.compile(r"^/ajax_calls/request-resource\.php$")
 VERSION = re.compile(r"\bVersion\s*:\s*(\d+(?:\.\d+)*)\b", re.I)
 FIRST = re.compile(r"\bFirst publication date\s*:\s*(\d{4})\b", re.I)
+HAS_DATE = re.compile(r"\b(?:First publication date|Publication date|Issue date)\s*:", re.I)
 
 def title_key(value):
     return re.sub(r"[^\w]+", " ", value.casefold()).strip()
@@ -220,6 +222,25 @@ def parse_public(tree, base):
         raise ValueError('Public catalogue unexpectedly small or contains duplicate resources')
     return found
 
+def checked_year(value):
+    if not isinstance(value,str) or not re.fullmatch(r"\d{4}",value) or not 1800<=int(value)<=dt.date.today().year:
+        raise ValueError("Invalid first-publication year")
+    return value
+
+def enriched_abstract(old, year):
+    year = checked_year(year)
+    if old is None: old = ""
+    if not isinstance(old,str) or HAS_DATE.search(old):
+        raise ValueError("Existing publication/issue date must not be overwritten")
+    # Retain the original abstract verbatim, including its whitespace.
+    return f"First publication date: {year};" + (" "+old if old else "")
+
+def eligible_candidate_for(row,candidates):
+    """Require a unique, non-review public listing with BOTH URL and title match."""
+    matches = [c for c in candidates if c['link']==norm(row[4])
+               and title_key(c['title'])==title_key(row[2]) and c.get('review') is False]
+    return matches[0] if len(matches)==1 else None
+
 def extract_builtin(old, result):
     tree, base = fetch(CATALOGUE, result.setdefault("retrieval_attempts", []))
     candidates = parse_public(tree, base)
@@ -229,21 +250,63 @@ def extract_builtin(old, result):
     links_seen = {norm(r[4]) for r in rows}
     titles_seen = {title_key(r[2]) for r in rows}
     for c in candidates:
+        checked_year(c['first_publication'])
         if c['review']:
             c['decision'] = 'manual review: access or status ambiguity'
         elif c['link'] in links_seen or title_key(c['title']) in titles_seen:
             c['decision'] = 'existing match: retain metadata; review revision manually'
-            for i,oldrow in enumerate(rows):
-                if norm(oldrow[4])==c['link'] and title_key(oldrow[2])==title_key(c['title']):
-                    if not re.search(r'\b(?:First publication date|Publication date|Issue date):',oldrow[3],re.I):
-                        rows[i]=(*oldrow[:3],('First publication date: '+c['first_publication']+'; '+oldrow[3]).strip(),*oldrow[4:])
+            matches = [i for i,row in enumerate(rows) if norm(row[4])==c['link']
+                       and title_key(row[2])==title_key(c['title'])]
+            if len(matches)==1:
+                i=matches[0];oldrow=rows[i]
+                if not HAS_DATE.search(oldrow[3] or ''):
+                    rows[i]=(*oldrow[:3],enriched_abstract(oldrow[3],c['first_publication']),*oldrow[4:])
+                    c['decision'] = 'existing URL and title match: add first-publication year only; review revision manually'
         else:
             c['decision'] = 'proposed addition: public catalogue listing'
             rows.append((NAME, 'Version ' + c['version'], c['title'], 'First publication date: '+c['first_publication'], c['link'], SOURCE))
             links_seen.add(c['link'])
             titles_seen.add(title_key(c['title']))
-    result['coverage'] = 'public guidelines only; additive; no current-status certification'
+    result['coverage'] = 'public guidelines only; additive plus verified first-publication year; no current-status certification'
     return rows, set(), False
+
+def validate_public_plan(old, rows, candidates, inactive, match_designation):
+    """Fail closed unless every change is an approved addition or exact date prefix."""
+    if inactive or match_designation:
+        raise ValueError("Public adapter cannot mark records inactive or change identity rules")
+    originals = [tuple(r[1:]) for r in old]
+    before = {norm(r[4]):r for r in originals}
+    after = {norm(r[4]):r for r in rows}
+    if len(before)!=len(originals) or len(after)!=len(rows):
+        raise ValueError("Public adapter cannot deduplicate existing records")
+    if not before.keys()<=after.keys():
+        raise ValueError("Public adapter attempted to remove an existing record")
+    updates=[]; additions=[]
+    for key, prev in before.items():
+        row=tuple(after[key])
+        if row==prev:continue
+        # Source, acronym, designation, title and exact URL must never change.
+        if row[:3]!=prev[:3] or row[4:]!=prev[4:]:
+            raise ValueError("Public adapter attempted a non-date metadata change")
+        c=eligible_candidate_for(prev,candidates)
+        if not c or row[3]!=enriched_abstract(prev[3],c['first_publication']):
+            raise ValueError("Publication-date change lacks a verified exact URL and title match")
+        updates.append({"change":"updated","before":list(prev),"after":list(row)})
+    for key in after.keys()-before.keys():
+        row=tuple(after[key]); c=eligible_candidate_for(row,candidates)
+        if not c or row!=(NAME,'Version '+c['version'],c['title'],
+                          'First publication date: '+checked_year(c['first_publication']),c['link'],SOURCE):
+            raise ValueError("Public adapter attempted an unverified addition")
+        additions.append({"change":"new","after":list(row)})
+    return updates+additions
+
+def verify_public_audit(out, expected, counts):
+    if counts['removed'] or counts['updated']!=sum(x['change']=='updated' for x in expected) or counts['new']!=sum(x['change']=='new' for x in expected):
+        raise ValueError("Public adapter staged unexpected changes")
+    actual=json.loads((out/'catalogue-changes.json').read_text(encoding='utf-8'))
+    canonical=lambda items:sorted(json.dumps(item,ensure_ascii=False,sort_keys=True) for item in items)
+    if canonical(actual)!=canonical(expected):
+        raise ValueError("Public adapter change audit does not match the verified plan")
 
 def payload(db):
     stamp=db.execute("SELECT value FROM metadata WHERE key='exported_utc'").fetchone()[0]
@@ -314,6 +377,7 @@ def main():
     p.add_argument("--verify-only",action="store_true")
     args=p.parse_args()
     if args.verify_only: verify(args.output);return
+    if (args.output/"public.sqlite3").resolve()==args.db.resolve(): p.error("Output must not overwrite the input database")
     args.output.mkdir(parents=True,exist_ok=True)
     feed=os.environ.get("CATALOGUE_FEED_URL","").strip()
     adapter=("authorized-feed" if feed else BUILTIN)
@@ -340,9 +404,11 @@ def main():
                 result["monitor_error"]=type(exc).__name__
             raise ValueError("Complete authorized current-status feed not configured; no database changes")
         if feed: result["found"]=len(rows)
+        expected = None if feed else validate_public_plan(old, rows, result['candidates'], inactive, match_designation)
         changed,counts=prepare(args.db,args.output,old,rows,inactive,match_designation)
-        if not feed and (counts["removed"] or counts["updated"]):
-            raise ValueError("Public adapter attempted a non-additive change")
+        if expected is not None:
+            verify_public_audit(args.output,expected,counts)
+            result["publication_dates_added"]=counts["updated"]
         result.update(counts,status="validated")
         report.update(eligible=True,changed=changed)
         (args.output/"approval.json").write_text(json.dumps({"source":SOURCE,"adapter_id":identity},sort_keys=True)+"\n",encoding="utf-8")
