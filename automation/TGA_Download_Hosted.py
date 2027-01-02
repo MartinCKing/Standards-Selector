@@ -12,7 +12,7 @@ FEEDS={
  'compositional.xml':'https://tga.gov.au/feeds/resource/compositional-guidelines.xml',
  'legislation.xml':'https://www.tga.gov.au/feeds/legislation.xml',
 }
-UA='Standards-Selector metadata catalogue (+https://github.com/MartinCKing/Standards-Selector)'
+UA='StandardsSelector-CatalogueMonitor/5.0'
 MAX_BYTES=12_000_000
 def safe(url,hosts):
     p=urlsplit(url)
@@ -44,18 +44,29 @@ def save(path,data):
 def get_tga(url,timeout):
     if not safe(url,TGA_HOSTS):raise ValueError('Unexpected TGA URL')
     opener=build_opener(Redirects(TGA_HOSTS))
-    with opener.open(Request(url,headers={'User-Agent':UA,'Accept':'application/rss+xml, application/xml, text/xml'}),timeout=timeout) as r:
+    request=Request(url,headers={'User-Agent':UA,'Accept':'application/rss+xml, application/xml, text/xml'})
+    try:
+        response=opener.open(request,timeout=timeout)
+    except Exception as exc:
+        raise RuntimeError(f'Connection/response headers: {type(exc).__name__}: {exc}') from exc
+    with response as r:
         if not safe(r.geturl(),TGA_HOSTS):raise ValueError('Unexpected TGA response')
         if urlsplit(r.geturl()).path!=urlsplit(url).path:raise ValueError('Unexpected RSS redirect path')
-        return r.read(MAX_BYTES+1)
+        try:
+            return r.read(MAX_BYTES+1)
+        except Exception as exc:
+            raise RuntimeError(f'Response body read: {type(exc).__name__}: {exc}') from exc
 
 def tga(out,timeout):
     items=[]
     for name,url in FEEDS.items():
+        started=time.monotonic()
+        print(f'Fetching {name} (timeout {timeout}s)',flush=True)
         try:
             data=get_tga(url,timeout);count=validate_xml(data);save(out/name,data)
             items.append({'file':name,'url':url,'records':count,'ok':True})
         except Exception as e:items.append({'file':name,'url':url,'error':str(e),'ok':False})
+        items[-1]['elapsed_seconds']=round(time.monotonic()-started,1)
         time.sleep(2.5)
     return items,all(x['ok'] for x in items)
 
@@ -63,7 +74,7 @@ def tga(out,timeout):
 if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('--output',type=Path,required=True)
-    p.add_argument('--timeout',type=int,default=45)
+    p.add_argument('--timeout',type=int,default=90)
     a=p.parse_args()
     if not 1<=a.timeout<=120:p.error('Invalid timeout')
     if a.output.exists():p.error('Use a fresh output directory')
