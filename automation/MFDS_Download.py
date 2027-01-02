@@ -4,7 +4,7 @@ import argparse, datetime, hashlib, json, re, time, shutil
 from pathlib import Path
 from urllib.parse import urlsplit, urlencode
 from urllib.request import Request, build_opener, HTTPRedirectHandler
-from urllib.error import HTTPError
+from urllib.error import HTTPError, URLError
 from urllib.robotparser import RobotFileParser
 from lxml import html
 BASE='https://www.mfds.go.kr'
@@ -40,26 +40,54 @@ class Restricted(HTTPRedirectHandler):
 def allowed(u):
  p=urlsplit(u)
  return p.scheme=='https' and p.hostname in ('www.mfds.go.kr','mfds.go.kr') and not p.username and not p.password and p.port in (443,None)
+class NetworkFailure(RuntimeError):
+ pass
 class Fetch:
- def __init__(self):self.opener=build_opener(Restricted());self.last=0;self.blocked=False;self.rules=None
- def request(self,u):
-  if self.blocked:raise ValueError('Access was denied earlier; no further request')
+ def __init__(self,timeout=90):
+  self.opener=build_opener(Restricted());self.last=0;self.blocked=False;self.rules=None;self.timeout=timeout
+  self.unavailable=False;self.consecutive_failures=0
+ def request_once(self,u):
   if not allowed(u):raise ValueError('Disallowed URL')
-  time.sleep(max(0,2-(time.monotonic()-self.last)));self.last=time.monotonic()
+  time.sleep(max(0,2.5-(time.monotonic()-self.last)));self.last=time.monotonic()
+  print(f"Fetching {u} (timeout {self.timeout}s)",flush=True)
   try:
-   with self.opener.open(Request(u,headers={'User-Agent':UA,'Accept':'text/html,text/plain,*/*'}),timeout=30) as resp:
-    data=resp.read(15_000_001)
-    if len(data)>15_000_000:raise ValueError('Response exceeds 15 MB')
-    return data,resp.geturl(),resp.headers.get_content_type()
+   resp=self.opener.open(Request(u,headers={'User-Agent':UA,'Accept':'text/html,application/xhtml+xml,text/plain,*/*'}),timeout=self.timeout)
   except HTTPError as e:
    if e.code in (401,403,412,429,451,503):self.blocked=True
-   raise ValueError(f'HTTP {e.code}') from None
+   raise ValueError(f'HTTP {e.code}: {u}') from None
+  except (OSError,URLError) as e:
+   raise NetworkFailure(f'Connection/response headers: {u}: {type(e).__name__}: {e}') from e
+  with resp:
+   if not allowed(resp.geturl()):raise ValueError('Unexpected response host')
+   try:data=resp.read(15_000_001)
+   except (OSError,URLError) as e:
+    raise NetworkFailure(f'Response body read: {u}: {type(e).__name__}: {e}') from e
+   if len(data)>15_000_000:raise ValueError('Response exceeds 15 MB')
+   return data,resp.geturl(),resp.headers.get_content_type()
+ def request(self,u):
+  if self.blocked:raise ValueError('Access was denied earlier; no further request')
+  if self.unavailable:raise ValueError('Network unavailable after repeated failures; no further request')
+  for attempt in range(2):
+   try:
+    raw=self.request_once(u);self.consecutive_failures=0;return raw
+   except NetworkFailure as e:
+    print(f'Attempt {attempt+1}/2 failed: {e}',flush=True)
+    if attempt==0:
+     time.sleep(5)
+    else:
+     self.consecutive_failures+=1
+     if self.consecutive_failures>=2 or urlsplit(u).path=='/robots.txt':self.unavailable=True
+     raise
  def get(self,u):
   if self.rules is None:
    r=RobotFileParser()
-   try:r.parse(self.request(BASE+'/robots.txt')[0].decode('utf-8','replace').splitlines())
+   try:
+    raw,final,mime=self.request(BASE+'/robots.txt')
+    if urlsplit(final).path!='/robots.txt' or mime not in ('text/plain','application/octet-stream'):
+     self.unavailable=True;raise ValueError('Unexpected robots.txt response; cannot confirm crawl permission')
+    r.parse(raw.decode('utf-8','replace').splitlines())
    except ValueError as e:
-    if str(e) not in ('HTTP 404','HTTP 410'):raise
+    if not str(e).startswith(('HTTP 404:','HTTP 410:')):raise
     r.allow_all=True
    self.rules=r
   if not self.rules.can_fetch(UA,u):raise ValueError('robots.txt disallows this page')
@@ -157,14 +185,16 @@ def main():
  p.add_argument('--output',type=Path,default=Path('MFDS_HTML'))
  p.add_argument('--install-from',type=Path,help='Install validated snapshots and manifest into repository output folder')
  p.add_argument('--max-pages',type=int,default=5)
+ p.add_argument('--timeout',type=int,default=90,help='Connection/read timeout in seconds (default 90)')
  p.add_argument('--language',choices=['all','en','ko'],default='all')
  a=p.parse_args()
  if a.install_from:
   install_capture(a.install_from,a.output)
   return 0
+ if not 1<=a.timeout<=120:p.error('timeout must be between 1 and 120 seconds')
  if not 1<=a.max_pages<=200:p.error('max-pages must be between 1 and 200')
  if a.output.exists() and any(a.output.iterdir()):p.error('Output must be empty; use a fresh directory')
- report=capture(a.output,a.max_pages,a.language,Fetch())
+ report=capture(a.output,a.max_pages,a.language,Fetch(a.timeout))
  print(f"Saved {report['saved']} HTML files. Complete: {report['complete']}")
  return 0 if report['saved'] else 2
 if __name__=='__main__':raise SystemExit(main())
