@@ -12,6 +12,9 @@ on:
         type: boolean
         required: true
         default: false
+  push:
+    branches: [main]
+    paths: ['references/moh-my/**']
   schedule:
     - cron: '15 23 * * *'
       timezone: Europe/Zurich
@@ -36,12 +39,12 @@ jobs:
       - run: python -m pip install 'beautifulsoup4>=4.13,<5'
       - name: Extract and validate MOH-MY catalogue metadata
         env:
-          USE_REFERENCE: ${{ inputs.use_reference }}
+          USE_REFERENCE: ${{ github.event_name == 'push' || inputs.use_reference }}
         shell: bash
         run: |
           set -euo pipefail
           args=()
-          if [[ "$USE_REFERENCE" == true ]]; then args+=(--reference-dir references/moh-my); fi
+          if [[ "$USE_REFERENCE" == true || ( "${{ github.event_name }}" == schedule && -f references/moh-my/pharmacy-0.html ) ]]; then args+=(--reference-dir references/moh-my); fi
           python automation/MOH-MY.py --db public.sqlite3 --output "$RUNNER_TEMP/moh-my" "${args[@]}"
       - uses: actions/upload-artifact@v6
         if: always()
@@ -51,7 +54,7 @@ jobs:
           retention-days: 7
           if-no-files-found: warn
       - name: Publish validated incremental update
-        if: inputs.publish == true || (github.event_name == 'schedule' && vars.MALAYSIA_AUTO_PUBLISH == 'true')
+        if: inputs.publish == true || (github.event_name != 'workflow_dispatch' && vars.MALAYSIA_AUTO_PUBLISH == 'true')
         env:
           UPDATE_TOKEN: ${{ secrets.FDA_UPDATE_TOKEN }}
         shell: bash
@@ -67,7 +70,7 @@ jobs:
           for attempt in 1 2 3 4; do
             git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" fetch --no-tags origin refs/heads/main
             git checkout --detach FETCH_HEAD
-            git diff --quiet "$base" HEAD -- automation/MOH-MY.py || { echo 'Adapter changed; rerun'; exit 1; }
+            git diff --quiet "$base" HEAD -- automation/MOH-MY.py references/moh-my .github/workflows/moh-my-catalogue.yml || { echo 'Adapter changed; rerun'; exit 1; }
             out="$RUNNER_TEMP/moh-my-publish-$attempt"
             python automation/MOH-MY.py --db public.sqlite3 --output "$out" --replay "$RUNNER_TEMP/moh-my/records.json" --expected-source-hash "$source_hash"
             changed=$(python -c 'import json,sys; print(json.load(open(sys.argv[1]))["changed"])' "$out/update-report.json")
