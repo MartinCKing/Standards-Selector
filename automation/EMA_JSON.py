@@ -131,6 +131,9 @@ BASE='https://www.ema.europa.eu'
 ROOTS={
  'scientific-guideline-pages':BASE+'/en/documents/report/scientific-guidelines-output-json-report_en.json',
  'english-guidance-documents':BASE+'/en/documents/report/documents-output-json-report_en.json',
+ 'general-regulatory-guidance':BASE+'/en/documents/report/general-json-report_en.json',
+ 'ema-news':BASE+'/en/documents/report/news-json-report_en.json',
+ 'safety-communications-dhpc':BASE+'/en/documents/report/dhpc-output-json-report_en.json',
 }
 DOC_PATHS={'scientific-guideline','regulatory-procedural-guideline'}
 # Additional document categories are included only when their title/type indicates regulatory guidance.
@@ -175,8 +178,27 @@ def selected_document(item):
     if clean(item.get('medicine_name')) or clean(item.get('ema_product_number')):return False
     return bool(GUIDANCE_WORDS.search(clean(item.get('name'))+' '+clean(item.get('type'))))
 
-def parse_ema(raw,slug,minimum=100):
+# Minimum expected size is a basic schema/completeness guard, not a historical date filter.
+MINIMUM={'scientific-guideline-pages':100,'english-guidance-documents':100,
+         'general-regulatory-guidance':100,'ema-news':100,'safety-communications-dhpc':50}
+REGULATORY_PATHS=('/en/human-regulatory-overview','/en/veterinary-regulatory-overview',
+                  '/en/herbal-regulatory-overview','/en/regulatory-and-procedural-guidelines',
+                  '/en/inspections','/en/about-us/fees-payable-european-medicines-agency',
+                  '/en/about-us/what-we-do/crisis-preparedness-management')
+def is_general_regulatory(title,link):
+    path=urlsplit(link).path.rstrip('/')
+    if any(path==x or path.startswith(x+'/') for x in REGULATORY_PATHS):return True
+    if path.startswith(('/en/about-us/','/en/partners-networks/','/en/news-events/','/en/news/')):return False
+    return bool(GUIDANCE_WORDS.search(title))
+def feed_link(item,key):
+    value=item.get(key)
+    if not isinstance(value,str) or not value.strip():raise ValueError('Missing '+key)
+    link=url(BASE,value)
+    if not link or not urlsplit(link).path.startswith('/en/'):raise ValueError('Unexpected official English URL for '+key)
+    return link
+def parse_ema(raw,slug,minimum=None):
     items,meta=report_data(raw)
+    if minimum is None:minimum=MINIMUM[slug]
     if len(items)<minimum:raise ValueError('Unexpectedly small source catalogue')
     errors=[];bad=0;filtered=0;duplicates=0;records={};counts={};existing_outside_scope=0
     for i,item in enumerate(items):
@@ -188,7 +210,23 @@ def parse_ema(raw,slug,minimum=100):
                 kind='Scientific guideline (web page)'
                 if not link or not urlsplit(link).path.startswith('/en/scientific-guidelines/'):
                     raise ValueError('Unexpected scientific guideline URL')
-            else:
+            elif slug=='general-regulatory-guidance':
+                title=clean(item.get('title'));link=feed_link(item,'general_url')
+                if not is_general_regulatory(title,link):
+                    if keyurl(link) not in EXISTING_URLS:
+                        filtered+=1;continue
+                    existing_outside_scope+=1
+                kind='Regulatory guidance and information (web page)'
+            elif slug=='ema-news':
+                title=clean(item.get('title'));link=feed_link(item,'news_url')
+                if not urlsplit(link).path.startswith('/en/news/'):raise ValueError('Unexpected news URL')
+                kind='EMA press release' if clean(item.get('press_release')).casefold() in ('yes','true','1') else 'EMA news'
+            elif slug=='safety-communications-dhpc':
+                medicine=clean(item.get('name_of_medicine'));link=feed_link(item,'dhpc_url')
+                if not medicine or not urlsplit(link).path.startswith('/en/medicines/dhpc/'):raise ValueError('Unexpected DHPC medicine or URL')
+                title=medicine+' — '+(clean(item.get('dhpc_type')) or 'Direct healthcare professional communication')
+                kind='Safety communication (DHPC)'
+            elif slug=='english-guidance-documents':
                 in_scope=selected_document(item)
                 title=clean(item.get('name'));link=url(BASE,item.get('document_url'))
                 if not in_scope:
@@ -199,17 +237,30 @@ def parse_ema(raw,slug,minimum=100):
                 kind=clean(item.get('type')) or section.replace('-',' ').capitalize()
                 if not link or not urlsplit(link).path.startswith('/en/documents/'):
                     raise ValueError('Unexpected English document URL')
+            else:raise ValueError('Unknown source')
             if len(title)<3:raise ValueError('Missing title')
             first=as_date(item.get('first_published_date'));updated=as_date(item.get('last_updated_date'))
             if first and updated and updated<first:raise ValueError('Updated date precedes first publication')
             # Preserve the date's meaning, not an assumed effective date.
             bits=[]
-            for label,key in [('Category','category'),('Reference','reference_number'),('EMA source status','status'),('Consultation date','consultation_date')]:
+            for label,key in [('Category','category'),('Categories','categories'),('Topics','topics'),('Reference','reference_number'),('EMA source status','status'),('Consultation date','consultation_date')]:
                 if clean(item.get(key)):bits.append(label+': '+clean(item[key]))
+            if slug=='ema-news':
+                if clean(item.get('press_release')):bits.append('Press release: '+clean(item['press_release']))
+                if clean(item.get('related_medicine_referral')):bits.append('Related medicine/referral: '+clean(item['related_medicine_referral']))
+            if slug=='safety-communications-dhpc':
+                for label,key in [('Procedure number','procedure_number'),('Type','dhpc_type'),('Regulatory outcome','regulatory_outcome'),('Active substances','active_substances')]:
+                    if clean(item.get(key)):bits.append(label+': '+clean(item[key]))
+                dissemination=as_date(item.get('dissemination_date'))
+                if dissemination:bits.append('Dissemination date: '+dissemination)
             if first:bits.append('First published: '+first)
             if updated:bits.append('Last updated: '+updated)
             r=row(title,link,'en',kind,updated or first,note='; '.join(bits))
-            r['role']='Last updated date' if updated else 'First published date'
+            # News and safety communications are not regulations or legal guidance.
+            if slug=='ema-news':r['status']='EMA news or press release; not a regulatory instrument'
+            elif slug=='safety-communications-dhpc':r['status']='Historical or current EMA safety communication; consult source for applicability'
+            elif slug=='general-regulatory-guidance':r['status']='EMA regulatory information page; current legal status not independently verified'
+            r['role']='Last updated date' if updated else 'First published date' 
             r.update(first_published_date=first,last_updated_date=updated)
             if ';' in r['key']:raise ValueError('Unsupported URL identity delimiter')
             if r['key'] in records:
@@ -219,14 +270,16 @@ def parse_ema(raw,slug,minimum=100):
         except (ValueError,TypeError,AttributeError,IndexError) as e:
             bad+=1
             if len(errors)<10:errors.append({'record_index':i,'error':str(e)})
-    if not records:raise ValueError('No recognised EMA guidance records')
-    if len(records)<minimum:raise ValueError('Unexpectedly small eligible guidance catalogue')
+    if not records:raise ValueError('No recognised EMA source records')
+    if len(records)<minimum:raise ValueError('Unexpectedly small eligible source catalogue')
     report=source_report(ROOTS[slug],records,errors,filtered=filtered)
     report.update(total_listed=len(items),feed_timestamp=meta.get('timestamp'),invalid_occurrences=bad,duplicate_occurrences=duplicates,document_types=counts,
                   dated_candidates=sum(bool(r['date']) for r in records.values()),
                   undated_candidates=sum(not r['date'] for r in records.values()),
                   first_published_available=sum(bool(r['first_published_date']) for r in records.values()),
                   last_updated_available=sum(bool(r['last_updated_date']) for r in records.values()),
+                  latest_first_published=max((r['first_published_date'] for r in records.values()),default=''),
+                  latest_last_updated=max((r['last_updated_date'] for r in records.values()),default=''),
                   existing_outside_scope=existing_outside_scope)
     return list(records.values()),report
 
