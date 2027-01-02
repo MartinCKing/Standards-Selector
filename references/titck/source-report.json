@@ -1,0 +1,210 @@
+{
+  "legislation": {
+    "root": "https://www.titck.gov.tr/mevzuat",
+    "pages_attempted": 1,
+    "candidate_records": 0,
+    "filtered_occurrences": 0,
+    "remaining_catalogue_links": 0,
+    "errors": [
+      {
+        "url": "https://www.titck.gov.tr/mevzuat",
+        "error": "Cannot verify robots.txt: robots.txt HTTP 500"
+      },
+      {
+        "error": "No candidate regulatory records"
+      }
+    ]
+  },
+  "guidelines": {
+    "root": "https://www.titck.gov.tr/mevzuat/liste/k%C4%B1lavuz",
+    "pages_attempted": 1,
+    "candidate_records": 0,
+    "filtered_occurrences": 0,
+    "remaining_catalogue_links": 0,
+    "errors": [
+      {
+        "url": "https://www.titck.gov.tr/mevzuat/liste/k%C4%B1lavuz",
+        "error": "Cannot verify robots.txt: robots.txt HTTP 500"
+      },
+      {
+        "error": "No candidate regulatory records"
+      }
+    ]
+  },
+  "regulations": {
+    "root": "https://www.titck.gov.tr/mevzuat/liste/y%C3%B6netmelik",
+    "pages_attempted": 1,
+    "candidate_records": 0,
+    "filtered_occurrences": 0,
+    "remaining_catalogue_links": 0,
+    "errors": [
+      {
+        "url": "https://www.titck.gov.tr/mevzuat/liste/y%C3%B6netmelik",
+        "error": "Cannot verify robots.txt: robots.txt HTTP 500"
+      },
+      {
+        "error": "No candidate regulatory records"
+      }
+    ]
+  },
+  "circulars": {
+    "root": "https://www.titck.gov.tr/mevzuat/liste/genelge",
+    "pages_attempted": 1,
+    "candidate_records": 0,
+    "filtered_occurrences": 0,
+    "remaining_catalogue_links": 0,
+    "errors": [
+      {
+        "url": "https://www.titck.gov.tr/mevzuat/liste/genelge",
+        "error": "Cannot verify robots.txt: robots.txt HTTP 500"
+      },
+      {
+        "error": "No candidate regulatory records"
+      }
+    ]
+  },
+  "laws": {
+    "root": "https://www.titck.gov.tr/mevzuat/liste/kanun",
+    "pages_attempted": 1,
+    "candidate_records": 0,
+    "filtered_occurrences": 0,
+    "remaining_catalogue_links": 0,
+    "errors": [
+      {
+        "url": "https://www.titck.gov.tr/mevzuat/liste/kanun",
+        "error": "Cannot verify robots.txt: robots.txt HTTP 500"
+      },
+      {
+        "error": "No candidate regulatory records"
+      }
+    ]
+  },
+  "communiques": {
+    "root": "https://www.titck.gov.tr/mevzuat/liste/tebli%C4%9F",
+    "pages_attempted": 1,
+    "candidate_records": 0,
+    "filtered_occurrences": 0,
+    "remaining_catalogue_links": 0,
+    "errors": [
+      {
+        "url": "https://www.titck.gov.tr/mevzuat/liste/tebli%C4%9F",
+        "error": "Cannot verify robots.txt: robots.txt HTTP 500"
+      },
+      {
+        "error": "No candidate regulatory records"
+      }
+    ]
+  },
+  "procedures": {
+    "root": "https://www.titck.gov.tr/mevzuat/liste/usulveesaslar",
+    "pages_attempted": 1,
+    "candidate_records": 0,
+    "filtered_occurrences": 0,
+    "remaining_catalogue_links": 0,
+    "errors": [
+      {
+        "url": "https://www.titck.gov.tr/mevzuat/liste/usulveesaslar",
+        "error": "Cannot verify robots.txt: robots.txt HTTP 500"
+      },
+      {
+        "error": "No candidate regulatory records"
+      }
+    ]
+  },
+  "drug-licensing": {
+    "root": "https://www.titck.gov.tr/faaliyetalanlari/ilac/ilac-ruhsatlandirma",
+    "pages_attempted": 1,
+    "candidate_records": 0,
+    "filtered_occurrences": 0,
+    "remaining_catalogue_links": 0,
+    "errors": [
+      {
+        "url": "https://www.titck.gov.tr/faaliyetalanlari/ilac/ilac-ruhsatlandirma",
+        "error": "Cannot verify robots.txt: robots.txt HTTP 500"
+      },
+      {
+        "error": "No candidate regulatory records"
+      }
+    ]
+  },
+  "drug-clinical-trials": {
+    "root": "https://www.titck.gov.tr/faaliyetalanlari/ilac/klinik-arastirmalar",
+    "pages_attempted": 1,
+    "candidate_records": 0,
+    "filtered_occurrences": 0,
+    "remaining_catalogue_links": 0,
+    "errors": [
+      {
+        "url": "https://www.titck.gov.tr/faaliyetalanlari/ilac/klinik-arastirmalar",
+        "error": "Cannot verify robots.txt: robots.txt HTTP 500"
+      },
+      {
+        "error": "No candidate regulatory records"
+      }
+    ]
+  },
+  "pharmacovigilance": {
+    "root": "https://www.titck.gov.tr/faaliyetalanlari/ilac/farmakovijilans",
+    "pages_attempted": 1,
+    "candidate_records": 0,
+    "filtered_occurrences": 0,
+    "remaining_catalogue_links": 0,
+    "errors": [
+      {
+        "url": "https://www.titck.gov.tr/faaliyetalanlari/ilac/farmakovijilans",
+        "error": "Cannot verify robots.txt: robots.txt HTTP 500"
+      },
+      {
+        "error": "No candidate regulatory records"
+      }
+    ]
+  },
+  "device-legislation": {
+    "root": "https://www.titck.gov.tr/faaliyetalanlari/tibbicihaz/tibbi-cihaz-mevzuati",
+    "pages_attempted": 1,
+    "candidate_records": 0,
+    "filtered_occurrences": 0,
+    "remaining_catalogue_links": 0,
+    "errors": [
+      {
+        "url": "https://www.titck.gov.tr/faaliyetalanlari/tibbicihaz/tibbi-cihaz-mevzuati",
+        "error": "Cannot verify robots.txt: robots.txt HTTP 500"
+      },
+      {
+        "error": "No candidate regulatory records"
+      }
+    ]
+  },
+  "device-clinical-trials": {
+    "root": "https://www.titck.gov.tr/faaliyetalanlari/tibbicihaz/tibbi-cihazda-klinik-arastirmalar",
+    "pages_attempted": 1,
+    "candidate_records": 0,
+    "filtered_occurrences": 0,
+    "remaining_catalogue_links": 0,
+    "errors": [
+      {
+        "url": "https://www.titck.gov.tr/faaliyetalanlari/tibbicihaz/tibbi-cihazda-klinik-arastirmalar",
+        "error": "Cannot verify robots.txt: robots.txt HTTP 500"
+      },
+      {
+        "error": "No candidate regulatory records"
+      }
+    ]
+  },
+  "cosmetics-legislation": {
+    "root": "https://www.titck.gov.tr/faaliyetalanlari/kozmetik/kozmetik-mevzuati",
+    "pages_attempted": 1,
+    "candidate_records": 0,
+    "filtered_occurrences": 0,
+    "remaining_catalogue_links": 0,
+    "errors": [
+      {
+        "url": "https://www.titck.gov.tr/faaliyetalanlari/kozmetik/kozmetik-mevzuati",
+        "error": "Cannot verify robots.txt: robots.txt HTTP 500"
+      },
+      {
+        "error": "No candidate regulatory records"
+      }
+    ]
+  }
+}
