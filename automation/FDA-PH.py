@@ -126,28 +126,128 @@ def extract(max_pages,f,out):
 NAME='FDA-PH'
 HOSTS={'www.fda.gov.ph','fda.gov.ph','elibrary.fda.gov.ph'}
 LANGUAGES={'en'}
-ROOTS={'administrative-orders':'https://www.fda.gov.ph/category/administrative-order/','circulars':'https://www.fda.gov.ph/category/fda-circular/'}
-def philippines(raw,base):
-    d=tree(raw);out=[];nexts=set();p0=urlsplit(base)
-    prefix=re.sub(r'/page/\d+/?$','/',p0.path)
-    for a in d.xpath('//a[@href]'):
-        u=url(base,a.get('href'));title=clean(a.text_content())
-        if not u:continue
-        p=urlsplit(u)
-        if p.hostname in {'www.fda.gov.ph','fda.gov.ph'} and re.fullmatch(re.escape(prefix)+r'page/\d+/?',p.path):
-            nexts.add(u)
-        if not a.xpath('ancestor::h1|ancestor::h2|ancestor::h3|ancestor::h4'):continue
-        if not re.search(r'^(?:FDA\s+)?(?:Administrative Order|FDA Circular|Circular|Department Circular)\b',title,re.I):continue
-        if not re.search(r'\b20\d{2}\s*[-–]\s*\d+',title):continue
-        if re.search(r'\b(?:draft|public consultation|personnel order)\b',title,re.I):continue
-        if p.path.startswith('/category/') or p.path=='/':continue
-        # Include cross-sector orders; filter clearly food-only items.
-        if re.search(r'\b(food|infant formula|codex|beverage)\b',title,re.I) and not re.search(r'\b(drug|drugs|medical device|medical devices|cosmetic|cosmetics|pharmaceutical|health product)\b',title,re.I):continue
-        out.append(row(title,u,'en','Administrative order' if 'administrative order' in title.lower() else 'Circular',nearby_date(a)))
-    return out,nexts
+ROOT='https://elibrary.fda.gov.ph/issuances'
+TYPES={'administrative-orders':'Administrative Order','circulars':'FDA Circular',
+       'joint-administrative-orders':'Joint Administrative Order',
+       'implementing-rules':'Implementing Rules and Regulation',
+       'republic-acts':'Republic Act'}
+SUMMARY=re.compile(r'Showing\s+([\d,]+)\s*[–—-]\s*([\d,]+)\s+of\s+([\d,]+)\s+documents',re.I)
+
+def page_rows(raw,kind):
+    d=tree(raw);out=[];filtered=0;seen=set()
+    trs=d.xpath('//table[@data-testid="issuances-table"]/tbody/tr')
+    for tr in trs:
+        cells=tr.xpath('./td')
+        if len(cells)!=5:raise ValueError('Unexpected issuance table row layout')
+        ident,title,typ,day,status=[clean(c.text_content()) for c in cells]
+        links=cells[0].xpath('./a/@href')
+        if not ident or not title or typ!=kind or len(links)!=1:raise ValueError('Unexpected issuance type or missing link')
+        link=url(ROOT,links[0]);p=urlsplit(link)
+        if p.hostname!='elibrary.fda.gov.ph' or not p.path.startswith('/document/') or unquote(p.path.removeprefix('/document/'))!=ident:
+            raise ValueError('Invalid official issuance detail link')
+        if link in seen:raise ValueError('Duplicate issuance URL on catalogue page')
+        seen.add(link)
+        try:iso=dt.datetime.strptime(day,'%d %B %Y').date().isoformat()
+        except ValueError:iso=date(day)
+        if re.search(r'\b(?:draft|public consultation|personnel order)\b',title,re.I) or (
+            re.search(r'\b(food|infant formula|codex|beverage)\b',title,re.I)
+            and not re.search(r'\b(drug|drugs|medical device|medical devices|cosmetic|cosmetics|pharmaceutical|health product)\b',title,re.I)):
+            filtered+=1;continue
+        record=row(f'{ident} — {title}',link,'en',kind,iso,note='eLibrary issuance '+ident+'. Catalogue status: '+status)
+        record['role']='Date issued';out.append(record)
+    return out,filtered,len(trs)
+
+def robot_rules(f):
+    robots=RobotFileParser()
+    try:robots.parse(f.request('https://elibrary.fda.gov.ph/robots.txt').decode('utf-8','replace').splitlines())
+    except ValueError as e:
+        if str(e) not in ('HTTP 404','HTTP 410'):raise
+        robots.allow_all=True
+    if not robots.can_fetch(UA,ROOT):raise ValueError('robots.txt disallows catalogue access')
+    return robots
+
+def browser_state(page,kind,size,start,blocked):
+    deadline=time.monotonic()+35
+    while time.monotonic()<deadline:
+        if blocked:raise ValueError(blocked[0])
+        state=page.evaluate("""() => ({
+            text: document.body?.innerText || '',
+            rows: Array.from(document.querySelectorAll('table[data-testid="issuances-table"] tbody tr')).map(row => Array.from(row.cells).map(c => c.innerText.trim())),
+            html: document.querySelector('table[data-testid="issuances-table"]')?.outerHTML || ''
+        })""")
+        if re.search(r'access denied|verify you are human|just a moment|captcha|request blocked',state['text'][:1500],re.I):
+            raise ValueError('Access denied or verification page; stopping')
+        m=SUMMARY.search(state['text'])
+        if m and 'Loading…' not in state['text']:
+            a,b,total=map(lambda s:int(s.replace(',','')),m.groups())
+            if (a,b,total)==(0,0,0) and 'No documents found' in state['text']:return state,0,0
+            if a==start and b==min(start+size-1,total) and len(state['rows'])==b-a+1 and all(len(r)==5 and r[2]==kind for r in state['rows']):
+                return state,total,b
+        time.sleep(.35)
+    raise ValueError('Timed out waiting for verified catalogue results')
+
 def collect(f,max_pages):
-    for slug,root in ROOTS.items():
-        r,p=paged(f,root,max_pages,philippines);p['scope_limited']=True;yield slug,r,p
+    from playwright.sync_api import sync_playwright
+    try:robots=robot_rules(f)
+    except Exception as e:
+        for slug in TYPES:yield slug,[],source_report(ROOT,[],[{'error':str(e)}],attempts=0)
+        return
+    with sync_playwright() as p:
+        browser=p.chromium.launch(headless=True)
+        blocked=[]
+        context=browser.new_context(user_agent=UA,accept_downloads=False)
+        def route_check(r):
+            req=r.request;u=req.url
+            if urlsplit(u).hostname=='elibrary.fda.gov.ph' and req.resource_type in ('document','xhr','fetch') and not robots.can_fetch(UA,u):
+                blocked.append('robots.txt disallows catalogue request');r.abort()
+            else:r.continue_()
+        context.route('**/*',route_check)
+        def on_response(response):
+            if urlsplit(response.url).hostname=='elibrary.fda.gov.ph' and response.request.resource_type in ('document','xhr','fetch') and response.status in (401,403,412,429,451,503):
+                blocked.append(f'HTTP {response.status}; stopping eLibrary requests')
+        context.on('response',on_response)
+        try:
+            for slug,kind in TYPES.items():
+                rows={};errors=[];attempts=0;remaining=0;filtered=0;total=None;scanned=0
+                if blocked:
+                    yield slug,[],source_report(ROOT,[],[{'error':blocked[0]}],attempts=0);continue
+                page=context.new_page()
+                try:
+                    resp=page.goto(ROOT,wait_until='domcontentloaded',timeout=45000)
+                    if blocked:raise ValueError(blocked[0])
+                    if not resp or not resp.ok or page.url.rstrip('/')!=ROOT:raise ValueError('Catalogue navigation failed or redirected')
+                    boxes=page.get_by_role('combobox')
+                    boxes.nth(0).select_option(label=kind,timeout=30000)
+                    attempts=1
+                    state,total,last=browser_state(page,kind,10,1,blocked)
+                    if total==0:raise ValueError('Catalogue returned zero documents for this type; coverage unverified')
+                    # Change to the site's offered 50 per page; this is a normal public UI action.
+                    time.sleep(2);boxes.nth(1).select_option('50',timeout=15000)
+                    state,total,last=browser_state(page,kind,50,1,blocked)
+                    start=1
+                    while True:
+                        if blocked:raise ValueError(blocked[0])
+                        rr,ff,nn=page_rows(state['html'],kind)
+                        if nn!=last-start+1:raise ValueError('Unexpected page row count')
+                        for r in rr:
+                            if r['key'] in rows:raise ValueError('Repeated document across pages; stopping')
+                            rows[r['key']]=r
+                        scanned+=nn;filtered+=ff
+                        remaining=(total-last+49)//50
+                        if last==total or attempts>=max_pages:break
+                        next_button=page.get_by_role('button',name='Next',exact=True)
+                        if not next_button.is_enabled():raise ValueError('Pagination incomplete')
+                        time.sleep(2);next_button.click(timeout=15000);attempts+=1;start=last+1
+                        state,newtotal,last=browser_state(page,kind,50,start,blocked)
+                        if newtotal!=total:raise ValueError('Catalogue count changed during run')
+                except Exception as e:
+                    errors.append({'error':str(e)[:500]})
+                    if 'Access denied' in str(e):blocked.append(str(e))
+                finally:page.close()
+                report=source_report(ROOT,rows,errors,remaining,attempts,filtered)
+                report.update(document_type=kind,catalogue_count=total,scanned_occurrences=scanned,scope_limited=True)
+                yield slug,list(rows.values()),report
+        finally:context.close();browser.close()
 
 def validate(rows,skip):
     if not rows:raise ValueError('No records; original database unchanged')
