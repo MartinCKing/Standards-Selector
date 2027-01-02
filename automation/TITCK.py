@@ -18,6 +18,7 @@ ROOTS.update({
     'laws':'https://www.titck.gov.tr/mevzuat/liste/kanun',
     'communiques':'https://www.titck.gov.tr/mevzuat/liste/tebli%C4%9F',
     'procedures':'https://www.titck.gov.tr/mevzuat/liste/usulveesaslar',
+    'directives':'https://www.titck.gov.tr/mevzuat/liste/y%C3%B6nerge',
     'drug-licensing':'https://www.titck.gov.tr/faaliyetalanlari/ilac/ilac-ruhsatlandirma',
     'drug-clinical-trials':'https://www.titck.gov.tr/faaliyetalanlari/ilac/klinik-arastirmalar',
     'pharmacovigilance':'https://www.titck.gov.tr/faaliyetalanlari/ilac/farmakovijilans',
@@ -103,7 +104,7 @@ def doc_type(t):
 
 def excluded(t):
     t=fold_tr(t)
-    return bool(re.search(r'taslak|mülga|\bdraft\b|\bwithdrawn\b|\bsuperseded\b|başvuru formu|bildirim formu|\bapplication form\b|\bnotification form\b|\bchecklist\b|kontrol listesi|sıkça sorulan',t))
+    return bool(re.search(r'tasla[ğk]|mülga|\bdraft\b|\bwithdrawn\b|\bsuperseded\b|başvuru formu|bildirim formu|\bapplication form\b|\bnotification form\b|\bchecklist\b|kontrol listesi|sıkça sorulan',t))
 
 def language_for(label):
     return 'en' if re.search(r'\b(regulation|guideline|guidance|law|requirements|marketing authori[sz]ation|medicinal products|medical devices|clinical trials|procedures|circular|communiqué)\b',label,re.I) and not (re.search(r'[çğıöşüİÇĞÖŞÜ]',label) or re.search(r'\b(ve|dair|ilişkin|hakkında)\b',label,re.I)) else 'tr'
@@ -137,9 +138,12 @@ def parse_page(raw,base,slug,root):
                 try:d=dt.date(int(m[3]),int(m[2]),int(m[1])).isoformat();label=label[:m.start()]+label[m.end():]
                 except ValueError:pass
             label=clean(re.sub(r'Mevzuatı\s+İncele|Detaylı\s+İncele','',label,flags=re.I))
-            if slug!='legislation':label=clean(re.sub(r'^(Kılavuz|Yönetmelik|Genelge|Kanun|Tebliğ|Usul ve Esaslar)\s+','',label,flags=re.I))
+            if slug!='legislation':label=clean(re.sub(r'^(Kılavuz|Yönetmelik|Genelge|Kanun|Tebliğ|Usul ve Esaslar|Yönerge)\s+','',label,flags=re.I))
+            headings=a.xpath('.//h2|.//h3|.//h4|.//h5')
+            if len(headings)==1:
+                label=clean(headings[0].text_content())
             if excluded(label):skipped+=1;continue
-            kind={'guidelines':'Guidance','regulations':'Regulation','circulars':'Circular','laws':'Law','communiques':'Communiqué','procedures':'Regulatory procedure'}.get(slug,doc_type(label) or 'Legislation')
+            kind={'guidelines':'Guidance','regulations':'Regulation','circulars':'Circular','laws':'Law','communiques':'Communiqué','procedures':'Regulatory procedure','directives':'Regulatory procedure'}.get(slug,doc_type(label) or 'Legislation')
         if len(label)<8:continue
         key=keyurl(u)
         r=dict(key=key,title=label,link=u,date=d,kind=kind,role='Catalogue listed date',status='listed (legal status not verified)',language=language_for(label),catalogue=slug)
@@ -174,6 +178,9 @@ class ReferenceFetch:
         markers=doc.xpath('//meta[@name="titck-source-url"]/@content')
         saved=re.search(rb'saved from url=\(\d+\)([^\s]+)',raw,re.I)
         marker=markers[0] if len(markers)==1 else saved.group(1).decode('utf-8','replace') if not markers and saved else ''
+        if not marker and not markers and not saved:
+            og=doc.xpath('//meta[@property="og:url"]/@content')
+            if len(og)==1:marker=og[0]
         if not marker or catalogue_identity(marker)!=catalogue_identity(url):
             raise ValueError('Missing or mismatched saved source URL: '+path.name)
         return raw,url
@@ -301,7 +308,9 @@ def main():
     p.add_argument('--expected-source-hash',default='')
     a=p.parse_args()
     if not 1<=a.max_pages<=20:p.error('max-pages must be 1–20')
-    out=a.output;out.mkdir(parents=True,exist_ok=True);report={'eligible':False,'changed':0,'authority':NAME}
+    out=a.output
+    if (out/'public.sqlite3').resolve()==a.db.resolve():p.error('output must not contain the source database')
+    out.mkdir(parents=True,exist_ok=True);report={'eligible':False,'changed':0,'authority':NAME}
     try:
         if a.replay:
             data=json.loads(a.replay.read_text(encoding='utf-8'))
