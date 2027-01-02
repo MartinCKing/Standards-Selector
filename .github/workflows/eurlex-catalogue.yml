@@ -1,0 +1,171 @@
+name: EUR-Lex catalogue update
+on:
+  workflow_dispatch:
+    inputs:
+      since:
+        description: 'Document date backfill start (YYYY-MM-DD)'
+        type: string
+        default: '2020-01-01'
+      until:
+        description: 'Optional exclusive end date (YYYY-MM-DD); blank means no upper limit'
+        type: string
+        default: ''
+      publish:
+        description: 'Approve and publish validated catalogue and search index'
+        type: boolean
+        default: false
+  schedule:
+    - cron: '47 3 * * *'
+
+permissions:
+  contents: read
+concurrency:
+  group: standards-selector-fda-update
+  queue: max
+
+jobs:
+  extract:
+    if: github.repository == 'MartinCKing/Standards-Selector' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 110
+    outputs:
+      eligible: ${{ steps.prepare.outputs.eligible }}
+      changed: ${{ steps.prepare.outputs.changed }}
+      approved: ${{ steps.prepare.outputs.approved }}
+      base_sha: ${{ steps.prepare.outputs.base_sha }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Download and validate EU legislation
+        id: prepare
+        env:
+          SINCE: ${{ inputs.since }}
+          UNTIL: ${{ inputs.until }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          set -euo pipefail
+          echo "base_sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          if [ "$EVENT" = "schedule" ]; then
+            SINCE=$(date -u -d '180 days ago' +%F)
+            if [ "$(date -u +%u)" = "7" ]; then SINCE="2020-01-01"; fi
+            UNTIL=""
+          fi
+          args=()
+          if [ -n "$UNTIL" ]; then args+=(--until "$UNTIL"); fi
+          set +e
+          python automation/EURLEX.py --db public.sqlite3 --output "$RUNNER_TEMP/eurlex" --since "$SINCE" --timeout 90 "${args[@]}"
+          rc=$?
+          set -e
+          export EXTRACT_RC="$rc"
+          python - <<'PY'
+          import json,os
+          from pathlib import Path
+          out=Path(os.environ["RUNNER_TEMP"])/"eurlex"
+          p=out/"update-report.json"
+          r=json.loads(p.read_text()) if p.exists() else {"eligible":False,"changed":0,"error":"No extraction report"}
+          eligible=r["eligible"] and os.environ["EXTRACT_RC"]=="0"
+          approved=False
+          marker=Path(".catalogue-approvals/eurlex.json")
+          if eligible and marker.exists():
+              try: approved=json.loads(marker.read_text())==json.loads((out/"approval.json").read_text())
+              except (ValueError,OSError): pass
+          with open(os.environ["GITHUB_OUTPUT"],"a") as f:
+              for key,val in {"eligible":eligible,"changed":bool(r["changed"]),"approved":approved}.items():f.write(f"{key}={str(val).lower()}\n")
+          with open(os.environ["GITHUB_STEP_SUMMARY"],"a") as f:
+              f.write("## EUR-Lex catalogue\n\n")
+              for k in ("since","until","existing","found","with_publication_date","linked_consolidated","linked_summaries","new","updated","unchanged","removed","final_count","error"):
+                  if k in r: f.write(f"- {k}: {r[k]}\n")
+              f.write(f"- Adapter approved: {approved}\n- Eligible: {eligible}\n")
+              f.write("\n| Sector | Concepts | Pages | Original acts | Unresolved labels |\n|---|---:|---:|---:|---|\n")
+              for k,v in r.get("sectors",{}).items():
+                  f.write(f"| {k} | {len(v.get('matched',{}))} | {v.get('pages',0)} | {v.get('found',0)} | {', '.join(v.get('unresolved',[]))} |\n")
+              f.write("\nSector totals overlap. Exact preferred-label coverage only; no deletions. Consolidation/summary discovery is best effort; inspect relation_errors and relationship-review.json.\n")
+              if not eligible:f.write("\n**Publication blocked. Existing database unchanged.**\n")
+          PY
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: eurlex-catalogue-extraction
+          path: ${{ runner.temp }}/eurlex/
+          retention-days: 14
+          if-no-files-found: warn
+      - name: Reject invalid catalogue
+        if: steps.prepare.outputs.eligible != 'true'
+        run: |
+          echo "::error::EUR-Lex validation failed. See update-report.json. No database update."
+          exit 1
+  publish:
+    needs: extract
+    if: needs.extract.outputs.eligible == 'true' && ((github.event_name == 'workflow_dispatch' && inputs.publish == true) || (github.event_name == 'schedule' && needs.extract.outputs.approved == 'true' && needs.extract.outputs.changed == 'true'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check publication credential
+        env:
+          FDA_UPDATE_TOKEN: ${{ secrets.FDA_UPDATE_TOKEN }}
+        run: |
+          test -n "$FDA_UPDATE_TOKEN" || { echo "::error::Configure FDA_UPDATE_TOKEN with Contents read/write"; exit 1; }
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ needs.extract.outputs.base_sha }}
+          token: ${{ secrets.FDA_UPDATE_TOKEN }}
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v7
+        with:
+          name: eurlex-catalogue-extraction
+          path: ${{ runner.temp }}/eurlex
+      - name: Verify, reconcile and publish on unchanged main
+        env:
+          MANUAL: ${{ github.event_name == 'workflow_dispatch' && inputs.publish == true }}
+          CHANGED: ${{ needs.extract.outputs.changed }}
+        run: |
+          set -euo pipefail
+          artifact="$RUNNER_TEMP/eurlex"
+          python automation/EURLEX.py --output "$artifact" --verify-only
+          python - <<'PY'
+          import json,os,sys
+          from pathlib import Path
+          sys.path.insert(0,"automation")
+          import EURLEX as g
+          out=Path(os.environ["RUNNER_TEMP"])/"eurlex"
+          r=json.loads((out/"update-report.json").read_text())
+          approval=json.loads((out/"approval.json").read_text())
+          assert r["eligible"] is True and r["adapter_id"]==g.adapter_id()
+          assert approval=={"source":g.SOURCE,"adapter_id":g.adapter_id(),"narrower":False}
+          if os.environ["MANUAL"]!="true":
+              assert json.loads(Path(".catalogue-approvals/eurlex.json").read_text())==approval
+          # Independently replay the validated CELEX metadata against the
+          # exact checkout used for extraction; never trust a stale DB binary.
+          rows=json.loads((out/"records.json").read_text())
+          replay=Path(os.environ["RUNNER_TEMP"])/"eurlex-replay"
+          changed,stats=g.prepare(Path("public.sqlite3"),replay,rows)
+          assert changed==r["changed"] and stats["final_count"]==r["final_count"]
+          g.verify(replay)
+          PY
+          git fetch --no-tags origin refs/heads/main
+          if [ "$(git rev-parse FETCH_HEAD)" != "$(git rev-parse HEAD)" ]; then
+            echo "::error::main advanced during extraction; rerun against latest database. No overwrite."
+            exit 1
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          if [ "$CHANGED" = "true" ]; then
+            cp "$RUNNER_TEMP/eurlex-replay/public.sqlite3" public.sqlite3
+            cp "$RUNNER_TEMP/eurlex-replay/search-index.json.gz" search-index.json.gz
+            git add -- public.sqlite3 search-index.json.gz
+          fi
+          if [ "$MANUAL" = "true" ]; then
+            mkdir -p .catalogue-approvals
+            cp "$artifact/approval.json" .catalogue-approvals/eurlex.json
+            git add -- .catalogue-approvals/eurlex.json
+          fi
+          git diff --cached --quiet && exit 0
+          git commit -m 'Automated EUR-Lex catalogue update/approval'
+          git push origin HEAD:refs/heads/main
