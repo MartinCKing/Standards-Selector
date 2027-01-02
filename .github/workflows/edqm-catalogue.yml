@@ -5,13 +5,9 @@ on:
       publish:
         description: 'Approve catalogue and commit validated SQLite and fast-load index to main'
         type: boolean
-        default: true
-  push:
-    branches: [main]
-    paths:
-      - 'references/edqm/*.xml'
-      - 'cep.xml'
-      - 'pheur.xml'
+        default: false
+  schedule:
+    - cron: '17 3 * * *'
 
 permissions:
   contents: read
@@ -37,12 +33,12 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m pip install 'lxml>=5,<7'
-      - name: Monitor and validate EDQM RSS publications
+      - name: Download and validate EDQM FreePub catalogue
         id: prepare
         run: |
           set -euo pipefail
           echo "base_sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
-          python automation/EDQM.py --db public.sqlite3 --reference-dir references/edqm --output "$RUNNER_TEMP/catalogue"
+          python automation/EDQM.py --db public.sqlite3 --timeout 90 --output "$RUNNER_TEMP/catalogue"
           python - <<'PY'
           import json, os
           from pathlib import Path
@@ -58,13 +54,14 @@ jobs:
                   f.write(f"{k}={str(v).lower()}\n")
           s=r["sources"][0]
           with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as f:
-              f.write(f"## EDQM incremental RSS catalogue\n\n- Source: {s['source']}\n- Existing: {s['existing']}\n- Found: {s['found']}\n- Status: {s['status']}\n- Approved for reference-triggered publication: {approved}\n- Validated changes: {r['changed']}\n")
+              f.write(f"## EDQM incremental FreePub catalogue\n\n- Source: {s['source']}\n- Existing: {s['existing']}\n- Found: {s['found']}\n- Status: {s['status']}\n- Approved for scheduled publication: {approved}\n- Validated changes: {r['changed']}\n")
               if not r["eligible"]:
                   f.write("\n**Publication blocked. Inspect the report.**\n")
               elif not approved:
                   f.write("\n**Preview only until a successful manual publish approves this adapter.**\n")
           PY
       - uses: actions/upload-artifact@v6
+        if: always()
         with:
           name: edqm-catalogue-extraction
           path: ${{ runner.temp }}/catalogue/
@@ -73,11 +70,11 @@ jobs:
       - name: Reject an unvalidated catalogue
         if: steps.prepare.outputs.eligible != 'true'
         run: |
-          echo "::error::No fresh valid EDQM repository RSS reference. See update-report.json. No database update."
+          echo "::error::No valid EDQM FreePub catalogue. See update-report.json. No database update."
           exit 1
   publish:
     needs: extract
-    if: needs.extract.outputs.eligible == 'true' && ((github.event_name == 'workflow_dispatch' && inputs.publish == true) || (github.event_name == 'push' && needs.extract.outputs.approved == 'true' && needs.extract.outputs.changed == 'true'))
+    if: needs.extract.outputs.eligible == 'true' && ((github.event_name == 'workflow_dispatch' && inputs.publish == true) || (github.event_name == 'schedule' && needs.extract.outputs.approved == 'true' && needs.extract.outputs.changed == 'true'))
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -128,8 +125,10 @@ jobs:
           new=rows(out/'public.sqlite3')
           assert len(old)==s['existing'] and len(new)==s['final_count'], 'Snapshot count mismatch'
           assert len(new)==len(old)+s['new']-s['removed'], 'Source count mismatch'
-          refs={str(p):hashlib.sha256(p.read_bytes()).hexdigest() for p in g.reference_files(Path('references/edqm'))}
-          (out/'publish-snapshot.json').write_text(json.dumps({'base':old,'new':new,'approval':approval,'references':refs},ensure_ascii=False),encoding='utf-8')
+          data=(out/'freepub.html').read_bytes()
+          assert hashlib.sha256(data).hexdigest()==s['sha256'], 'Catalogue hash mismatch'
+          assert g.parse(data)==json.loads((out/'edqm-snapshot.json').read_text()), 'Snapshot mismatch'
+          (out/'publish-snapshot.json').write_text(json.dumps({'base':old,'new':new,'approval':approval,'sha256':s['sha256']},ensure_ascii=False),encoding='utf-8')
           PY
 
           git config user.name 'github-actions[bot]'
@@ -151,8 +150,6 @@ jobs:
           root=Path(os.environ['RUNNER_TEMP'])/'catalogue'
           snap=json.loads((root/'publish-snapshot.json').read_text())
           approval=snap['approval']
-          refs={str(p):hashlib.sha256(p.read_bytes()).hexdigest() for p in g.reference_files(Path('references/edqm'))}
-          if refs!=snap['references']:raise SystemExit('EDQM references changed since extraction; rerun with current files.')
           current_hash=hashlib.sha256(Path('automation/EDQM.py').read_bytes()).hexdigest()
           if approval!={'source':g.SOURCE,'adapter_id':current_hash}:
               raise SystemExit('EDQM adapter changed on main; run the current workflow again.')
@@ -165,7 +162,10 @@ jobs:
           if current!=snap['base'] and current!=snap['new']:
               raise SystemExit('EDQM itself changed since extraction; refusing to overwrite newer EDQM records. Rerun.')
           out=Path(os.environ['RECONCILE_OUT'])
-          scopes=json.loads((root/'edqm-snapshot.json').read_text())
+          data=(root/'freepub.html').read_bytes()
+          if hashlib.sha256(data).hexdigest()!=snap['sha256']:raise SystemExit('Catalogue hash mismatch')
+          scopes=g.parse(data)
+          if scopes!=json.loads((root/'edqm-snapshot.json').read_text()):raise SystemExit('Snapshot mismatch')
           changed,stats=g.prepare(Path('public.sqlite3'),out,scopes)
           g.verify(out)
           (out/'publish-result.json').write_text(json.dumps({'changed':changed,**stats}),encoding='utf-8')
