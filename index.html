@@ -258,6 +258,253 @@
             #selector-help-dialog .selector-help-start { width: 100%; }
             .selector-community-footer { gap: 3px 10px; padding: 5px 6px; font-size: 11px; }
         }
+
+        /* Portrait phones: fit the viewport; preserve the original search/table DOM. */
+        @media (max-width: 650px) and (orientation: portrait) {
+            html, body {
+                width: 100%;
+                max-width: 100%;
+                min-width: 0;
+                margin: 0;
+                overflow: hidden;
+            }
+            body {
+                display: flex;
+                flex-direction: column;
+                height: 100vh;
+                height: 100dvh;
+                text-size-adjust: 100%;
+                -webkit-text-size-adjust: 100%;
+            }
+            body > .selector-branding,
+            body > .toolbar,
+            body > #tableContainer,
+            body > .selector-community-footer {
+                box-sizing: border-box;
+                width: 100%;
+                max-width: 100%;
+                min-width: 0;
+            }
+            .selector-branding {
+                position: relative;
+                padding: 4px 6px;
+                flex: 0 0 auto;
+            }
+            .selector-branding .selector-brand-card {
+                width: 100%;
+                max-width: 100%;
+                padding: 4px 6px;
+            }
+            .selector-branding .selector-brand-card h1 {
+                font-size: clamp(12px, 3.5vw, 15px);
+                line-height: 1.2;
+                white-space: normal;
+                overflow-wrap: anywhere;
+            }
+            .selector-branding .selector-copyright {
+                font-size: 9px;
+                line-height: 1.25;
+                white-space: normal;
+            }
+            .selector-branding .links {
+                display: flex;
+                justify-content: center;
+                flex-wrap: wrap;
+                align-items: center;
+                gap: 5px;
+                margin: 4px 0 0;
+            }
+            .selector-branding .index-of-indexes-button,
+            .selector-branding .selector-help-button {
+                box-sizing: border-box;
+                margin: 0;
+                padding: 7px 9px;
+                min-height: 36px;
+                justify-content: center;
+                align-content: center;
+                font-size: 12px;
+                line-height: 1.15;
+                white-space: normal;
+                text-align: center;
+            }
+
+            /* Compact, independently scrollable controls leave room for results. */
+            body > .toolbar {
+                position: relative;
+                display: flex;
+                flex: 0 1 auto;
+                flex-wrap: wrap;
+                align-items: center;
+                justify-content: flex-start;
+                gap: 5px;
+                padding: 6px;
+                height: auto;
+                min-height: 0;
+                max-height: 31vh;
+                max-height: 31dvh;
+                overflow-x: hidden;
+                overflow-y: auto;
+                overscroll-behavior: contain;
+            }
+            .toolbar > * { box-sizing: border-box; min-width: 0; max-width: 100%; }
+            .toolbar #entriesLoaded,
+            .toolbar #isoAttribution:not([hidden]) { flex-basis: 100%; }
+            .toolbar > label {
+                display: flex;
+                flex-wrap: wrap;
+                align-items: center;
+                gap: 5px;
+                margin: 0;
+                white-space: normal;
+                font-size: 13px;
+            }
+            .toolbar > label:has(#guidanceDropdown),
+            .toolbar > label:has(#abstractSearch) { flex: 1 0 100%; width: 100%; }
+            .toolbar select#guidanceDropdown,
+            .toolbar input#abstractSearch {
+                box-sizing: border-box;
+                flex: 1 1 0;
+                width: 0;
+                min-width: 0;
+                max-width: 100%;
+                min-height: 36px;
+                font-size: 16px;
+            }
+            .toolbar > button {
+                box-sizing: border-box;
+                flex: 1 1 28%;
+                width: auto;
+                min-width: 0;
+                min-height: 36px;
+                max-width: 100%;
+                height: auto;
+                padding: 6px;
+                font-size: 12px;
+                line-height: 1.2;
+                white-space: normal;
+                overflow-wrap: anywhere;
+            }
+            .toolbar input[type="checkbox"] { width: 18px; height: 18px; flex: 0 0 auto; }
+
+            /* Keep the existing scrolling container and sentinel for continuous loading.
+               A three-column grid lets the title and optional abstract span the phone. */
+            body > #tableContainer {
+                flex: 1 1 0;
+                height: auto;
+                min-height: 0;
+                max-height: none;
+                overflow: auto;
+                overscroll-behavior: contain;
+                -webkit-overflow-scrolling: touch;
+            }
+            #dataTable {
+                display: block;
+                box-sizing: border-box;
+                width: 100% !important;
+                min-width: 0 !important;
+                max-width: 100% !important;
+                table-layout: auto;
+                margin: 0;
+            }
+            #dataTable thead, #dataTable tbody {
+                display: block;
+                width: 100%;
+                min-width: 0;
+                max-width: 100%;
+            }
+            #dataTable thead {
+                position: sticky;
+                top: 0;
+                z-index: 3;
+            }
+            #dataTable tr {
+                display: grid;
+                grid-template-columns: 44px 56px minmax(0, 1fr);
+                width: 100%;
+                max-width: 100%;
+                min-width: 0;
+                align-items: start;
+                box-sizing: border-box;
+            }
+            #dataTable th, #dataTable td {
+                box-sizing: border-box;
+                width: auto !important;
+                min-width: 0 !important;
+                max-width: 100% !important;
+                height: auto;
+                padding: 5px 6px;
+                white-space: normal !important;
+                overflow-wrap: anywhere;
+                word-break: normal;
+                font-size: 13px;
+                line-height: 1.35;
+                vertical-align: top;
+            }
+            #dataTable thead th { position: static; }
+            #dataTable tr > :nth-child(1) { grid-column: 1; }
+            #dataTable tr > :nth-child(2) { grid-column: 2; }
+            #dataTable tr > :nth-child(3) { grid-column: 3; }
+            #dataTable tr > :nth-child(4),
+            #dataTable tr > :nth-child(5),
+            #dataTable tr > td[colspan] {
+                grid-column: 1 / -1;
+            }
+            #dataTable tr > :nth-child(1),
+            #dataTable tr > :nth-child(2) {
+                text-align: center;
+                padding-inline: 3px;
+            }
+            #dataTable tr > :nth-child(4) { font-weight: 600; }
+            #dataTable tr > :nth-child(5) { font-weight: normal; }
+            #dataTable input:not([type="checkbox"]),
+            #dataTable select {
+                display: block;
+                box-sizing: border-box;
+                width: 100% !important;
+                min-width: 0 !important;
+                max-width: 100%;
+                font-size: 16px;
+                min-height: 36px;
+                margin: 3px 0 0;
+            }
+            #dataTable input[type="checkbox"] { width: 18px; height: 18px; }
+            #dataTable td a, #dataTable td button {
+                max-width: 100%;
+                white-space: normal;
+                overflow-wrap: anywhere;
+            }
+            #dataTable td img, #dataTable td svg { max-width: 100%; height: auto; }
+            #dataTable tbody tr { border-bottom: 1px solid #b8c3ce; }
+
+            .selector-community-footer {
+                flex: 0 1 auto;
+                font-size: 10px;
+                line-height: 1.25;
+                gap: 4px 8px;
+                padding: 4px 6px max(4px, env(safe-area-inset-bottom));
+                max-height: 14vh;
+                max-height: 14dvh;
+                overflow-y: auto;
+                overflow-x: hidden;
+            }
+            .selector-community-footer > * {
+                min-width: 0;
+                max-width: 100%;
+                overflow-wrap: anywhere;
+            }
+            #selector-help-dialog {
+                max-width: calc(100% - 16px);
+                max-height: 94dvh;
+                overflow-x: hidden;
+                overflow-y: auto;
+            }
+            #selector-help-dialog .selector-help-start {
+                min-height: 44px;
+            }
+            #selector-help-dialog .selector-help-links a {
+                overflow-wrap: anywhere;
+            }
+        }
     </style>
 </head>
 
@@ -288,7 +535,7 @@
             --><a class="index-of-indexes-button"
                href="https://www.linkedin.com/newsletters/regulatory-roundup-7416543361140056064"
                title="Regulatory Roundup LinkedIn newsletter">Regulatory Roundup</a><!--
-            --><button type="button" id="selector-help-open" class="selector-help-button" aria-haspopup="dialog">Help &amp; information</button>
+            --><button type="button" id="selector-help-open" class="selector-help-button" aria-haspopup="dialog" aria-controls="selector-help-dialog" title="Open the welcome screen and help">About / Help</button>
         </div>
     </header>
 
@@ -497,6 +744,7 @@
         const dialog = document.getElementById("selector-help-dialog");
         const open = document.getElementById("selector-help-open");
         const remember = document.getElementById("selector-help-remember");
+        const start = document.getElementById("selector-help-start");
         const status = document.getElementById("entriesLoaded");
         const key = "standards-selector-welcome-v1";
         let lastFocus = null;
@@ -510,10 +758,11 @@
                 else localStorage.removeItem(key);
             } catch { /* Private browsing or blocked storage: the help still works. */ }
         }
-        function showHelp() {
+        function showHelp(manual = false) {
             if (dialog.open) return;
             lastFocus = document.activeElement;
-            remember.checked = true;
+            remember.checked = manual ? getPreference() : true;
+            start.textContent = manual ? "Back to search" : "Start searching";
             if (typeof dialog.showModal === "function") dialog.showModal();
             else dialog.setAttribute("open", "");
         }
@@ -529,9 +778,9 @@
             const target = lastFocus && lastFocus !== document.body ? lastFocus : open;
             if (target && typeof target.focus === "function") target.focus();
         }
-        open.addEventListener("click", showHelp);
+        open.addEventListener("click", () => showHelp(true));
         document.getElementById("selector-help-close").addEventListener("click", closeHelp);
-        document.getElementById("selector-help-start").addEventListener("click", closeHelp);
+        start.addEventListener("click", closeHelp);
         dialog.addEventListener("close", onClose);
         dialog.addEventListener("cancel", (event) => {
             event.preventDefault();
