@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Capture public MFDS catalogue HTML first. No database or Git writes."""
-import argparse, datetime, hashlib, json, re, time
+import argparse, datetime, hashlib, json, re, time, shutil
 from pathlib import Path
 from urllib.parse import urlsplit, urlencode
 from urllib.request import Request, build_opener, HTTPRedirectHandler
@@ -75,7 +75,7 @@ def inspect(raw,lang,board,requested):
  if not re.search(r'Ministry of Food and Drug Safety|식품의약품안전처',title,re.I):raise ValueError('Unexpected MFDS page title')
  text=' '.join(' '.join(d.xpath('//body//text()[not(ancestor::script) and not(ancestor::style)]')).split())
  if not board:return title,None,None
- pat=r'Total\s*([\d,]+)\s*Articles\s*,?\s*Present\s*Page\s*(\d+)\s*/\s*(\d+)' if lang=='en' else r'전체\s*([\d,]+)\s*건\s*,?\s*현재\s*페이지\s*(\d+)\s*/\s*(\d+)'
+ pat=r'Total\s*([\d,]+)\s*Articles\s*,?\s*Present\s*Page\s*(\d+)\s*/\s*(\d+)' if lang=='en' else r'전체\s*([\d,]+)\s*건[\s,(]*(?:현재\s*)?페이지\s*(\d+)\s*/\s*(\d+)'
  match=re.search(pat,text,re.I)
  if not match:raise ValueError('Could not verify catalogue pagination; page not treated as valid')
  count,current,pages=map(lambda x:int(x.replace(',','')),match.groups())
@@ -112,12 +112,56 @@ def capture(out,max_pages,language,fetch):
  report['complete']=all(x['complete'] for x in report['sources'].values())
  (out/'capture-report.json').write_text(json.dumps(report,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
  return report
+def validated_capture(root):
+ """Return only verified files from the latest capture manifest."""
+ report=json.loads((root/'capture-report.json').read_text(encoding='utf-8'))
+ if report.get('authority')!='MFDS':raise ValueError('Wrong capture authority')
+ expected={slug:(lang,path,board) for slug,label,lang,path,board in SOURCES}
+ entries=[]
+ for slug,item in report['sources'].items():
+  lang,path,board=expected[slug]
+  if (item['language'],item['root'],item['board'])!=(lang,BASE+path,board):
+   raise ValueError('Manifest source mismatch: '+slug)
+  seen=set()
+  for n,entry in enumerate(item['files'],1):
+   relative=f'{slug}/page-{n:04d}.html'
+   if entry['page']!=n or entry['file']!=relative:raise ValueError('Unexpected file path')
+   file=root/relative
+   if file.is_symlink() or file.parent.is_symlink():raise ValueError('Unexpected symlink')
+   raw=file.read_bytes()
+   digest=hashlib.sha256(raw).hexdigest()
+   if len(raw)!=entry['bytes'] or digest!=entry['sha256'] or digest in seen:raise ValueError('Invalid or duplicate snapshot: '+relative)
+   seen.add(digest)
+   for key in ('requested_url','final_url'):
+    u=entry[key]
+    if not allowed(u) or urlsplit(u).path!=path:raise ValueError('Unexpected snapshot URL')
+   title,count,pages=inspect(raw,lang,board,n)
+   if (count,pages)!=(item['total_listed'],item['total_catalogue_pages']):raise ValueError('Snapshot pagination mismatch')
+   entries.append((relative,raw))
+ if not entries or len(entries)!=report['saved']:raise ValueError('No valid snapshots or manifest count mismatch')
+ return report,entries
+
+def install_capture(source,destination):
+ report,entries=validated_capture(source)
+ if destination.is_symlink():raise ValueError('Destination must not be a symlink')
+ for relative,raw in entries:
+  target=destination/relative
+  if target.is_symlink() or target.parent.is_symlink():raise ValueError('Unexpected destination symlink')
+  target.parent.mkdir(parents=True,exist_ok=True)
+  target.write_bytes(raw)
+ shutil.copyfile(source/'capture-report.json',destination/'capture-report.json')
+ print(f"Installed {len(entries)} validated snapshots in {destination}")
+
 def main():
  p=argparse.ArgumentParser(description=__doc__)
  p.add_argument('--output',type=Path,default=Path('MFDS_HTML'))
+ p.add_argument('--install-from',type=Path,help='Install validated snapshots and manifest into repository output folder')
  p.add_argument('--max-pages',type=int,default=5)
  p.add_argument('--language',choices=['all','en','ko'],default='all')
  a=p.parse_args()
+ if a.install_from:
+  install_capture(a.install_from,a.output)
+  return 0
  if not 1<=a.max_pages<=200:p.error('max-pages must be between 1 and 200')
  if a.output.exists() and any(a.output.iterdir()):p.error('Output must be empty; use a fresh directory')
  report=capture(a.output,a.max_pages,a.language,Fetch())
