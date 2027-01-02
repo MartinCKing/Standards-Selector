@@ -1,7 +1,7 @@
 {
   "authority": "MFDS",
-  "captured_utc": "2027-01-02T10:54:45.368739+00:00",
-  "max_pages_per_board": 5,
+  "captured_utc": "2027-01-02T11:36:51.323011+00:00",
+  "max_pages_per_board": 60,
   "sources": {
     "en-sitemap": {
       "label": "English sitemap",
@@ -37,7 +37,7 @@
           "final_url": "https://www.mfds.go.kr/eng/brd/m_18/list.do",
           "title": "Ministry of Food and Drug Safety>Our Works>Drugs>Regulations | Ministry of Food and Drug Safety Regulations|Drugs|Our Works|Ministry of Food and Drug Safety",
           "bytes": 65678,
-          "sha256": "f3b293ac128ee3139717ceafad2685595d1cdc044ec176db3688742c42fea1e4"
+          "sha256": "4403746ad1a47256a95f4a3a5daa8374678627354f2ec3f2aac58cb0a1686b8b"
         },
         {
           "page": 2,
@@ -46,7 +46,7 @@
           "final_url": "https://www.mfds.go.kr/eng/brd/m_18/list.do?page=2",
           "title": "Ministry of Food and Drug Safety>Our Works>Drugs>Regulations | Ministry of Food and Drug Safety Regulations|Drugs|Our Works|Ministry of Food and Drug Safety",
           "bytes": 61678,
-          "sha256": "61fda8fd5bfdab6574eb7da26a581f01a99c65a830e386233de0f0061528572c"
+          "sha256": "487b9192e44fcab826ae0beb2d05b20d52674002bea1de01eb67269b765e718a"
         },
         {
           "page": 3,
@@ -55,7 +55,7 @@
           "final_url": "https://www.mfds.go.kr/eng/brd/m_18/list.do?page=3",
           "title": "Ministry of Food and Drug Safety>Our Works>Drugs>Regulations | Ministry of Food and Drug Safety Regulations|Drugs|Our Works|Ministry of Food and Drug Safety",
           "bytes": 61911,
-          "sha256": "693453074ab704a41a2226e5ba2d3f1fc47243ea1d13c3c8e89d6fa6b6d4b908"
+          "sha256": "7b79c5c53649b9efce99ea6bae8f0d2d98a0f5d61a6c06704d564ad15860436b"
         },
         {
           "page": 4,
@@ -64,7 +64,7 @@
           "final_url": "https://www.mfds.go.kr/eng/brd/m_18/list.do?page=4",
           "title": "Ministry of Food and Drug Safety>Our Works>Drugs>Regulations | Ministry of Food and Drug Safety Regulations|Drugs|Our Works|Ministry of Food and Drug Safety",
           "bytes": 61215,
-          "sha256": "f5509910220451fffc0e6673d5d619b717804f4bac2b22795b15969ae3451e85"
+          "sha256": "8a4ca79d16b8c8b8e57cf2d3bb2f17c540fb1aad0c037054cc37376685bc9477"
         },
         {
           "page": 5,
@@ -73,7 +73,7 @@
           "final_url": "https://www.mfds.go.kr/eng/brd/m_18/list.do?page=5",
           "title": "Ministry of Food and Drug Safety>Our Works>Drugs>Regulations | Ministry of Food and Drug Safety Regulations|Drugs|Our Works|Ministry of Food and Drug Safety",
           "bytes": 64431,
-          "sha256": "02892505c996e3fcc69f12b1dc694b3f87742e6c6d75c2aab00ee9599b4cb3da"
+          "sha256": "35978def3ab8d49db7356c78ae5252b4f288693071db600e8ce11ee8b61dee1b"
         }
       ],
       "errors": [],
@@ -94,7 +94,7 @@
           "final_url": "https://www.mfds.go.kr/eng/brd/m_1127/list.do",
           "title": "Ministry of Food and Drug Safety>Our Works>Drugs>Guideline | Ministry of Food and Drug Safety Guideline|Drugs|Our Works|Ministry of Food and Drug Safety",
           "bytes": 56625,
-          "sha256": "8e89b1fa8089a0c8fce804e744edb60260d021b58dad9d06140557dbe6bdae6b"
+          "sha256": "0113a3e6a71ea8a6af72dd052126f39b0058bb00ecf8df67d0efaaaa997497e6"
         }
       ],
       "errors": [],
@@ -115,7 +115,7 @@
           "final_url": "https://www.mfds.go.kr/eng/brd/m_27/list.do",
           "title": "Ministry of Food and Drug Safety>Our Works>Bio&Cosmetics>Regulations>Biological Products / Herbal Medicines / Quasi-Drugs | Ministry of Food and Drug Safety Regulations|Bio&Cosmetics|Our Works|Ministry of Food and Drug Safety",
           "bytes": 68227,
-          "sha256": "697af53587eaf89299e52c3a74bec8eba7428726e4bf5b75bd48331e22ab2b88"
+          "sha256": "901b9e1028542d718034e9781b94f6246f1ac97506387b69a601b17a08cc3f56"
         },
         {
           "page": 2,
@@ -124,7 +124,7 @@
           "final_url": "https://www.mfds.go.kr/eng/brd/m_27/list.do?page=2",
           "title": "Ministry of Food and Drug Safety>Our Works>Bio&Cosmetics>Regulations>Biological Products / Herbal Medicines / Quasi-Drugs | Ministry of Food and Drug Safety Regulations|Bio&Cosmetics|Our Works|Ministry of Food and Drug Safety",
           "bytes": 64525,
-          "sha256": "ad433e27b708455246a97df3a1216e466aad9104affb3ddb2260c9d4cf29b148"
+          "sha256": "7b96befb9ff3393cb43b056561bf4ce9c97670bd2130d7a3837469835b17e354"
         },
         {
           "page": 3,
@@ -133,7 +133,7 @@
           "final_url": "https://www.mfds.go.kr/eng/brd/m_27/list.do?page=3",
           "title": "Ministry of Food and Drug Safety>Our Works>Bio&Cosmetics>Regulations>Biological Products / Herbal Medicines / Quasi-Drugs | Ministry of Food and Drug Safety Regulations|Bio&Cosmetics|Our Works|Ministry of Food and Drug Safety",
           "bytes": 68630,
-          "sha256": "6d916a2f7421be646d9a290cb9feb34d5d942eae4631acf4e76facf7130ef203"
+          "sha256": "ff29df45345ef64ec6a6d3f1f4a90609feebd220504fe7f91202bf8c688af47d"
         },
         {
           "page": 4,
@@ -142,7 +142,7 @@
           "final_url": "https://www.mfds.go.kr/eng/brd/m_27/list.do?page=4",
           "title": "Ministry of Food and Drug Safety>Our Works>Bio&Cosmetics>Regulations>Biological Products / Herbal Medicines / Quasi-Drugs | Ministry of Food and Drug Safety Regulations|Bio&Cosmetics|Our Works|Ministry of Food and Drug Safety",
           "bytes": 64366,
-          "sha256": "e0838d40245d7244ae53394f58149348b76673e4a70744c50e0114547139adf3"
+          "sha256": "9b6ea9d8c970c8ede02759964bdb487d97bbbc53aceb99b0178b5cc9d6cf5630"
         },
         {
           "page": 5,
@@ -151,13 +151,22 @@
           "final_url": "https://www.mfds.go.kr/eng/brd/m_27/list.do?page=5",
           "title": "Ministry of Food and Drug Safety>Our Works>Bio&Cosmetics>Regulations>Biological Products / Herbal Medicines / Quasi-Drugs | Ministry of Food and Drug Safety Regulations|Bio&Cosmetics|Our Works|Ministry of Food and Drug Safety",
           "bytes": 70098,
-          "sha256": "4f617c21e58d686d1f1a6fc9af6ac347605a21974bd9d2367501b4456267d123"
+          "sha256": "17f17af23033c6276277c6ce6792ec92b51e74a64617a6064248cf907dc6c7d8"
+        },
+        {
+          "page": 6,
+          "file": "en-biologics-herbal-quasi-drugs/page-0006.html",
+          "requested_url": "https://www.mfds.go.kr/eng/brd/m_27/list.do?page=6",
+          "final_url": "https://www.mfds.go.kr/eng/brd/m_27/list.do?page=6",
+          "title": "Ministry of Food and Drug Safety>Our Works>Bio&Cosmetics>Regulations>Biological Products / Herbal Medicines / Quasi-Drugs | Ministry of Food and Drug Safety Regulations|Bio&Cosmetics|Our Works|Ministry of Food and Drug Safety",
+          "bytes": 56549,
+          "sha256": "5dd7b18e400312bff15da54c148738de4f1db02d573f59b922bd5f409d771926"
         }
       ],
       "errors": [],
       "total_catalogue_pages": 6,
       "total_listed": 55,
-      "complete": false
+      "complete": true
     },
     "en-cosmetics-regulations": {
       "label": "Cosmetics regulations",
@@ -172,7 +181,7 @@
           "final_url": "https://www.mfds.go.kr/eng/brd/m_28/list.do",
           "title": "Ministry of Food and Drug Safety>Our Works>Bio&Cosmetics>Regulations>Cosmetics | Ministry of Food and Drug Safety Regulations|Bio&Cosmetics|Our Works|Ministry of Food and Drug Safety",
           "bytes": 60998,
-          "sha256": "cff9027126de6fe40ab5e6d07e191bc72528774ab2b4a29dd936525740058f66"
+          "sha256": "633a8a8635033298aafe3a85cfc36061b853de45136bdb1d7124b971c76d17cb"
         },
         {
           "page": 2,
@@ -181,7 +190,7 @@
           "final_url": "https://www.mfds.go.kr/eng/brd/m_28/list.do?page=2",
           "title": "Ministry of Food and Drug Safety>Our Works>Bio&Cosmetics>Regulations>Cosmetics | Ministry of Food and Drug Safety Regulations|Bio&Cosmetics|Our Works|Ministry of Food and Drug Safety",
           "bytes": 61387,
-          "sha256": "2f083cc3f383624ce5a24d0c597d42b50e83c0f58d2a2a137739ee91345e92dd"
+          "sha256": "3fbcb59e4db017e50654274805ad8fcdf6b48011ee0967d93c02d4b429ec71b1"
         },
         {
           "page": 3,
@@ -190,7 +199,7 @@
           "final_url": "https://www.mfds.go.kr/eng/brd/m_28/list.do?page=3",
           "title": "Ministry of Food and Drug Safety>Our Works>Bio&Cosmetics>Regulations>Cosmetics | Ministry of Food and Drug Safety Regulations|Bio&Cosmetics|Our Works|Ministry of Food and Drug Safety",
           "bytes": 48318,
-          "sha256": "f93334c16c4bd96c70ad7892614da69364a3fa89acde81e34a0a2502f98b1ef3"
+          "sha256": "fc78145d1bef81355abd670b4caf155f96783dedae74c042b61328a484e1dd20"
         }
       ],
       "errors": [],
@@ -211,7 +220,7 @@
           "final_url": "https://www.mfds.go.kr/eng/brd/m_40/list.do",
           "title": "Ministry of Food and Drug Safety>Our Works>Medical Devices>Regulations | Ministry of Food and Drug Safety Regulations|Medical Devices|Our Works|Ministry of Food and Drug Safety",
           "bytes": 64571,
-          "sha256": "d57de3733772bc0193699cd8eafa44d26c6eadfe7aa5b57d91a16f559ebb3c14"
+          "sha256": "5bffae0fd62b2fc50dcae2baeda22a3874aed12976a3699f86e4fbe824077ece"
         },
         {
           "page": 2,
@@ -220,7 +229,7 @@
           "final_url": "https://www.mfds.go.kr/eng/brd/m_40/list.do?page=2",
           "title": "Ministry of Food and Drug Safety>Our Works>Medical Devices>Regulations | Ministry of Food and Drug Safety Regulations|Medical Devices|Our Works|Ministry of Food and Drug Safety",
           "bytes": 61974,
-          "sha256": "35c226304ada5fef4ec4feff478856eb5ce9869c638c0ba9f7aeb02c03b01f4f"
+          "sha256": "701fcc99275aeb3cb395d1ddceedeaacd1cf95cac6b0780ad17f5515d950c9d3"
         },
         {
           "page": 3,
@@ -229,7 +238,7 @@
           "final_url": "https://www.mfds.go.kr/eng/brd/m_40/list.do?page=3",
           "title": "Ministry of Food and Drug Safety>Our Works>Medical Devices>Regulations | Ministry of Food and Drug Safety Regulations|Medical Devices|Our Works|Ministry of Food and Drug Safety",
           "bytes": 61387,
-          "sha256": "992964779ad8362eed604e6d4478f89aece4633feaf1d16e851a64a31e66a4e7"
+          "sha256": "5d9ec4e50c6bb70e017ebbf7024edf157bdd7b9bf096a001d8abb85674c0dff9"
         },
         {
           "page": 4,
@@ -238,7 +247,7 @@
           "final_url": "https://www.mfds.go.kr/eng/brd/m_40/list.do?page=4",
           "title": "Ministry of Food and Drug Safety>Our Works>Medical Devices>Regulations | Ministry of Food and Drug Safety Regulations|Medical Devices|Our Works|Ministry of Food and Drug Safety",
           "bytes": 60574,
-          "sha256": "67e6162490995048e9a54eb7ae918a6070d5f11bef857d9eb3bb07cfbc261d0d"
+          "sha256": "b43587b7f1b3bc2441a7c70c41d67d918121566342cc3dbae2cc77f15e16e147"
         }
       ],
       "errors": [],
@@ -259,7 +268,7 @@
           "final_url": "https://www.mfds.go.kr/eng/brd/m_15/list.do",
           "title": "Ministry of Food and Drug Safety>Our Works>Food>Regulations | Ministry of Food and Drug Safety Regulations|Food|Our Works|Ministry of Food and Drug Safety",
           "bytes": 65021,
-          "sha256": "97d6d1dad5b89f0d9865118123f97a43c77d9cb9a38707408e478e64459e8ebc"
+          "sha256": "ff1635d9809ab146853777c6761e6b33a7c893535e54b932fc555c3f567e2440"
         },
         {
           "page": 2,
@@ -268,7 +277,7 @@
           "final_url": "https://www.mfds.go.kr/eng/brd/m_15/list.do?page=2",
           "title": "Ministry of Food and Drug Safety>Our Works>Food>Regulations | Ministry of Food and Drug Safety Regulations|Food|Our Works|Ministry of Food and Drug Safety",
           "bytes": 65919,
-          "sha256": "1048e3def574987c65756ac159b58a7b01f549f89e0ea4df6f86fca539e54caf"
+          "sha256": "1f8b9a8aedd649692c213984fa5a4c985d1e52b16c4dc8fcaf2a634d9f2c73d8"
         },
         {
           "page": 3,
@@ -277,7 +286,7 @@
           "final_url": "https://www.mfds.go.kr/eng/brd/m_15/list.do?page=3",
           "title": "Ministry of Food and Drug Safety>Our Works>Food>Regulations | Ministry of Food and Drug Safety Regulations|Food|Our Works|Ministry of Food and Drug Safety",
           "bytes": 63187,
-          "sha256": "709fedb972efb231157f9ce478df0c0e0d1ad70af3e2c0472ca4ecbb10a3abb9"
+          "sha256": "2c8f4a534545358a571c68464554cfb3d78e0098003a394ac721f4be72fa5361"
         },
         {
           "page": 4,
@@ -286,7 +295,7 @@
           "final_url": "https://www.mfds.go.kr/eng/brd/m_15/list.do?page=4",
           "title": "Ministry of Food and Drug Safety>Our Works>Food>Regulations | Ministry of Food and Drug Safety Regulations|Food|Our Works|Ministry of Food and Drug Safety",
           "bytes": 63476,
-          "sha256": "7b51c93e59cdbe13660a15e3ac92843c797e0f951f68078d0f8c8d91ed1e4910"
+          "sha256": "dd78edfb37fbce349e369ced1aa4ce275ba47443b6c7d47c31e8ab0d12cc43df"
         },
         {
           "page": 5,
@@ -295,7 +304,7 @@
           "final_url": "https://www.mfds.go.kr/eng/brd/m_15/list.do?page=5",
           "title": "Ministry of Food and Drug Safety>Our Works>Food>Regulations | Ministry of Food and Drug Safety Regulations|Food|Our Works|Ministry of Food and Drug Safety",
           "bytes": 59084,
-          "sha256": "94cfafaf519ef4b034d32f44205b35db71fe4b73f8212e1873a69f5b7840f769"
+          "sha256": "2cd7b605afca33b83f2dfd003357024c9f5c4ccadd93cc31031b3348b7d1f8db"
         }
       ],
       "errors": [],
@@ -400,7 +409,7 @@
           "final_url": "https://www.mfds.go.kr/eng/brd/m_1135/list.do",
           "title": "Ministry of Food and Drug Safety>Our Works>Medical Devices>Innovative Medical Devices Designation | Ministry of Food and Drug Safety Innovative Medical Devices Designation|Medical Devices|Our Works|Ministry of Food and Drug Safety",
           "bytes": 44620,
-          "sha256": "27fb4a0c0bc384e026d85dcb70c89f383f4e80f0093551bc61cf48fc8bb331a5"
+          "sha256": "1572ad0064fd2469f4793a8ae7b036ce41603b96a29702b2d3c6eb9a7345fafc"
         }
       ],
       "errors": [],
@@ -421,7 +430,7 @@
           "final_url": "https://www.mfds.go.kr/brd/m_203/list.do",
           "title": "식품의약품안전처>법령/자료>법령정보>법, 시행령, 시행규칙 | 식품의약품안전처 Insert title here",
           "bytes": 190852,
-          "sha256": "96820752c48a432a5bf1faca1c0f2ef2622f2cd0cfce1602c96adff6b7a64045"
+          "sha256": "391f89e8e2588440d7bf22df34e2b0014bc4f2c185bd5a8f9ee0c7b52cad656d"
         },
         {
           "page": 2,
@@ -430,7 +439,7 @@
           "final_url": "https://www.mfds.go.kr/brd/m_203/list.do?page=2",
           "title": "식품의약품안전처>법령/자료>법령정보>법, 시행령, 시행규칙 | 식품의약품안전처 Insert title here",
           "bytes": 190004,
-          "sha256": "fbd3dedbb001b51f7d344aa7d09cb0d379f8c121cbd415eb77a9f7a367604f66"
+          "sha256": "b2e50b10b7d70d4c516665dc1be86e7b3c56e7190a634d6d3d7cdd5b6b768334"
         },
         {
           "page": 3,
@@ -439,7 +448,7 @@
           "final_url": "https://www.mfds.go.kr/brd/m_203/list.do?page=3",
           "title": "식품의약품안전처>법령/자료>법령정보>법, 시행령, 시행규칙 | 식품의약품안전처 Insert title here",
           "bytes": 189504,
-          "sha256": "22dab1459e904ae931c415b8961ff73577058964d0ccafa565d025eee0ae33c1"
+          "sha256": "aae2e91cf886554c0f145c7bd84d605bd3f05ba3bd2e44edaf4d5b671e2e58fd"
         },
         {
           "page": 4,
@@ -448,7 +457,7 @@
           "final_url": "https://www.mfds.go.kr/brd/m_203/list.do?page=4",
           "title": "식품의약품안전처>법령/자료>법령정보>법, 시행령, 시행규칙 | 식품의약품안전처 Insert title here",
           "bytes": 189429,
-          "sha256": "e2481327ed16ded16a0a1405c231c424bb79e07d67aeb5edc6588a38d918ff3c"
+          "sha256": "85b5dc2d5be3920ca28b9f73f8a631b2c3fc808cb7d65271c9b4ccf5c550a2a6"
         },
         {
           "page": 5,
@@ -457,7 +466,502 @@
           "final_url": "https://www.mfds.go.kr/brd/m_203/list.do?page=5",
           "title": "식품의약품안전처>법령/자료>법령정보>법, 시행령, 시행규칙 | 식품의약품안전처 Insert title here",
           "bytes": 189736,
-          "sha256": "7604f2ac361cecbbfceaf404f97ed6c9125c429be4584aeea50a56250704fc05"
+          "sha256": "b107babbfef951bbbdee2b3b342cd41c2bdd012e047e9e207fef196a65e2e05d"
+        },
+        {
+          "page": 6,
+          "file": "ko-laws/page-0006.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_203/list.do?page=6",
+          "final_url": "https://www.mfds.go.kr/brd/m_203/list.do?page=6",
+          "title": "식품의약품안전처>법령/자료>법령정보>법, 시행령, 시행규칙 | 식품의약품안전처 Insert title here",
+          "bytes": 190299,
+          "sha256": "856b38434589fd560c45ab945350cc412d114feb92469fa5cb591df9b73ee528"
+        },
+        {
+          "page": 7,
+          "file": "ko-laws/page-0007.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_203/list.do?page=7",
+          "final_url": "https://www.mfds.go.kr/brd/m_203/list.do?page=7",
+          "title": "식품의약품안전처>법령/자료>법령정보>법, 시행령, 시행규칙 | 식품의약품안전처 Insert title here",
+          "bytes": 189851,
+          "sha256": "e8c0bb3b6bcbcfac32c37da5e853f83a97e812e88e3df333117a49bb62d6654e"
+        },
+        {
+          "page": 8,
+          "file": "ko-laws/page-0008.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_203/list.do?page=8",
+          "final_url": "https://www.mfds.go.kr/brd/m_203/list.do?page=8",
+          "title": "식품의약품안전처>법령/자료>법령정보>법, 시행령, 시행규칙 | 식품의약품안전처 Insert title here",
+          "bytes": 189534,
+          "sha256": "5a9c670c26e2ca435de6f98343bc56ec4849ea2d489ebe75ef59bcc7c1f5a688"
+        },
+        {
+          "page": 9,
+          "file": "ko-laws/page-0009.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_203/list.do?page=9",
+          "final_url": "https://www.mfds.go.kr/brd/m_203/list.do?page=9",
+          "title": "식품의약품안전처>법령/자료>법령정보>법, 시행령, 시행규칙 | 식품의약품안전처 Insert title here",
+          "bytes": 189805,
+          "sha256": "11dd4f2f73ac6795aa02dd1e59991ae6509c60130257b203f844fc08d1aa6110"
+        },
+        {
+          "page": 10,
+          "file": "ko-laws/page-0010.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_203/list.do?page=10",
+          "final_url": "https://www.mfds.go.kr/brd/m_203/list.do?page=10",
+          "title": "식품의약품안전처>법령/자료>법령정보>법, 시행령, 시행규칙 | 식품의약품안전처 Insert title here",
+          "bytes": 189774,
+          "sha256": "1c8f5e03e5139aea3b2dfd01d1036c94bba4c647d920170315a5a99144283b6f"
+        },
+        {
+          "page": 11,
+          "file": "ko-laws/page-0011.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_203/list.do?page=11",
+          "final_url": "https://www.mfds.go.kr/brd/m_203/list.do?page=11",
+          "title": "식품의약품안전처>법령/자료>법령정보>법, 시행령, 시행규칙 | 식품의약품안전처 Insert title here",
+          "bytes": 189566,
+          "sha256": "fde998874e3d03d86a368fe9dce80bb31c88e4908d47b8970adb9d8062989025"
+        },
+        {
+          "page": 12,
+          "file": "ko-laws/page-0012.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_203/list.do?page=12",
+          "final_url": "https://www.mfds.go.kr/brd/m_203/list.do?page=12",
+          "title": "식품의약품안전처>법령/자료>법령정보>법, 시행령, 시행규칙 | 식품의약품안전처 Insert title here",
+          "bytes": 189540,
+          "sha256": "c3b2a4b98b1c93b1a263861a4175d21673e43904fd0c4ef5b8a6780930cef2c4"
+        },
+        {
+          "page": 13,
+          "file": "ko-laws/page-0013.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_203/list.do?page=13",
+          "final_url": "https://www.mfds.go.kr/brd/m_203/list.do?page=13",
+          "title": "식품의약품안전처>법령/자료>법령정보>법, 시행령, 시행규칙 | 식품의약품안전처 Insert title here",
+          "bytes": 189781,
+          "sha256": "9160b0fc49b21f812239a1238de3d135c552011c3c735b5f53743f01cfe5f388"
+        },
+        {
+          "page": 14,
+          "file": "ko-laws/page-0014.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_203/list.do?page=14",
+          "final_url": "https://www.mfds.go.kr/brd/m_203/list.do?page=14",
+          "title": "식품의약품안전처>법령/자료>법령정보>법, 시행령, 시행규칙 | 식품의약품안전처 Insert title here",
+          "bytes": 189737,
+          "sha256": "3985b727cd9869745f6d992a10ca61d12dd308ba6f56e61400af3fd674e26cbd"
+        },
+        {
+          "page": 15,
+          "file": "ko-laws/page-0015.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_203/list.do?page=15",
+          "final_url": "https://www.mfds.go.kr/brd/m_203/list.do?page=15",
+          "title": "식품의약품안전처>법령/자료>법령정보>법, 시행령, 시행규칙 | 식품의약품안전처 Insert title here",
+          "bytes": 189604,
+          "sha256": "aeec90a65ff00708ff6ede1305fe90b42ffa2ecb0fdb9d43207177d907bd4e8c"
+        },
+        {
+          "page": 16,
+          "file": "ko-laws/page-0016.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_203/list.do?page=16",
+          "final_url": "https://www.mfds.go.kr/brd/m_203/list.do?page=16",
+          "title": "식품의약품안전처>법령/자료>법령정보>법, 시행령, 시행규칙 | 식품의약품안전처 Insert title here",
+          "bytes": 189126,
+          "sha256": "409199135acab6cda9af8ecbd33a97894995e17c176fadd3466b31f69deaf156"
+        },
+        {
+          "page": 17,
+          "file": "ko-laws/page-0017.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_203/list.do?page=17",
+          "final_url": "https://www.mfds.go.kr/brd/m_203/list.do?page=17",
+          "title": "식품의약품안전처>법령/자료>법령정보>법, 시행령, 시행규칙 | 식품의약품안전처 Insert title here",
+          "bytes": 189933,
+          "sha256": "22fd813f00d1f615a705dcb4313766d4eb9d8bb1b4c210db21aa1ca0be72fc3b"
+        },
+        {
+          "page": 18,
+          "file": "ko-laws/page-0018.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_203/list.do?page=18",
+          "final_url": "https://www.mfds.go.kr/brd/m_203/list.do?page=18",
+          "title": "식품의약품안전처>법령/자료>법령정보>법, 시행령, 시행규칙 | 식품의약품안전처 Insert title here",
+          "bytes": 189650,
+          "sha256": "9a14673251d9cf875bd1c5e121378ecc32f5c21f20d5b100fc77c2405ae41405"
+        },
+        {
+          "page": 19,
+          "file": "ko-laws/page-0019.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_203/list.do?page=19",
+          "final_url": "https://www.mfds.go.kr/brd/m_203/list.do?page=19",
+          "title": "식품의약품안전처>법령/자료>법령정보>법, 시행령, 시행규칙 | 식품의약품안전처 Insert title here",
+          "bytes": 189537,
+          "sha256": "0a5bb73ebd3a4c3bbd0f6f633113af7e07b33e05036d4de49e44a249f894916a"
+        },
+        {
+          "page": 20,
+          "file": "ko-laws/page-0020.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_203/list.do?page=20",
+          "final_url": "https://www.mfds.go.kr/brd/m_203/list.do?page=20",
+          "title": "식품의약품안전처>법령/자료>법령정보>법, 시행령, 시행규칙 | 식품의약품안전처 Insert title here",
+          "bytes": 189746,
+          "sha256": "62ae93b178a9f51aac86527fdf688d91b24b54529721f183f97a6c48fe9fe804"
+        },
+        {
+          "page": 21,
+          "file": "ko-laws/page-0021.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_203/list.do?page=21",
+          "final_url": "https://www.mfds.go.kr/brd/m_203/list.do?page=21",
+          "title": "식품의약품안전처>법령/자료>법령정보>법, 시행령, 시행규칙 | 식품의약품안전처 Insert title here",
+          "bytes": 189224,
+          "sha256": "fde56bfbc8d79c5b6e97014eec4a6502a9069fe5bea713dbad13f58392e4e481"
+        },
+        {
+          "page": 22,
+          "file": "ko-laws/page-0022.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_203/list.do?page=22",
+          "final_url": "https://www.mfds.go.kr/brd/m_203/list.do?page=22",
+          "title": "식품의약품안전처>법령/자료>법령정보>법, 시행령, 시행규칙 | 식품의약품안전처 Insert title here",
+          "bytes": 189503,
+          "sha256": "fe7c7b89b6351c52740451387cc8ba4ccbbd744b7e3be02cf48364a636531929"
+        },
+        {
+          "page": 23,
+          "file": "ko-laws/page-0023.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_203/list.do?page=23",
+          "final_url": "https://www.mfds.go.kr/brd/m_203/list.do?page=23",
+          "title": "식품의약품안전처>법령/자료>법령정보>법, 시행령, 시행규칙 | 식품의약품안전처 Insert title here",
+          "bytes": 189012,
+          "sha256": "c56f21fd37cf3ef86ef1b737354b21bd3086cf09b4f9cda6f2986a411a033a2d"
+        },
+        {
+          "page": 24,
+          "file": "ko-laws/page-0024.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_203/list.do?page=24",
+          "final_url": "https://www.mfds.go.kr/brd/m_203/list.do?page=24",
+          "title": "식품의약품안전처>법령/자료>법령정보>법, 시행령, 시행규칙 | 식품의약품안전처 Insert title here",
+          "bytes": 189393,
+          "sha256": "17c8e28ff22482c3b6cae4886a8b8f1f8f974f64d14ef7d31a930439bb4ec3c7"
+        },
+        {
+          "page": 25,
+          "file": "ko-laws/page-0025.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_203/list.do?page=25",
+          "final_url": "https://www.mfds.go.kr/brd/m_203/list.do?page=25",
+          "title": "식품의약품안전처>법령/자료>법령정보>법, 시행령, 시행규칙 | 식품의약품안전처 Insert title here",
+          "bytes": 189058,
+          "sha256": "87213ad7a8cf7e75dcf290a5fa86fd1db0357699276ae817078441ae50a70311"
+        },
+        {
+          "page": 26,
+          "file": "ko-laws/page-0026.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_203/list.do?page=26",
+          "final_url": "https://www.mfds.go.kr/brd/m_203/list.do?page=26",
+          "title": "식품의약품안전처>법령/자료>법령정보>법, 시행령, 시행규칙 | 식품의약품안전처 Insert title here",
+          "bytes": 189043,
+          "sha256": "9dc8f7814d41eccb55cf445e480d6c12e26ce3a1c59847a889ad89d5e3b5534f"
+        },
+        {
+          "page": 27,
+          "file": "ko-laws/page-0027.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_203/list.do?page=27",
+          "final_url": "https://www.mfds.go.kr/brd/m_203/list.do?page=27",
+          "title": "식품의약품안전처>법령/자료>법령정보>법, 시행령, 시행규칙 | 식품의약품안전처 Insert title here",
+          "bytes": 188998,
+          "sha256": "5b64cafabbe13718c28039580b022092ab1a35f175ff91fcca47fd052038dd0e"
+        },
+        {
+          "page": 28,
+          "file": "ko-laws/page-0028.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_203/list.do?page=28",
+          "final_url": "https://www.mfds.go.kr/brd/m_203/list.do?page=28",
+          "title": "식품의약품안전처>법령/자료>법령정보>법, 시행령, 시행규칙 | 식품의약품안전처 Insert title here",
+          "bytes": 188876,
+          "sha256": "3bf9a73c4d5213e7d15880ec28558b468bdaf36bf58ae46d57a8e402d6ba2739"
+        },
+        {
+          "page": 29,
+          "file": "ko-laws/page-0029.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_203/list.do?page=29",
+          "final_url": "https://www.mfds.go.kr/brd/m_203/list.do?page=29",
+          "title": "식품의약품안전처>법령/자료>법령정보>법, 시행령, 시행규칙 | 식품의약품안전처 Insert title here",
+          "bytes": 188817,
+          "sha256": "5915e6d69e0fdd74f487a428fbdd1e1d0dff6c480eb7f03dc0785146a61f5e45"
+        },
+        {
+          "page": 30,
+          "file": "ko-laws/page-0030.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_203/list.do?page=30",
+          "final_url": "https://www.mfds.go.kr/brd/m_203/list.do?page=30",
+          "title": "식품의약품안전처>법령/자료>법령정보>법, 시행령, 시행규칙 | 식품의약품안전처 Insert title here",
+          "bytes": 188716,
+          "sha256": "5841755bf7462e068b7295728692c0d8cb214925bde39bca20c11207cf769e70"
+        },
+        {
+          "page": 31,
+          "file": "ko-laws/page-0031.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_203/list.do?page=31",
+          "final_url": "https://www.mfds.go.kr/brd/m_203/list.do?page=31",
+          "title": "식품의약품안전처>법령/자료>법령정보>법, 시행령, 시행규칙 | 식품의약품안전처 Insert title here",
+          "bytes": 188591,
+          "sha256": "0690d575263a9251cf1128dc7a519afd69f1459018e3993086fae2cb65b1f09b"
+        },
+        {
+          "page": 32,
+          "file": "ko-laws/page-0032.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_203/list.do?page=32",
+          "final_url": "https://www.mfds.go.kr/brd/m_203/list.do?page=32",
+          "title": "식품의약품안전처>법령/자료>법령정보>법, 시행령, 시행규칙 | 식품의약품안전처 Insert title here",
+          "bytes": 188597,
+          "sha256": "2b7908b1dc6436ca4096e58157964caa1aae7da749d5d288163c96c27a20715e"
+        },
+        {
+          "page": 33,
+          "file": "ko-laws/page-0033.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_203/list.do?page=33",
+          "final_url": "https://www.mfds.go.kr/brd/m_203/list.do?page=33",
+          "title": "식품의약품안전처>법령/자료>법령정보>법, 시행령, 시행규칙 | 식품의약품안전처 Insert title here",
+          "bytes": 188380,
+          "sha256": "470339915ef0f26e36b582ec144f9d1b0a39c59e9dc06890e60a6d135230218d"
+        },
+        {
+          "page": 34,
+          "file": "ko-laws/page-0034.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_203/list.do?page=34",
+          "final_url": "https://www.mfds.go.kr/brd/m_203/list.do?page=34",
+          "title": "식품의약품안전처>법령/자료>법령정보>법, 시행령, 시행규칙 | 식품의약품안전처 Insert title here",
+          "bytes": 188588,
+          "sha256": "c0ed163f618db345213558909e55868ef4880cf943654d589df39a25559ac6af"
+        },
+        {
+          "page": 35,
+          "file": "ko-laws/page-0035.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_203/list.do?page=35",
+          "final_url": "https://www.mfds.go.kr/brd/m_203/list.do?page=35",
+          "title": "식품의약품안전처>법령/자료>법령정보>법, 시행령, 시행규칙 | 식품의약품안전처 Insert title here",
+          "bytes": 188650,
+          "sha256": "98bc013287225a79ff3ee52924c7dea9858ec0b024cf03cd37fe697a3d8ae87c"
+        },
+        {
+          "page": 36,
+          "file": "ko-laws/page-0036.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_203/list.do?page=36",
+          "final_url": "https://www.mfds.go.kr/brd/m_203/list.do?page=36",
+          "title": "식품의약품안전처>법령/자료>법령정보>법, 시행령, 시행규칙 | 식품의약품안전처 Insert title here",
+          "bytes": 188837,
+          "sha256": "115484d21ee955d05cc523f4d65fb612a94a844e904111e99c1cbfa929012c62"
+        },
+        {
+          "page": 37,
+          "file": "ko-laws/page-0037.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_203/list.do?page=37",
+          "final_url": "https://www.mfds.go.kr/brd/m_203/list.do?page=37",
+          "title": "식품의약품안전처>법령/자료>법령정보>법, 시행령, 시행규칙 | 식품의약품안전처 Insert title here",
+          "bytes": 189374,
+          "sha256": "fa3831de5b26723e2fd6a93d57f40105e68316f482cbac1434a34ba1d56d691c"
+        },
+        {
+          "page": 38,
+          "file": "ko-laws/page-0038.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_203/list.do?page=38",
+          "final_url": "https://www.mfds.go.kr/brd/m_203/list.do?page=38",
+          "title": "식품의약품안전처>법령/자료>법령정보>법, 시행령, 시행규칙 | 식품의약품안전처 Insert title here",
+          "bytes": 189571,
+          "sha256": "317e114fd3e243581529b8dd27f152436912b770c06ed273eeece273f557334e"
+        },
+        {
+          "page": 39,
+          "file": "ko-laws/page-0039.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_203/list.do?page=39",
+          "final_url": "https://www.mfds.go.kr/brd/m_203/list.do?page=39",
+          "title": "식품의약품안전처>법령/자료>법령정보>법, 시행령, 시행규칙 | 식품의약품안전처 Insert title here",
+          "bytes": 189458,
+          "sha256": "8f6b3eb5a28730dca6a395a5b7edd10f2e9034cca8f6dda4309c7a983081ab40"
+        },
+        {
+          "page": 40,
+          "file": "ko-laws/page-0040.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_203/list.do?page=40",
+          "final_url": "https://www.mfds.go.kr/brd/m_203/list.do?page=40",
+          "title": "식품의약품안전처>법령/자료>법령정보>법, 시행령, 시행규칙 | 식품의약품안전처 Insert title here",
+          "bytes": 189091,
+          "sha256": "fd7d1fd62058457f7622ffdf4bcfef341bc2736b70e513d87155d59afbde112f"
+        },
+        {
+          "page": 41,
+          "file": "ko-laws/page-0041.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_203/list.do?page=41",
+          "final_url": "https://www.mfds.go.kr/brd/m_203/list.do?page=41",
+          "title": "식품의약품안전처>법령/자료>법령정보>법, 시행령, 시행규칙 | 식품의약품안전처 Insert title here",
+          "bytes": 189133,
+          "sha256": "f72f2278b76f28321c18cb4ba1c6d7659420c811ac08c322bc618683aa9fe212"
+        },
+        {
+          "page": 42,
+          "file": "ko-laws/page-0042.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_203/list.do?page=42",
+          "final_url": "https://www.mfds.go.kr/brd/m_203/list.do?page=42",
+          "title": "식품의약품안전처>법령/자료>법령정보>법, 시행령, 시행규칙 | 식품의약품안전처 Insert title here",
+          "bytes": 189236,
+          "sha256": "345c7442e526cef9e9f5bf01327420c3fecc482ef5a4084c5d931f8344a04f9c"
+        },
+        {
+          "page": 43,
+          "file": "ko-laws/page-0043.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_203/list.do?page=43",
+          "final_url": "https://www.mfds.go.kr/brd/m_203/list.do?page=43",
+          "title": "식품의약품안전처>법령/자료>법령정보>법, 시행령, 시행규칙 | 식품의약품안전처 Insert title here",
+          "bytes": 189009,
+          "sha256": "d37fb3865493172fd5180a5b69a98ade98c6ea90729e6aa21aeacb9610598920"
+        },
+        {
+          "page": 44,
+          "file": "ko-laws/page-0044.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_203/list.do?page=44",
+          "final_url": "https://www.mfds.go.kr/brd/m_203/list.do?page=44",
+          "title": "식품의약품안전처>법령/자료>법령정보>법, 시행령, 시행규칙 | 식품의약품안전처 Insert title here",
+          "bytes": 189409,
+          "sha256": "1f357427f5a4022c003694cec68dd289f0750980e7a5cf825fc1de29334744bc"
+        },
+        {
+          "page": 45,
+          "file": "ko-laws/page-0045.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_203/list.do?page=45",
+          "final_url": "https://www.mfds.go.kr/brd/m_203/list.do?page=45",
+          "title": "식품의약품안전처>법령/자료>법령정보>법, 시행령, 시행규칙 | 식품의약품안전처 Insert title here",
+          "bytes": 189377,
+          "sha256": "7cbd4ed93fc4d8c9eff77eebc57a838e8a0c557430a781a140f3ce51c8710988"
+        },
+        {
+          "page": 46,
+          "file": "ko-laws/page-0046.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_203/list.do?page=46",
+          "final_url": "https://www.mfds.go.kr/brd/m_203/list.do?page=46",
+          "title": "식품의약품안전처>법령/자료>법령정보>법, 시행령, 시행규칙 | 식품의약품안전처 Insert title here",
+          "bytes": 189346,
+          "sha256": "d0d46fc3b17366dc00cc448788a8e4ae684e70b2873645ce634b9ed71ba7d77c"
+        },
+        {
+          "page": 47,
+          "file": "ko-laws/page-0047.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_203/list.do?page=47",
+          "final_url": "https://www.mfds.go.kr/brd/m_203/list.do?page=47",
+          "title": "식품의약품안전처>법령/자료>법령정보>법, 시행령, 시행규칙 | 식품의약품안전처 Insert title here",
+          "bytes": 188987,
+          "sha256": "75cc555239ddd3b55d8a83e01758ae0bebabe574277cf7af095363503c4fc167"
+        },
+        {
+          "page": 48,
+          "file": "ko-laws/page-0048.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_203/list.do?page=48",
+          "final_url": "https://www.mfds.go.kr/brd/m_203/list.do?page=48",
+          "title": "식품의약품안전처>법령/자료>법령정보>법, 시행령, 시행규칙 | 식품의약품안전처 Insert title here",
+          "bytes": 189446,
+          "sha256": "4f5e2baafe7ff1b4ec8ab152bf22bd2c95817244f6fa6e1f068ffbccd7e52014"
+        },
+        {
+          "page": 49,
+          "file": "ko-laws/page-0049.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_203/list.do?page=49",
+          "final_url": "https://www.mfds.go.kr/brd/m_203/list.do?page=49",
+          "title": "식품의약품안전처>법령/자료>법령정보>법, 시행령, 시행규칙 | 식품의약품안전처 Insert title here",
+          "bytes": 190139,
+          "sha256": "8d8296229a471fba83c87a79aa5d2c2ecc7c87fad127943654626bb2ecb93c24"
+        },
+        {
+          "page": 50,
+          "file": "ko-laws/page-0050.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_203/list.do?page=50",
+          "final_url": "https://www.mfds.go.kr/brd/m_203/list.do?page=50",
+          "title": "식품의약품안전처>법령/자료>법령정보>법, 시행령, 시행규칙 | 식품의약품안전처 Insert title here",
+          "bytes": 189446,
+          "sha256": "a62e8bc337ff8c8e6b1a8d66737bdaf8f9e5c97447731117c0a53d475194ad08"
+        },
+        {
+          "page": 51,
+          "file": "ko-laws/page-0051.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_203/list.do?page=51",
+          "final_url": "https://www.mfds.go.kr/brd/m_203/list.do?page=51",
+          "title": "식품의약품안전처>법령/자료>법령정보>법, 시행령, 시행규칙 | 식품의약품안전처 Insert title here",
+          "bytes": 189701,
+          "sha256": "b334e76dff2b0adfd63558bee90f294fbceaf55b1bee587578bee159a2221847"
+        },
+        {
+          "page": 52,
+          "file": "ko-laws/page-0052.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_203/list.do?page=52",
+          "final_url": "https://www.mfds.go.kr/brd/m_203/list.do?page=52",
+          "title": "식품의약품안전처>법령/자료>법령정보>법, 시행령, 시행규칙 | 식품의약품안전처 Insert title here",
+          "bytes": 189718,
+          "sha256": "4cf87bfddaa1aa0cc7850b3183e2ec8557cc562d6d2ab1ee78089fe95263290a"
+        },
+        {
+          "page": 53,
+          "file": "ko-laws/page-0053.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_203/list.do?page=53",
+          "final_url": "https://www.mfds.go.kr/brd/m_203/list.do?page=53",
+          "title": "식품의약품안전처>법령/자료>법령정보>법, 시행령, 시행규칙 | 식품의약품안전처 Insert title here",
+          "bytes": 189880,
+          "sha256": "9335763293f91abebe6f002dbcac51f999f9cdc41496b0c6b6fcc29fc9fca719"
+        },
+        {
+          "page": 54,
+          "file": "ko-laws/page-0054.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_203/list.do?page=54",
+          "final_url": "https://www.mfds.go.kr/brd/m_203/list.do?page=54",
+          "title": "식품의약품안전처>법령/자료>법령정보>법, 시행령, 시행규칙 | 식품의약품안전처 Insert title here",
+          "bytes": 189919,
+          "sha256": "f1bc1aa6d70989f84fe4bcf0dbba72d74df58a602e46cc5eef249965f321ce4f"
+        },
+        {
+          "page": 55,
+          "file": "ko-laws/page-0055.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_203/list.do?page=55",
+          "final_url": "https://www.mfds.go.kr/brd/m_203/list.do?page=55",
+          "title": "식품의약품안전처>법령/자료>법령정보>법, 시행령, 시행규칙 | 식품의약품안전처 Insert title here",
+          "bytes": 190077,
+          "sha256": "464fc59b9948747bdf7e2914fbaef303dfa2a6b2eef5387a77658fb967c6452b"
+        },
+        {
+          "page": 56,
+          "file": "ko-laws/page-0056.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_203/list.do?page=56",
+          "final_url": "https://www.mfds.go.kr/brd/m_203/list.do?page=56",
+          "title": "식품의약품안전처>법령/자료>법령정보>법, 시행령, 시행규칙 | 식품의약품안전처 Insert title here",
+          "bytes": 190397,
+          "sha256": "dcc0f25e08bceec85a3bbb2d3fb0c4f2f3c1eff0b20788ba78c304f65ae9a5e3"
+        },
+        {
+          "page": 57,
+          "file": "ko-laws/page-0057.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_203/list.do?page=57",
+          "final_url": "https://www.mfds.go.kr/brd/m_203/list.do?page=57",
+          "title": "식품의약품안전처>법령/자료>법령정보>법, 시행령, 시행규칙 | 식품의약품안전처 Insert title here",
+          "bytes": 189554,
+          "sha256": "095f7ade84029a7a3683fdce1e30c2a9f7ebcd990168429d1b7ede64625dd423"
+        },
+        {
+          "page": 58,
+          "file": "ko-laws/page-0058.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_203/list.do?page=58",
+          "final_url": "https://www.mfds.go.kr/brd/m_203/list.do?page=58",
+          "title": "식품의약품안전처>법령/자료>법령정보>법, 시행령, 시행규칙 | 식품의약품안전처 Insert title here",
+          "bytes": 189725,
+          "sha256": "e2274aab9aed161c8e7a5dd9518bbe2b1c39ce337c742912a993ef31a9a78692"
+        },
+        {
+          "page": 59,
+          "file": "ko-laws/page-0059.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_203/list.do?page=59",
+          "final_url": "https://www.mfds.go.kr/brd/m_203/list.do?page=59",
+          "title": "식품의약품안전처>법령/자료>법령정보>법, 시행령, 시행규칙 | 식품의약품안전처 Insert title here",
+          "bytes": 189584,
+          "sha256": "d843f52ce25463e3e18eea0cd79a88794ce42c6c5881f7cf5667a25ac89f26e9"
+        },
+        {
+          "page": 60,
+          "file": "ko-laws/page-0060.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_203/list.do?page=60",
+          "final_url": "https://www.mfds.go.kr/brd/m_203/list.do?page=60",
+          "title": "식품의약품안전처>법령/자료>법령정보>법, 시행령, 시행규칙 | 식품의약품안전처 Insert title here",
+          "bytes": 190422,
+          "sha256": "8b402b904186de53bb9a7f47ee3cbbe611350827609743223c3684d28defd2b5"
         }
       ],
       "errors": [],
@@ -478,7 +982,7 @@
           "final_url": "https://www.mfds.go.kr/brd/m_211/list.do",
           "title": "식품의약품안전처>법령/자료>법령정보>고시훈령예규>고시전문 | 식품의약품안전처 Insert title here",
           "bytes": 225793,
-          "sha256": "30814b69e36143f0db192a0c6c906eac9e059d750d5cb76f41c57a201a4282f9"
+          "sha256": "29efbd82c36391c64db3acce0bbdca98438272bdbc5b93d6a2ab7a1467c0e4a1"
         },
         {
           "page": 2,
@@ -487,7 +991,7 @@
           "final_url": "https://www.mfds.go.kr/brd/m_211/list.do?page=2",
           "title": "식품의약품안전처>법령/자료>법령정보>고시훈령예규>고시전문 | 식품의약품안전처 Insert title here",
           "bytes": 227931,
-          "sha256": "a4239642870f62e1d57e4d36798f83ef02dc7cdd058d5ba379cabb43f13630f2"
+          "sha256": "fdd3a620c2bbe571096f6b4838ba5a260bfea0f8baf2080ab0a37522c7f80614"
         },
         {
           "page": 3,
@@ -496,7 +1000,7 @@
           "final_url": "https://www.mfds.go.kr/brd/m_211/list.do?page=3",
           "title": "식품의약품안전처>법령/자료>법령정보>고시훈령예규>고시전문 | 식품의약품안전처 Insert title here",
           "bytes": 225444,
-          "sha256": "5a6c10a69b0c2d2be86cc30ffebadfb434a9e8dff82f337d53ef2dbf83e497a0"
+          "sha256": "7e1b3456ac24cd09eda2e69fbe1a2d5e0679eb88ea5295a3e34cefa2c5666b14"
         },
         {
           "page": 4,
@@ -505,7 +1009,7 @@
           "final_url": "https://www.mfds.go.kr/brd/m_211/list.do?page=4",
           "title": "식품의약품안전처>법령/자료>법령정보>고시훈령예규>고시전문 | 식품의약품안전처 Insert title here",
           "bytes": 240713,
-          "sha256": "3a9eb6b0ee9bf6646831db8591a01d13d3303e0e4c68a6cb1ba1c49716404527"
+          "sha256": "5dffcdee3bc1b02fe3e790287acc23fefcb6162d1712942d7e0334d33913a7f7"
         },
         {
           "page": 5,
@@ -514,7 +1018,502 @@
           "final_url": "https://www.mfds.go.kr/brd/m_211/list.do?page=5",
           "title": "식품의약품안전처>법령/자료>법령정보>고시훈령예규>고시전문 | 식품의약품안전처 Insert title here",
           "bytes": 222789,
-          "sha256": "a30340713664cdecbdd081d924f13b6112c147b2ace6f2ddead78447e5045c48"
+          "sha256": "1d7317b7ea239f6254a3770f9fc576bf83b7d01996042b53a67b610c1214dc34"
+        },
+        {
+          "page": 6,
+          "file": "ko-notifications/page-0006.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_211/list.do?page=6",
+          "final_url": "https://www.mfds.go.kr/brd/m_211/list.do?page=6",
+          "title": "식품의약품안전처>법령/자료>법령정보>고시훈령예규>고시전문 | 식품의약품안전처 Insert title here",
+          "bytes": 222880,
+          "sha256": "d66c84f113577ff721080ee81506b1db0163f52ba2d8ce2ff76fa3cb0dd85472"
+        },
+        {
+          "page": 7,
+          "file": "ko-notifications/page-0007.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_211/list.do?page=7",
+          "final_url": "https://www.mfds.go.kr/brd/m_211/list.do?page=7",
+          "title": "식품의약품안전처>법령/자료>법령정보>고시훈령예규>고시전문 | 식품의약품안전처 Insert title here",
+          "bytes": 225259,
+          "sha256": "eee912e15af95a3645a1a19170af71fbc47adaf20e1cbf663b3fc746ea9c1e32"
+        },
+        {
+          "page": 8,
+          "file": "ko-notifications/page-0008.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_211/list.do?page=8",
+          "final_url": "https://www.mfds.go.kr/brd/m_211/list.do?page=8",
+          "title": "식품의약품안전처>법령/자료>법령정보>고시훈령예규>고시전문 | 식품의약품안전처 Insert title here",
+          "bytes": 225371,
+          "sha256": "8eba32a296e5fdb1c1a07fc37272531e72ed68ae340dd0f67d9fccadfa232be8"
+        },
+        {
+          "page": 9,
+          "file": "ko-notifications/page-0009.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_211/list.do?page=9",
+          "final_url": "https://www.mfds.go.kr/brd/m_211/list.do?page=9",
+          "title": "식품의약품안전처>법령/자료>법령정보>고시훈령예규>고시전문 | 식품의약품안전처 Insert title here",
+          "bytes": 225291,
+          "sha256": "850d0edb2f27347e71a107624503cd4b4d47e207ec58a040b54fb6b5915cf336"
+        },
+        {
+          "page": 10,
+          "file": "ko-notifications/page-0010.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_211/list.do?page=10",
+          "final_url": "https://www.mfds.go.kr/brd/m_211/list.do?page=10",
+          "title": "식품의약품안전처>법령/자료>법령정보>고시훈령예규>고시전문 | 식품의약품안전처 Insert title here",
+          "bytes": 225620,
+          "sha256": "b0fb97b956f0d945c286c1f05d7b9c9643e0e5bf3fa744611b88a0b5231d02c2"
+        },
+        {
+          "page": 11,
+          "file": "ko-notifications/page-0011.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_211/list.do?page=11",
+          "final_url": "https://www.mfds.go.kr/brd/m_211/list.do?page=11",
+          "title": "식품의약품안전처>법령/자료>법령정보>고시훈령예규>고시전문 | 식품의약품안전처 Insert title here",
+          "bytes": 225483,
+          "sha256": "612429af164f7a0cb02d18686cea5e65166cb6ba57114a9bf3d6bcad11551675"
+        },
+        {
+          "page": 12,
+          "file": "ko-notifications/page-0012.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_211/list.do?page=12",
+          "final_url": "https://www.mfds.go.kr/brd/m_211/list.do?page=12",
+          "title": "식품의약품안전처>법령/자료>법령정보>고시훈령예규>고시전문 | 식품의약품안전처 Insert title here",
+          "bytes": 245455,
+          "sha256": "2c16874e8557ed0db5e555b7c4d665f438d37effa8e9ce566710e04a3782bcac"
+        },
+        {
+          "page": 13,
+          "file": "ko-notifications/page-0013.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_211/list.do?page=13",
+          "final_url": "https://www.mfds.go.kr/brd/m_211/list.do?page=13",
+          "title": "식품의약품안전처>법령/자료>법령정보>고시훈령예규>고시전문 | 식품의약품안전처 Insert title here",
+          "bytes": 223877,
+          "sha256": "f5f367c932875cebb51ae5a2207211c76de73d84a03bd87c72466b097936e7d9"
+        },
+        {
+          "page": 14,
+          "file": "ko-notifications/page-0014.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_211/list.do?page=14",
+          "final_url": "https://www.mfds.go.kr/brd/m_211/list.do?page=14",
+          "title": "식품의약품안전처>법령/자료>법령정보>고시훈령예규>고시전문 | 식품의약품안전처 Insert title here",
+          "bytes": 222904,
+          "sha256": "8042f2c6e68fffbb8cf06b63e0d15388f6dbefb4ac9e765c25b293399182a8ce"
+        },
+        {
+          "page": 15,
+          "file": "ko-notifications/page-0015.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_211/list.do?page=15",
+          "final_url": "https://www.mfds.go.kr/brd/m_211/list.do?page=15",
+          "title": "식품의약품안전처>법령/자료>법령정보>고시훈령예규>고시전문 | 식품의약품안전처 Insert title here",
+          "bytes": 228126,
+          "sha256": "a85049a024345ea519e6554713955e2cb485eb7d40a3f498e425c931df103936"
+        },
+        {
+          "page": 16,
+          "file": "ko-notifications/page-0016.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_211/list.do?page=16",
+          "final_url": "https://www.mfds.go.kr/brd/m_211/list.do?page=16",
+          "title": "식품의약품안전처>법령/자료>법령정보>고시훈령예규>고시전문 | 식품의약품안전처 Insert title here",
+          "bytes": 225871,
+          "sha256": "5d6ed37a1ce7ea8ae60d25855bd1730b350938944a8c6bfe3eecb2b2e0bde55a"
+        },
+        {
+          "page": 17,
+          "file": "ko-notifications/page-0017.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_211/list.do?page=17",
+          "final_url": "https://www.mfds.go.kr/brd/m_211/list.do?page=17",
+          "title": "식품의약품안전처>법령/자료>법령정보>고시훈령예규>고시전문 | 식품의약품안전처 Insert title here",
+          "bytes": 223974,
+          "sha256": "63e78d0b043e702a850f386f7964ece3905e74794fba2fb5b5118e6adf711b54"
+        },
+        {
+          "page": 18,
+          "file": "ko-notifications/page-0018.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_211/list.do?page=18",
+          "final_url": "https://www.mfds.go.kr/brd/m_211/list.do?page=18",
+          "title": "식품의약품안전처>법령/자료>법령정보>고시훈령예규>고시전문 | 식품의약품안전처 Insert title here",
+          "bytes": 224754,
+          "sha256": "0c9f1f678975f7c6b9f3c88b6e38bbb628205d68ff0d653a585b4f125fa15b11"
+        },
+        {
+          "page": 19,
+          "file": "ko-notifications/page-0019.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_211/list.do?page=19",
+          "final_url": "https://www.mfds.go.kr/brd/m_211/list.do?page=19",
+          "title": "식품의약품안전처>법령/자료>법령정보>고시훈령예규>고시전문 | 식품의약품안전처 Insert title here",
+          "bytes": 226646,
+          "sha256": "5e17a1cc5c4812645a08535a57932a008f306663327e15d692484ba2a03511dd"
+        },
+        {
+          "page": 20,
+          "file": "ko-notifications/page-0020.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_211/list.do?page=20",
+          "final_url": "https://www.mfds.go.kr/brd/m_211/list.do?page=20",
+          "title": "식품의약품안전처>법령/자료>법령정보>고시훈령예규>고시전문 | 식품의약품안전처 Insert title here",
+          "bytes": 235353,
+          "sha256": "db5f328404943e1a09e6ab612a333cbd59d84d4a8b3ff344e349bf658be92b3c"
+        },
+        {
+          "page": 21,
+          "file": "ko-notifications/page-0021.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_211/list.do?page=21",
+          "final_url": "https://www.mfds.go.kr/brd/m_211/list.do?page=21",
+          "title": "식품의약품안전처>법령/자료>법령정보>고시훈령예규>고시전문 | 식품의약품안전처 Insert title here",
+          "bytes": 223432,
+          "sha256": "1a85d393bf1c5df4ca0a4e38be37a3e441094b5de1e8612490ec94d489337b3a"
+        },
+        {
+          "page": 22,
+          "file": "ko-notifications/page-0022.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_211/list.do?page=22",
+          "final_url": "https://www.mfds.go.kr/brd/m_211/list.do?page=22",
+          "title": "식품의약품안전처>법령/자료>법령정보>고시훈령예규>고시전문 | 식품의약품안전처 Insert title here",
+          "bytes": 223881,
+          "sha256": "7241fdc94fc456efa81b9b362c3907024729e5eff27a77b7c6857cee485e3c0a"
+        },
+        {
+          "page": 23,
+          "file": "ko-notifications/page-0023.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_211/list.do?page=23",
+          "final_url": "https://www.mfds.go.kr/brd/m_211/list.do?page=23",
+          "title": "식품의약품안전처>법령/자료>법령정보>고시훈령예규>고시전문 | 식품의약품안전처 Insert title here",
+          "bytes": 216692,
+          "sha256": "2860025f8a3f70f4a71cc11a2eddbb6b2114865cdc7aa8bd82e5e9de09dc2eab"
+        },
+        {
+          "page": 24,
+          "file": "ko-notifications/page-0024.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_211/list.do?page=24",
+          "final_url": "https://www.mfds.go.kr/brd/m_211/list.do?page=24",
+          "title": "식품의약품안전처>법령/자료>법령정보>고시훈령예규>고시전문 | 식품의약품안전처 Insert title here",
+          "bytes": 231300,
+          "sha256": "016d3ab842bf3d7298a4492752a3d68783a3e44b5d602c15cd91da88027840da"
+        },
+        {
+          "page": 25,
+          "file": "ko-notifications/page-0025.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_211/list.do?page=25",
+          "final_url": "https://www.mfds.go.kr/brd/m_211/list.do?page=25",
+          "title": "식품의약품안전처>법령/자료>법령정보>고시훈령예규>고시전문 | 식품의약품안전처 Insert title here",
+          "bytes": 223781,
+          "sha256": "c401301017d7873032f3ad42cdccdd1300f7f14454282d3be8e84af1b4d30a73"
+        },
+        {
+          "page": 26,
+          "file": "ko-notifications/page-0026.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_211/list.do?page=26",
+          "final_url": "https://www.mfds.go.kr/brd/m_211/list.do?page=26",
+          "title": "식품의약품안전처>법령/자료>법령정보>고시훈령예규>고시전문 | 식품의약품안전처 Insert title here",
+          "bytes": 224848,
+          "sha256": "75ec62b6ac7744576c92cba5112b1f56eff2530b983f8aa4e347275a54441324"
+        },
+        {
+          "page": 27,
+          "file": "ko-notifications/page-0027.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_211/list.do?page=27",
+          "final_url": "https://www.mfds.go.kr/brd/m_211/list.do?page=27",
+          "title": "식품의약품안전처>법령/자료>법령정보>고시훈령예규>고시전문 | 식품의약품안전처 Insert title here",
+          "bytes": 223479,
+          "sha256": "76f3f9e1b5e8534e29f4d2a71179a1f82a819bc8882b038eb9a9a50bb4bc0966"
+        },
+        {
+          "page": 28,
+          "file": "ko-notifications/page-0028.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_211/list.do?page=28",
+          "final_url": "https://www.mfds.go.kr/brd/m_211/list.do?page=28",
+          "title": "식품의약품안전처>법령/자료>법령정보>고시훈령예규>고시전문 | 식품의약품안전처 Insert title here",
+          "bytes": 213036,
+          "sha256": "f76850a831ba722ca14f4dbeb0b0221c6f4ba848559e951d57b62476e8ea4026"
+        },
+        {
+          "page": 29,
+          "file": "ko-notifications/page-0029.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_211/list.do?page=29",
+          "final_url": "https://www.mfds.go.kr/brd/m_211/list.do?page=29",
+          "title": "식품의약품안전처>법령/자료>법령정보>고시훈령예규>고시전문 | 식품의약품안전처 Insert title here",
+          "bytes": 224709,
+          "sha256": "0587f8ce5372ba60264259afc5689102f80938de771d9196c13a04b3aea1d9e5"
+        },
+        {
+          "page": 30,
+          "file": "ko-notifications/page-0030.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_211/list.do?page=30",
+          "final_url": "https://www.mfds.go.kr/brd/m_211/list.do?page=30",
+          "title": "식품의약품안전처>법령/자료>법령정보>고시훈령예규>고시전문 | 식품의약품안전처 Insert title here",
+          "bytes": 212501,
+          "sha256": "fa95bf7b23e463596f4bbc7c9950ad49068d8c2f3cb7c9d3163ce4dab9458db8"
+        },
+        {
+          "page": 31,
+          "file": "ko-notifications/page-0031.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_211/list.do?page=31",
+          "final_url": "https://www.mfds.go.kr/brd/m_211/list.do?page=31",
+          "title": "식품의약품안전처>법령/자료>법령정보>고시훈령예규>고시전문 | 식품의약품안전처 Insert title here",
+          "bytes": 213322,
+          "sha256": "db7f71233ddfbd7b7076d0be5f0b05ebc589a1ab062b8ceffdbb0aeb3ea7ab77"
+        },
+        {
+          "page": 32,
+          "file": "ko-notifications/page-0032.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_211/list.do?page=32",
+          "final_url": "https://www.mfds.go.kr/brd/m_211/list.do?page=32",
+          "title": "식품의약품안전처>법령/자료>법령정보>고시훈령예규>고시전문 | 식품의약품안전처 Insert title here",
+          "bytes": 213076,
+          "sha256": "6bdb53e1fca369fdcc1426952ac04062fd2ca944d3264b24e0c1d657f8f9e4e7"
+        },
+        {
+          "page": 33,
+          "file": "ko-notifications/page-0033.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_211/list.do?page=33",
+          "final_url": "https://www.mfds.go.kr/brd/m_211/list.do?page=33",
+          "title": "식품의약품안전처>법령/자료>법령정보>고시훈령예규>고시전문 | 식품의약품안전처 Insert title here",
+          "bytes": 212693,
+          "sha256": "5327e4da8cc009591ededd52b48681d85f530adfea23c765e4196fe99496c3c4"
+        },
+        {
+          "page": 34,
+          "file": "ko-notifications/page-0034.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_211/list.do?page=34",
+          "final_url": "https://www.mfds.go.kr/brd/m_211/list.do?page=34",
+          "title": "식품의약품안전처>법령/자료>법령정보>고시훈령예규>고시전문 | 식품의약품안전처 Insert title here",
+          "bytes": 213046,
+          "sha256": "96ad1a12321ef89143955299cc09cd96c4f378b9f668bfa5e3e5118518afee00"
+        },
+        {
+          "page": 35,
+          "file": "ko-notifications/page-0035.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_211/list.do?page=35",
+          "final_url": "https://www.mfds.go.kr/brd/m_211/list.do?page=35",
+          "title": "식품의약품안전처>법령/자료>법령정보>고시훈령예규>고시전문 | 식품의약품안전처 Insert title here",
+          "bytes": 212724,
+          "sha256": "8f745322bd14e48bdd00e46a69250ea1f2c3ff0c5b5c38c629123f267fa05910"
+        },
+        {
+          "page": 36,
+          "file": "ko-notifications/page-0036.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_211/list.do?page=36",
+          "final_url": "https://www.mfds.go.kr/brd/m_211/list.do?page=36",
+          "title": "식품의약품안전처>법령/자료>법령정보>고시훈령예규>고시전문 | 식품의약품안전처 Insert title here",
+          "bytes": 216255,
+          "sha256": "4bb742d6823002729a870cac8f4b0a5330fbc41de0a66155f094659d571458ca"
+        },
+        {
+          "page": 37,
+          "file": "ko-notifications/page-0037.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_211/list.do?page=37",
+          "final_url": "https://www.mfds.go.kr/brd/m_211/list.do?page=37",
+          "title": "식품의약품안전처>법령/자료>법령정보>고시훈령예규>고시전문 | 식품의약품안전처 Insert title here",
+          "bytes": 213193,
+          "sha256": "d70734ee623a5524a79ac26a125d057f5717ec205c3ddd4d27d062806deb1381"
+        },
+        {
+          "page": 38,
+          "file": "ko-notifications/page-0038.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_211/list.do?page=38",
+          "final_url": "https://www.mfds.go.kr/brd/m_211/list.do?page=38",
+          "title": "식품의약품안전처>법령/자료>법령정보>고시훈령예규>고시전문 | 식품의약품안전처 Insert title here",
+          "bytes": 215093,
+          "sha256": "93b1f77e6247392f19bea6b1ee4423b0e3b00fb668de23adaf8d72d5f0aba03d"
+        },
+        {
+          "page": 39,
+          "file": "ko-notifications/page-0039.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_211/list.do?page=39",
+          "final_url": "https://www.mfds.go.kr/brd/m_211/list.do?page=39",
+          "title": "식품의약품안전처>법령/자료>법령정보>고시훈령예규>고시전문 | 식품의약품안전처 Insert title here",
+          "bytes": 213356,
+          "sha256": "59aa732946c921ab320293ff5b66544c9f10486d919516fb1a411e2397e5599d"
+        },
+        {
+          "page": 40,
+          "file": "ko-notifications/page-0040.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_211/list.do?page=40",
+          "final_url": "https://www.mfds.go.kr/brd/m_211/list.do?page=40",
+          "title": "식품의약품안전처>법령/자료>법령정보>고시훈령예규>고시전문 | 식품의약품안전처 Insert title here",
+          "bytes": 214376,
+          "sha256": "330bef50106da4700f9855926b2a17291d50bc15690e07b1f7bafc73636a5eac"
+        },
+        {
+          "page": 41,
+          "file": "ko-notifications/page-0041.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_211/list.do?page=41",
+          "final_url": "https://www.mfds.go.kr/brd/m_211/list.do?page=41",
+          "title": "식품의약품안전처>법령/자료>법령정보>고시훈령예규>고시전문 | 식품의약품안전처 Insert title here",
+          "bytes": 228875,
+          "sha256": "3e0c5c356a396ee4ac7dbe53d8dc39504fc2cf5915176e53bb58775dae6d98c1"
+        },
+        {
+          "page": 42,
+          "file": "ko-notifications/page-0042.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_211/list.do?page=42",
+          "final_url": "https://www.mfds.go.kr/brd/m_211/list.do?page=42",
+          "title": "식품의약품안전처>법령/자료>법령정보>고시훈령예규>고시전문 | 식품의약품안전처 Insert title here",
+          "bytes": 215546,
+          "sha256": "97cbc15709b5cede51b4d5194c5cc187be1931fb0d716aefc99d85e2c6c81f8f"
+        },
+        {
+          "page": 43,
+          "file": "ko-notifications/page-0043.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_211/list.do?page=43",
+          "final_url": "https://www.mfds.go.kr/brd/m_211/list.do?page=43",
+          "title": "식품의약품안전처>법령/자료>법령정보>고시훈령예규>고시전문 | 식품의약품안전처 Insert title here",
+          "bytes": 219845,
+          "sha256": "5353af99edd602b582f4801e38eed7359e2df3da98426e7091bd8a9460a8bfcd"
+        },
+        {
+          "page": 44,
+          "file": "ko-notifications/page-0044.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_211/list.do?page=44",
+          "final_url": "https://www.mfds.go.kr/brd/m_211/list.do?page=44",
+          "title": "식품의약품안전처>법령/자료>법령정보>고시훈령예규>고시전문 | 식품의약품안전처 Insert title here",
+          "bytes": 220191,
+          "sha256": "a567b8f9407ea51bf8dfa080caa43a559779b607535d5230fcedff8e9d8cfda8"
+        },
+        {
+          "page": 45,
+          "file": "ko-notifications/page-0045.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_211/list.do?page=45",
+          "final_url": "https://www.mfds.go.kr/brd/m_211/list.do?page=45",
+          "title": "식품의약품안전처>법령/자료>법령정보>고시훈령예규>고시전문 | 식품의약품안전처 Insert title here",
+          "bytes": 217599,
+          "sha256": "3cb72a0d5f74f5d149b08577ef52ef3013149c8634ef8b69752b181ffaeb0322"
+        },
+        {
+          "page": 46,
+          "file": "ko-notifications/page-0046.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_211/list.do?page=46",
+          "final_url": "https://www.mfds.go.kr/brd/m_211/list.do?page=46",
+          "title": "식품의약품안전처>법령/자료>법령정보>고시훈령예규>고시전문 | 식품의약품안전처 Insert title here",
+          "bytes": 215332,
+          "sha256": "fb60e948e7325e810ab28db40871ee13c63db64fd3e1d0a91dbd8b523b5891e3"
+        },
+        {
+          "page": 47,
+          "file": "ko-notifications/page-0047.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_211/list.do?page=47",
+          "final_url": "https://www.mfds.go.kr/brd/m_211/list.do?page=47",
+          "title": "식품의약품안전처>법령/자료>법령정보>고시훈령예규>고시전문 | 식품의약품안전처 Insert title here",
+          "bytes": 212848,
+          "sha256": "58fb51e83918ee5d47822a362e7dc9df4f0a30dc90145e8ff10e7fdb1e87e31b"
+        },
+        {
+          "page": 48,
+          "file": "ko-notifications/page-0048.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_211/list.do?page=48",
+          "final_url": "https://www.mfds.go.kr/brd/m_211/list.do?page=48",
+          "title": "식품의약품안전처>법령/자료>법령정보>고시훈령예규>고시전문 | 식품의약품안전처 Insert title here",
+          "bytes": 217929,
+          "sha256": "dfb91fb70169d15a0025d612cbde46c7cafd4c443df383fe71082152f40a126c"
+        },
+        {
+          "page": 49,
+          "file": "ko-notifications/page-0049.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_211/list.do?page=49",
+          "final_url": "https://www.mfds.go.kr/brd/m_211/list.do?page=49",
+          "title": "식품의약품안전처>법령/자료>법령정보>고시훈령예규>고시전문 | 식품의약품안전처 Insert title here",
+          "bytes": 214517,
+          "sha256": "a593a833ebb9926ebf3e87e95a7e5bf093823cb1cb2a2b2808c63d0499e3b60c"
+        },
+        {
+          "page": 50,
+          "file": "ko-notifications/page-0050.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_211/list.do?page=50",
+          "final_url": "https://www.mfds.go.kr/brd/m_211/list.do?page=50",
+          "title": "식품의약품안전처>법령/자료>법령정보>고시훈령예규>고시전문 | 식품의약품안전처 Insert title here",
+          "bytes": 215299,
+          "sha256": "5d2ff458b936c2f8a397b804e615938ea6ae299523077baa942bdd033abcaf2f"
+        },
+        {
+          "page": 51,
+          "file": "ko-notifications/page-0051.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_211/list.do?page=51",
+          "final_url": "https://www.mfds.go.kr/brd/m_211/list.do?page=51",
+          "title": "식품의약품안전처>법령/자료>법령정보>고시훈령예규>고시전문 | 식품의약품안전처 Insert title here",
+          "bytes": 213496,
+          "sha256": "9b9531728640c57d1829c7d58c74b9b408c0de183ef77bbcbe9ccd424931023e"
+        },
+        {
+          "page": 52,
+          "file": "ko-notifications/page-0052.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_211/list.do?page=52",
+          "final_url": "https://www.mfds.go.kr/brd/m_211/list.do?page=52",
+          "title": "식품의약품안전처>법령/자료>법령정보>고시훈령예규>고시전문 | 식품의약품안전처 Insert title here",
+          "bytes": 216711,
+          "sha256": "e0a0eb863e52cd8b99915885b897d804d80aa61fcb46fd19dcdda48e5251d38f"
+        },
+        {
+          "page": 53,
+          "file": "ko-notifications/page-0053.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_211/list.do?page=53",
+          "final_url": "https://www.mfds.go.kr/brd/m_211/list.do?page=53",
+          "title": "식품의약품안전처>법령/자료>법령정보>고시훈령예규>고시전문 | 식품의약품안전처 Insert title here",
+          "bytes": 213551,
+          "sha256": "22f4454271fc4e10c53b9a2c6bcad7b29039e05b50eadbec8c2a9bec7c80ec3f"
+        },
+        {
+          "page": 54,
+          "file": "ko-notifications/page-0054.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_211/list.do?page=54",
+          "final_url": "https://www.mfds.go.kr/brd/m_211/list.do?page=54",
+          "title": "식품의약품안전처>법령/자료>법령정보>고시훈령예규>고시전문 | 식품의약품안전처 Insert title here",
+          "bytes": 214170,
+          "sha256": "9e2bf19658ba297a5af0ce17136d12613c79472beb51f66b7532ab307cfc74e0"
+        },
+        {
+          "page": 55,
+          "file": "ko-notifications/page-0055.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_211/list.do?page=55",
+          "final_url": "https://www.mfds.go.kr/brd/m_211/list.do?page=55",
+          "title": "식품의약품안전처>법령/자료>법령정보>고시훈령예규>고시전문 | 식품의약품안전처 Insert title here",
+          "bytes": 213541,
+          "sha256": "24db335b2c20d5701d3b325a72f4e0a612f0b0e1735409ef11c1492d51a76784"
+        },
+        {
+          "page": 56,
+          "file": "ko-notifications/page-0056.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_211/list.do?page=56",
+          "final_url": "https://www.mfds.go.kr/brd/m_211/list.do?page=56",
+          "title": "식품의약품안전처>법령/자료>법령정보>고시훈령예규>고시전문 | 식품의약품안전처 Insert title here",
+          "bytes": 214381,
+          "sha256": "9e0ddad259c109d09039b06ccd2d67b4b77fa40bb789333e3a0619687357793a"
+        },
+        {
+          "page": 57,
+          "file": "ko-notifications/page-0057.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_211/list.do?page=57",
+          "final_url": "https://www.mfds.go.kr/brd/m_211/list.do?page=57",
+          "title": "식품의약품안전처>법령/자료>법령정보>고시훈령예규>고시전문 | 식품의약품안전처 Insert title here",
+          "bytes": 212943,
+          "sha256": "0d60ed2395b1a4519b65f38e2da5779c463ddc6d06b55733f789ac00af78fcef"
+        },
+        {
+          "page": 58,
+          "file": "ko-notifications/page-0058.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_211/list.do?page=58",
+          "final_url": "https://www.mfds.go.kr/brd/m_211/list.do?page=58",
+          "title": "식품의약품안전처>법령/자료>법령정보>고시훈령예규>고시전문 | 식품의약품안전처 Insert title here",
+          "bytes": 215801,
+          "sha256": "eb823bd6b5e87d71c711029fad08f566a2e65dbf552baf48fec719609c3bbd0c"
+        },
+        {
+          "page": 59,
+          "file": "ko-notifications/page-0059.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_211/list.do?page=59",
+          "final_url": "https://www.mfds.go.kr/brd/m_211/list.do?page=59",
+          "title": "식품의약품안전처>법령/자료>법령정보>고시훈령예규>고시전문 | 식품의약품안전처 Insert title here",
+          "bytes": 213322,
+          "sha256": "57c14da3388e4c6e1d8b0bc04ee2b08d1f3f65c87bdca46be8e907cae5916c1c"
+        },
+        {
+          "page": 60,
+          "file": "ko-notifications/page-0060.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_211/list.do?page=60",
+          "final_url": "https://www.mfds.go.kr/brd/m_211/list.do?page=60",
+          "title": "식품의약품안전처>법령/자료>법령정보>고시훈령예규>고시전문 | 식품의약품안전처 Insert title here",
+          "bytes": 214749,
+          "sha256": "2a69d788464ec210bffd47ba7a4e7ae893861eab7c4649a7e5d78107fc34c3bb"
         }
       ],
       "errors": [],
@@ -535,7 +1534,7 @@
           "final_url": "https://www.mfds.go.kr/brd/m_212/list.do",
           "title": "식품의약품안전처>법령/자료>법령정보>고시훈령예규>훈령전문 | 식품의약품안전처 Insert title here",
           "bytes": 225320,
-          "sha256": "438707ad9178bf62b87e447978981641c2a21a625729825afa2a107b7570c298"
+          "sha256": "073c119558757b535c33fc51274741a871c70c1350a597f5eaae81135f273d95"
         },
         {
           "page": 2,
@@ -544,7 +1543,7 @@
           "final_url": "https://www.mfds.go.kr/brd/m_212/list.do?page=2",
           "title": "식품의약품안전처>법령/자료>법령정보>고시훈령예규>훈령전문 | 식품의약품안전처 Insert title here",
           "bytes": 225051,
-          "sha256": "8a6bc387046e8f94c5afb2c4cb6fff85d742a8696882927cb48f54c1c35318a4"
+          "sha256": "1250b1f0f957b17a9ed02124020dc8ebbaa5008468806392e160162f3ebd98aa"
         },
         {
           "page": 3,
@@ -553,7 +1552,7 @@
           "final_url": "https://www.mfds.go.kr/brd/m_212/list.do?page=3",
           "title": "식품의약품안전처>법령/자료>법령정보>고시훈령예규>훈령전문 | 식품의약품안전처 Insert title here",
           "bytes": 223914,
-          "sha256": "f17f731031d6f64dc432e6e07e1a9941636f483f50aebaa93d78f5abe1681c5b"
+          "sha256": "edf5f63213133910f7363de71bc017f0e790d5805323ce30d230fff2ba28c148"
         },
         {
           "page": 4,
@@ -562,7 +1561,7 @@
           "final_url": "https://www.mfds.go.kr/brd/m_212/list.do?page=4",
           "title": "식품의약품안전처>법령/자료>법령정보>고시훈령예규>훈령전문 | 식품의약품안전처 Insert title here",
           "bytes": 220394,
-          "sha256": "4924deed3bc79a58358ae2fbbafcf9e0dd45c25076fddc42486f47411282b183"
+          "sha256": "94f9143ef5471afc1d050c2c4e9b828a6dd2b2badd3350f65862a28deefdfa21"
         },
         {
           "page": 5,
@@ -571,13 +1570,166 @@
           "final_url": "https://www.mfds.go.kr/brd/m_212/list.do?page=5",
           "title": "식품의약품안전처>법령/자료>법령정보>고시훈령예규>훈령전문 | 식품의약품안전처 Insert title here",
           "bytes": 226154,
-          "sha256": "f3f4adc1d2c4c518f23a3f6f84d35886cf517d095a51c2abd56ef59e67f0f35c"
+          "sha256": "e41a3a0cc9fdaffff1cce5c572fa247f4238084cef8cb08f765da495ff3ecb96"
+        },
+        {
+          "page": 6,
+          "file": "ko-directives/page-0006.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_212/list.do?page=6",
+          "final_url": "https://www.mfds.go.kr/brd/m_212/list.do?page=6",
+          "title": "식품의약품안전처>법령/자료>법령정보>고시훈령예규>훈령전문 | 식품의약품안전처 Insert title here",
+          "bytes": 223636,
+          "sha256": "3f47f570cafc451892b1798c600d8aa8547703cdc2ccb210dde7c5305cfaa660"
+        },
+        {
+          "page": 7,
+          "file": "ko-directives/page-0007.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_212/list.do?page=7",
+          "final_url": "https://www.mfds.go.kr/brd/m_212/list.do?page=7",
+          "title": "식품의약품안전처>법령/자료>법령정보>고시훈령예규>훈령전문 | 식품의약품안전처 Insert title here",
+          "bytes": 221316,
+          "sha256": "58438055e83881f42e1f463d3501907faffa3fa9370e6423df19ff026488c91c"
+        },
+        {
+          "page": 8,
+          "file": "ko-directives/page-0008.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_212/list.do?page=8",
+          "final_url": "https://www.mfds.go.kr/brd/m_212/list.do?page=8",
+          "title": "식품의약품안전처>법령/자료>법령정보>고시훈령예규>훈령전문 | 식품의약품안전처 Insert title here",
+          "bytes": 213100,
+          "sha256": "86757d8eee7616347df0aaf9649e3d01faa896ad3ffb0630c4d292d430ec0080"
+        },
+        {
+          "page": 9,
+          "file": "ko-directives/page-0009.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_212/list.do?page=9",
+          "final_url": "https://www.mfds.go.kr/brd/m_212/list.do?page=9",
+          "title": "식품의약품안전처>법령/자료>법령정보>고시훈령예규>훈령전문 | 식품의약품안전처 Insert title here",
+          "bytes": 213200,
+          "sha256": "ccf4471862bbb49f0369413e429487f62fc925c18a74750027a5c529d1aafcb6"
+        },
+        {
+          "page": 10,
+          "file": "ko-directives/page-0010.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_212/list.do?page=10",
+          "final_url": "https://www.mfds.go.kr/brd/m_212/list.do?page=10",
+          "title": "식품의약품안전처>법령/자료>법령정보>고시훈령예규>훈령전문 | 식품의약품안전처 Insert title here",
+          "bytes": 215666,
+          "sha256": "bce78def01653ee1363ce9c6121ac93f6571f688e5484a2581e19a0c08db056e"
+        },
+        {
+          "page": 11,
+          "file": "ko-directives/page-0011.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_212/list.do?page=11",
+          "final_url": "https://www.mfds.go.kr/brd/m_212/list.do?page=11",
+          "title": "식품의약품안전처>법령/자료>법령정보>고시훈령예규>훈령전문 | 식품의약품안전처 Insert title here",
+          "bytes": 213090,
+          "sha256": "a6a066255ed5b2f34ab6121700f8f1602fd9a16123725b6ce52f6f0ee8b4ffe6"
+        },
+        {
+          "page": 12,
+          "file": "ko-directives/page-0012.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_212/list.do?page=12",
+          "final_url": "https://www.mfds.go.kr/brd/m_212/list.do?page=12",
+          "title": "식품의약품안전처>법령/자료>법령정보>고시훈령예규>훈령전문 | 식품의약품안전처 Insert title here",
+          "bytes": 214323,
+          "sha256": "cc8d21af33fbf2440ca1030950eede145ed61aa07467b362e579eab2e4122233"
+        },
+        {
+          "page": 13,
+          "file": "ko-directives/page-0013.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_212/list.do?page=13",
+          "final_url": "https://www.mfds.go.kr/brd/m_212/list.do?page=13",
+          "title": "식품의약품안전처>법령/자료>법령정보>고시훈령예규>훈령전문 | 식품의약품안전처 Insert title here",
+          "bytes": 214179,
+          "sha256": "a2471f5a1cd2a8130c8dd38ed41830f84ca440e0ec0a28fc5a6235416cfad4db"
+        },
+        {
+          "page": 14,
+          "file": "ko-directives/page-0014.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_212/list.do?page=14",
+          "final_url": "https://www.mfds.go.kr/brd/m_212/list.do?page=14",
+          "title": "식품의약품안전처>법령/자료>법령정보>고시훈령예규>훈령전문 | 식품의약품안전처 Insert title here",
+          "bytes": 213141,
+          "sha256": "15e3cb7ddcba06c04ef9b8fb7b85e82b379efd0505d58a4eb205eb12cad6d374"
+        },
+        {
+          "page": 15,
+          "file": "ko-directives/page-0015.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_212/list.do?page=15",
+          "final_url": "https://www.mfds.go.kr/brd/m_212/list.do?page=15",
+          "title": "식품의약품안전처>법령/자료>법령정보>고시훈령예규>훈령전문 | 식품의약품안전처 Insert title here",
+          "bytes": 215252,
+          "sha256": "9a9bdf6a6ea487cc8eecd3ac73f8194ae543eebbb0655d53fed52a122df30a99"
+        },
+        {
+          "page": 16,
+          "file": "ko-directives/page-0016.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_212/list.do?page=16",
+          "final_url": "https://www.mfds.go.kr/brd/m_212/list.do?page=16",
+          "title": "식품의약품안전처>법령/자료>법령정보>고시훈령예규>훈령전문 | 식품의약품안전처 Insert title here",
+          "bytes": 215253,
+          "sha256": "e9083dc4251163c52f0e4b75f30a9da3b1932f83bf4c398f6f3b93a67359b872"
+        },
+        {
+          "page": 17,
+          "file": "ko-directives/page-0017.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_212/list.do?page=17",
+          "final_url": "https://www.mfds.go.kr/brd/m_212/list.do?page=17",
+          "title": "식품의약품안전처>법령/자료>법령정보>고시훈령예규>훈령전문 | 식품의약품안전처 Insert title here",
+          "bytes": 217676,
+          "sha256": "02e0edb0d872b4d76e97286437c3d31d8158d585465cab298e76e2bfaa4d8728"
+        },
+        {
+          "page": 18,
+          "file": "ko-directives/page-0018.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_212/list.do?page=18",
+          "final_url": "https://www.mfds.go.kr/brd/m_212/list.do?page=18",
+          "title": "식품의약품안전처>법령/자료>법령정보>고시훈령예규>훈령전문 | 식품의약품안전처 Insert title here",
+          "bytes": 213963,
+          "sha256": "afb3498e95a958499ae7da3a79f31207311ec42aa2f30b6a8be0a532e96c64ef"
+        },
+        {
+          "page": 19,
+          "file": "ko-directives/page-0019.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_212/list.do?page=19",
+          "final_url": "https://www.mfds.go.kr/brd/m_212/list.do?page=19",
+          "title": "식품의약품안전처>법령/자료>법령정보>고시훈령예규>훈령전문 | 식품의약품안전처 Insert title here",
+          "bytes": 214024,
+          "sha256": "057220d0fcca3fa336759c6bd1668900237b5c83d2966cc5da6c567e747ad5d1"
+        },
+        {
+          "page": 20,
+          "file": "ko-directives/page-0020.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_212/list.do?page=20",
+          "final_url": "https://www.mfds.go.kr/brd/m_212/list.do?page=20",
+          "title": "식품의약품안전처>법령/자료>법령정보>고시훈령예규>훈령전문 | 식품의약품안전처 Insert title here",
+          "bytes": 212882,
+          "sha256": "142932d7ee622986252aa69a26cf5ad0d315bef9ce52c98f9ad3263b86382be0"
+        },
+        {
+          "page": 21,
+          "file": "ko-directives/page-0021.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_212/list.do?page=21",
+          "final_url": "https://www.mfds.go.kr/brd/m_212/list.do?page=21",
+          "title": "식품의약품안전처>법령/자료>법령정보>고시훈령예규>훈령전문 | 식품의약품안전처 Insert title here",
+          "bytes": 212191,
+          "sha256": "7f7e87b76dd3e7664a7d3f9d51942155046971eb098bfe30e88a7c6fda043462"
+        },
+        {
+          "page": 22,
+          "file": "ko-directives/page-0022.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_212/list.do?page=22",
+          "final_url": "https://www.mfds.go.kr/brd/m_212/list.do?page=22",
+          "title": "식품의약품안전처>법령/자료>법령정보>고시훈령예규>훈령전문 | 식품의약품안전처 Insert title here",
+          "bytes": 205794,
+          "sha256": "756d3461853c363f5ff10afef76be803c2118dfb83246fc0f4ab9ed8e70d7660"
         }
       ],
       "errors": [],
       "total_catalogue_pages": 22,
       "total_listed": 217,
-      "complete": false
+      "complete": true
     },
     "ko-administrative-rules": {
       "label": "Full administrative rules",
@@ -592,7 +1744,7 @@
           "final_url": "https://www.mfds.go.kr/brd/m_215/list.do",
           "title": "식품의약품안전처>법령/자료>법령정보>고시훈령예규>예규전문 | 식품의약품안전처 Insert title here",
           "bytes": 225297,
-          "sha256": "2a8a6d53a4d261bf0acbb41faadbc22312829c23fb49d6331a64d2868b3a4143"
+          "sha256": "5d83d92974b0d9b8b5b0f73ba3bec0254b7ef87ae95189b47290ce3417421f50"
         },
         {
           "page": 2,
@@ -601,7 +1753,7 @@
           "final_url": "https://www.mfds.go.kr/brd/m_215/list.do?page=2",
           "title": "식품의약품안전처>법령/자료>법령정보>고시훈령예규>예규전문 | 식품의약품안전처 Insert title here",
           "bytes": 227462,
-          "sha256": "f3d0652a2146bf348c0d5049cb36821ec710f4f00e567003c439f47a58f484e6"
+          "sha256": "f0043e7bbefa87bdb9716e6f854eca7760ab0ca041a5ac75bdafa083390c7795"
         },
         {
           "page": 3,
@@ -610,7 +1762,7 @@
           "final_url": "https://www.mfds.go.kr/brd/m_215/list.do?page=3",
           "title": "식품의약품안전처>법령/자료>법령정보>고시훈령예규>예규전문 | 식품의약품안전처 Insert title here",
           "bytes": 222625,
-          "sha256": "c793bd10ceee03328c3fe9db973797c93695c9cc14bf1229ea05b099b059b1e7"
+          "sha256": "26bdc2c7000c1c547e17c0dc2ecca4f4782a22ebafb81f0fa52dec8f96b035fc"
         },
         {
           "page": 4,
@@ -619,7 +1771,7 @@
           "final_url": "https://www.mfds.go.kr/brd/m_215/list.do?page=4",
           "title": "식품의약품안전처>법령/자료>법령정보>고시훈령예규>예규전문 | 식품의약품안전처 Insert title here",
           "bytes": 220013,
-          "sha256": "d69dceaa751dbc53f27964145b4abb05481529d9d53720cc5a11fbc8e9eb99bc"
+          "sha256": "732ce1e7d890338532e0616194b4c971ecfabc66103317117a3c36a6933510d4"
         },
         {
           "page": 5,
@@ -628,13 +1780,130 @@
           "final_url": "https://www.mfds.go.kr/brd/m_215/list.do?page=5",
           "title": "식품의약품안전처>법령/자료>법령정보>고시훈령예규>예규전문 | 식품의약품안전처 Insert title here",
           "bytes": 214238,
-          "sha256": "61156cad980a4515cd51f34e1a63150edc50e847ce9c8c90a5c2bbdced419031"
+          "sha256": "292dd3320633f89e20b80a93a2f28fb60aeba92d4bd3b6954b0a707cbf0feb73"
+        },
+        {
+          "page": 6,
+          "file": "ko-administrative-rules/page-0006.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_215/list.do?page=6",
+          "final_url": "https://www.mfds.go.kr/brd/m_215/list.do?page=6",
+          "title": "식품의약품안전처>법령/자료>법령정보>고시훈령예규>예규전문 | 식품의약품안전처 Insert title here",
+          "bytes": 213158,
+          "sha256": "cbf896d6224d72830f8a2335d316d06ed550aa6e43539c9a886ef8d327114f06"
+        },
+        {
+          "page": 7,
+          "file": "ko-administrative-rules/page-0007.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_215/list.do?page=7",
+          "final_url": "https://www.mfds.go.kr/brd/m_215/list.do?page=7",
+          "title": "식품의약품안전처>법령/자료>법령정보>고시훈령예규>예규전문 | 식품의약품안전처 Insert title here",
+          "bytes": 212925,
+          "sha256": "12d152fd70bf4b9409825ef982cc31a5a1feab9fdd872df25cc5dc516785cf27"
+        },
+        {
+          "page": 8,
+          "file": "ko-administrative-rules/page-0008.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_215/list.do?page=8",
+          "final_url": "https://www.mfds.go.kr/brd/m_215/list.do?page=8",
+          "title": "식품의약품안전처>법령/자료>법령정보>고시훈령예규>예규전문 | 식품의약품안전처 Insert title here",
+          "bytes": 212719,
+          "sha256": "7aa5968726f30b1730aa213c975fe2d650460a5bedbf303f62b525cab92dc4fc"
+        },
+        {
+          "page": 9,
+          "file": "ko-administrative-rules/page-0009.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_215/list.do?page=9",
+          "final_url": "https://www.mfds.go.kr/brd/m_215/list.do?page=9",
+          "title": "식품의약품안전처>법령/자료>법령정보>고시훈령예규>예규전문 | 식품의약품안전처 Insert title here",
+          "bytes": 212844,
+          "sha256": "b3ef677172f2b1885e11f5386b9289bc906d94947de795bee9c40cabe89d6c58"
+        },
+        {
+          "page": 10,
+          "file": "ko-administrative-rules/page-0010.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_215/list.do?page=10",
+          "final_url": "https://www.mfds.go.kr/brd/m_215/list.do?page=10",
+          "title": "식품의약품안전처>법령/자료>법령정보>고시훈령예규>예규전문 | 식품의약품안전처 Insert title here",
+          "bytes": 214062,
+          "sha256": "d603eedf73c0175d4286bf56775d0e95f547119bd6dbfbe8cd61140ea7a30090"
+        },
+        {
+          "page": 11,
+          "file": "ko-administrative-rules/page-0011.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_215/list.do?page=11",
+          "final_url": "https://www.mfds.go.kr/brd/m_215/list.do?page=11",
+          "title": "식품의약품안전처>법령/자료>법령정보>고시훈령예규>예규전문 | 식품의약품안전처 Insert title here",
+          "bytes": 211848,
+          "sha256": "8a0a731416d456a398a5e9f2444445f05435dfbe909b36669a33028197d70798"
+        },
+        {
+          "page": 12,
+          "file": "ko-administrative-rules/page-0012.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_215/list.do?page=12",
+          "final_url": "https://www.mfds.go.kr/brd/m_215/list.do?page=12",
+          "title": "식품의약품안전처>법령/자료>법령정보>고시훈령예규>예규전문 | 식품의약품안전처 Insert title here",
+          "bytes": 214299,
+          "sha256": "0777f04eee81878b429bb445dfcd8452259f11bd30b1df74ef2320f3d758928f"
+        },
+        {
+          "page": 13,
+          "file": "ko-administrative-rules/page-0013.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_215/list.do?page=13",
+          "final_url": "https://www.mfds.go.kr/brd/m_215/list.do?page=13",
+          "title": "식품의약품안전처>법령/자료>법령정보>고시훈령예규>예규전문 | 식품의약품안전처 Insert title here",
+          "bytes": 213988,
+          "sha256": "66dd76038d1005ab3181f8a5ffd1bf72ec84c44ae80aa3fd1def806416d7b4d5"
+        },
+        {
+          "page": 14,
+          "file": "ko-administrative-rules/page-0014.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_215/list.do?page=14",
+          "final_url": "https://www.mfds.go.kr/brd/m_215/list.do?page=14",
+          "title": "식품의약품안전처>법령/자료>법령정보>고시훈령예규>예규전문 | 식품의약품안전처 Insert title here",
+          "bytes": 212975,
+          "sha256": "51e5f127237d663032707eaaaaa4c06bab7f9a122fda0d40df03c763ff33c2d0"
+        },
+        {
+          "page": 15,
+          "file": "ko-administrative-rules/page-0015.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_215/list.do?page=15",
+          "final_url": "https://www.mfds.go.kr/brd/m_215/list.do?page=15",
+          "title": "식품의약품안전처>법령/자료>법령정보>고시훈령예규>예규전문 | 식품의약품안전처 Insert title here",
+          "bytes": 212909,
+          "sha256": "5ff9b47bd693e27276075bcced6497f9058fa9a837f2c0b8613840a973a23de8"
+        },
+        {
+          "page": 16,
+          "file": "ko-administrative-rules/page-0016.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_215/list.do?page=16",
+          "final_url": "https://www.mfds.go.kr/brd/m_215/list.do?page=16",
+          "title": "식품의약품안전처>법령/자료>법령정보>고시훈령예규>예규전문 | 식품의약품안전처 Insert title here",
+          "bytes": 212350,
+          "sha256": "ebd1aab6b0a2fa61d1f5ae45083dae62ad19b31bf87783775b37b706b51247d0"
+        },
+        {
+          "page": 17,
+          "file": "ko-administrative-rules/page-0017.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_215/list.do?page=17",
+          "final_url": "https://www.mfds.go.kr/brd/m_215/list.do?page=17",
+          "title": "식품의약품안전처>법령/자료>법령정보>고시훈령예규>예규전문 | 식품의약품안전처 Insert title here",
+          "bytes": 213423,
+          "sha256": "512d92b0a2790ecb37ade443598b133463ece85d42419e4a4750ec7dab26bef3"
+        },
+        {
+          "page": 18,
+          "file": "ko-administrative-rules/page-0018.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_215/list.do?page=18",
+          "final_url": "https://www.mfds.go.kr/brd/m_215/list.do?page=18",
+          "title": "식품의약품안전처>법령/자료>법령정보>고시훈령예규>예규전문 | 식품의약품안전처 Insert title here",
+          "bytes": 210158,
+          "sha256": "970feef3ee0f9651f1cb52d7f6215fa50dcf64d96f44ec49259eaf14cd5a9ad9"
         }
       ],
       "errors": [],
       "total_catalogue_pages": 18,
       "total_listed": 179,
-      "complete": false
+      "complete": true
     },
     "ko-amended-notifications": {
       "label": "New and amended notifications",
@@ -649,7 +1918,7 @@
           "final_url": "https://www.mfds.go.kr/brd/m_207/list.do",
           "title": "식품의약품안전처>법령/자료>법령정보>제개정고시등 | 식품의약품안전처 Insert title here",
           "bytes": 214799,
-          "sha256": "08384befb50d8e75f0bad3320b8678a9ce6428c8eae0e96fb697c1d93f29afd7"
+          "sha256": "f7fb93789601b1003cb3b3f9f8318ba5a4a9e0a9f241fe8e9bf4fd899e6d41d9"
         },
         {
           "page": 2,
@@ -658,7 +1927,7 @@
           "final_url": "https://www.mfds.go.kr/brd/m_207/list.do?page=2",
           "title": "식품의약품안전처>법령/자료>법령정보>제개정고시등 | 식품의약품안전처 Insert title here",
           "bytes": 230122,
-          "sha256": "742b48548c469afc76e321e6c5426d950fab3140ee0e4df34e95ab0b99c94d6c"
+          "sha256": "d70a6f5e7afe333b2d22133916a175a0ae4d5141f0abe2a004efb1fec3206987"
         },
         {
           "page": 3,
@@ -667,7 +1936,7 @@
           "final_url": "https://www.mfds.go.kr/brd/m_207/list.do?page=3",
           "title": "식품의약품안전처>법령/자료>법령정보>제개정고시등 | 식품의약품안전처 Insert title here",
           "bytes": 224195,
-          "sha256": "1cf8e533d92c9070077b752a0294cc0934e8049830c9e0a599a5b7453e5bb44c"
+          "sha256": "4074400a5ce3adf7e25b43b14e9abe153177097a2a7ed966b964289af4190839"
         },
         {
           "page": 4,
@@ -676,7 +1945,7 @@
           "final_url": "https://www.mfds.go.kr/brd/m_207/list.do?page=4",
           "title": "식품의약품안전처>법령/자료>법령정보>제개정고시등 | 식품의약품안전처 Insert title here",
           "bytes": 222869,
-          "sha256": "7a49c00efa86707378b47599dd7e4b70e23983028a447fcf43bdf6dc222ea351"
+          "sha256": "43df7eb7e3c7c00fd3fea45d36941c3a26215dce83b6fe7ed710dedcff2a06d9"
         },
         {
           "page": 5,
@@ -685,7 +1954,502 @@
           "final_url": "https://www.mfds.go.kr/brd/m_207/list.do?page=5",
           "title": "식품의약품안전처>법령/자료>법령정보>제개정고시등 | 식품의약품안전처 Insert title here",
           "bytes": 231322,
-          "sha256": "3dcff82b817bcafaad8c7d99553dfdbb49f777f45006b11b263dd8126fb31ffa"
+          "sha256": "74ad13af023e57af5c1ca21d0460d9790e74ea91a7774770fbc25fb9c5c3dd69"
+        },
+        {
+          "page": 6,
+          "file": "ko-amended-notifications/page-0006.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_207/list.do?page=6",
+          "final_url": "https://www.mfds.go.kr/brd/m_207/list.do?page=6",
+          "title": "식품의약품안전처>법령/자료>법령정보>제개정고시등 | 식품의약품안전처 Insert title here",
+          "bytes": 225726,
+          "sha256": "3434e14af757e4c2b02f6a38ba45612a77fbfa09f3575ece2ff95259fb4ae6d4"
+        },
+        {
+          "page": 7,
+          "file": "ko-amended-notifications/page-0007.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_207/list.do?page=7",
+          "final_url": "https://www.mfds.go.kr/brd/m_207/list.do?page=7",
+          "title": "식품의약품안전처>법령/자료>법령정보>제개정고시등 | 식품의약품안전처 Insert title here",
+          "bytes": 238501,
+          "sha256": "bf899a473dffd2658bdae188ddf078e70a74d79aef0e37cd6957ad09c7c4a10d"
+        },
+        {
+          "page": 8,
+          "file": "ko-amended-notifications/page-0008.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_207/list.do?page=8",
+          "final_url": "https://www.mfds.go.kr/brd/m_207/list.do?page=8",
+          "title": "식품의약품안전처>법령/자료>법령정보>제개정고시등 | 식품의약품안전처 Insert title here",
+          "bytes": 224126,
+          "sha256": "925611d0a64c7db01dba67669adc25d963ab919a8baa5e9218c652246aa71099"
+        },
+        {
+          "page": 9,
+          "file": "ko-amended-notifications/page-0009.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_207/list.do?page=9",
+          "final_url": "https://www.mfds.go.kr/brd/m_207/list.do?page=9",
+          "title": "식품의약품안전처>법령/자료>법령정보>제개정고시등 | 식품의약품안전처 Insert title here",
+          "bytes": 224085,
+          "sha256": "8bc93a0a6852f8f27b608cab7e883fbdf5e08a39aec6f806e1b79c87d1efa569"
+        },
+        {
+          "page": 10,
+          "file": "ko-amended-notifications/page-0010.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_207/list.do?page=10",
+          "final_url": "https://www.mfds.go.kr/brd/m_207/list.do?page=10",
+          "title": "식품의약품안전처>법령/자료>법령정보>제개정고시등 | 식품의약품안전처 Insert title here",
+          "bytes": 228456,
+          "sha256": "a2396c606fba1e3ef15e5de2d9aaec71c28519b9ebbccad98e9114a6a4221751"
+        },
+        {
+          "page": 11,
+          "file": "ko-amended-notifications/page-0011.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_207/list.do?page=11",
+          "final_url": "https://www.mfds.go.kr/brd/m_207/list.do?page=11",
+          "title": "식품의약품안전처>법령/자료>법령정보>제개정고시등 | 식품의약품안전처 Insert title here",
+          "bytes": 217105,
+          "sha256": "deff06519c3f168ebf59b9f01010d2680e09e4192c02c97eff4f4d86011187e8"
+        },
+        {
+          "page": 12,
+          "file": "ko-amended-notifications/page-0012.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_207/list.do?page=12",
+          "final_url": "https://www.mfds.go.kr/brd/m_207/list.do?page=12",
+          "title": "식품의약품안전처>법령/자료>법령정보>제개정고시등 | 식품의약품안전처 Insert title here",
+          "bytes": 223700,
+          "sha256": "40ad352d741c08acf52ec1cceb90ab5ae5d417a6cf586a962eaf2bd9ec0f384e"
+        },
+        {
+          "page": 13,
+          "file": "ko-amended-notifications/page-0013.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_207/list.do?page=13",
+          "final_url": "https://www.mfds.go.kr/brd/m_207/list.do?page=13",
+          "title": "식품의약품안전처>법령/자료>법령정보>제개정고시등 | 식품의약품안전처 Insert title here",
+          "bytes": 215923,
+          "sha256": "756e59efec30d29d6764b4e09b053c96ccf8c695f2fc1a61b347a14da6d8025d"
+        },
+        {
+          "page": 14,
+          "file": "ko-amended-notifications/page-0014.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_207/list.do?page=14",
+          "final_url": "https://www.mfds.go.kr/brd/m_207/list.do?page=14",
+          "title": "식품의약품안전처>법령/자료>법령정보>제개정고시등 | 식품의약품안전처 Insert title here",
+          "bytes": 230976,
+          "sha256": "7eea9e8b54cc253a37567ee604da141231533ab0d4e3df8d90951fa874561294"
+        },
+        {
+          "page": 15,
+          "file": "ko-amended-notifications/page-0015.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_207/list.do?page=15",
+          "final_url": "https://www.mfds.go.kr/brd/m_207/list.do?page=15",
+          "title": "식품의약품안전처>법령/자료>법령정보>제개정고시등 | 식품의약품안전처 Insert title here",
+          "bytes": 221851,
+          "sha256": "2fa85c55bf4310f18c0cb1f0bf265944e1dbd1c8613a505a1a9162f85e68349c"
+        },
+        {
+          "page": 16,
+          "file": "ko-amended-notifications/page-0016.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_207/list.do?page=16",
+          "final_url": "https://www.mfds.go.kr/brd/m_207/list.do?page=16",
+          "title": "식품의약품안전처>법령/자료>법령정보>제개정고시등 | 식품의약품안전처 Insert title here",
+          "bytes": 217302,
+          "sha256": "c3273d5866494c6920882cd58bdce8d7f7de3acdfb2eee5bfcec83ab86903914"
+        },
+        {
+          "page": 17,
+          "file": "ko-amended-notifications/page-0017.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_207/list.do?page=17",
+          "final_url": "https://www.mfds.go.kr/brd/m_207/list.do?page=17",
+          "title": "식품의약품안전처>법령/자료>법령정보>제개정고시등 | 식품의약품안전처 Insert title here",
+          "bytes": 221789,
+          "sha256": "a28bb64c8533e3f07102b57d760ab8cc48b090564a8c7da338ad0bd4bacdaff3"
+        },
+        {
+          "page": 18,
+          "file": "ko-amended-notifications/page-0018.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_207/list.do?page=18",
+          "final_url": "https://www.mfds.go.kr/brd/m_207/list.do?page=18",
+          "title": "식품의약품안전처>법령/자료>법령정보>제개정고시등 | 식품의약품안전처 Insert title here",
+          "bytes": 215397,
+          "sha256": "a67d49f8a20fac1473c8d334f4fa4e6fcd4e89896eb3c9da4540fbe53a9868bb"
+        },
+        {
+          "page": 19,
+          "file": "ko-amended-notifications/page-0019.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_207/list.do?page=19",
+          "final_url": "https://www.mfds.go.kr/brd/m_207/list.do?page=19",
+          "title": "식품의약품안전처>법령/자료>법령정보>제개정고시등 | 식품의약품안전처 Insert title here",
+          "bytes": 216546,
+          "sha256": "bf898d34ed7b45bef6fbbcfe390b05de9c515cfb1215091db24cf6def454778f"
+        },
+        {
+          "page": 20,
+          "file": "ko-amended-notifications/page-0020.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_207/list.do?page=20",
+          "final_url": "https://www.mfds.go.kr/brd/m_207/list.do?page=20",
+          "title": "식품의약품안전처>법령/자료>법령정보>제개정고시등 | 식품의약품안전처 Insert title here",
+          "bytes": 212156,
+          "sha256": "d2407883641188d6c2fb92e4eb5fac16fd6e8e6ba723b6471ea76db87cfc696e"
+        },
+        {
+          "page": 21,
+          "file": "ko-amended-notifications/page-0021.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_207/list.do?page=21",
+          "final_url": "https://www.mfds.go.kr/brd/m_207/list.do?page=21",
+          "title": "식품의약품안전처>법령/자료>법령정보>제개정고시등 | 식품의약품안전처 Insert title here",
+          "bytes": 218222,
+          "sha256": "d138f57192f1097230f0b19557ebad75e6aebcc667d978bb1d87a9e4353fef8a"
+        },
+        {
+          "page": 22,
+          "file": "ko-amended-notifications/page-0022.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_207/list.do?page=22",
+          "final_url": "https://www.mfds.go.kr/brd/m_207/list.do?page=22",
+          "title": "식품의약품안전처>법령/자료>법령정보>제개정고시등 | 식품의약품안전처 Insert title here",
+          "bytes": 218294,
+          "sha256": "37816283aa57d7514a6afd16332ebaa39d24ad84f7c8e46d0d367a527eb19218"
+        },
+        {
+          "page": 23,
+          "file": "ko-amended-notifications/page-0023.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_207/list.do?page=23",
+          "final_url": "https://www.mfds.go.kr/brd/m_207/list.do?page=23",
+          "title": "식품의약품안전처>법령/자료>법령정보>제개정고시등 | 식품의약품안전처 Insert title here",
+          "bytes": 215829,
+          "sha256": "a46d5626c57f4a8ef49eca8f302c135019bcd34517d287c3586d19e7375b3afd"
+        },
+        {
+          "page": 24,
+          "file": "ko-amended-notifications/page-0024.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_207/list.do?page=24",
+          "final_url": "https://www.mfds.go.kr/brd/m_207/list.do?page=24",
+          "title": "식품의약품안전처>법령/자료>법령정보>제개정고시등 | 식품의약품안전처 Insert title here",
+          "bytes": 218087,
+          "sha256": "f063c7532416a2bd9d9aac79e4c6435ca31956d533ef2b819fede46df50ec045"
+        },
+        {
+          "page": 25,
+          "file": "ko-amended-notifications/page-0025.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_207/list.do?page=25",
+          "final_url": "https://www.mfds.go.kr/brd/m_207/list.do?page=25",
+          "title": "식품의약품안전처>법령/자료>법령정보>제개정고시등 | 식품의약품안전처 Insert title here",
+          "bytes": 218275,
+          "sha256": "b12e3e9e0084e3106396f5bcec65c3c77a40acbf09a81e4893ee731f61450122"
+        },
+        {
+          "page": 26,
+          "file": "ko-amended-notifications/page-0026.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_207/list.do?page=26",
+          "final_url": "https://www.mfds.go.kr/brd/m_207/list.do?page=26",
+          "title": "식품의약품안전처>법령/자료>법령정보>제개정고시등 | 식품의약품안전처 Insert title here",
+          "bytes": 218320,
+          "sha256": "db0897558014374182f6b750a131fd26d3375033ac0842449a49bf95d67ff91c"
+        },
+        {
+          "page": 27,
+          "file": "ko-amended-notifications/page-0027.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_207/list.do?page=27",
+          "final_url": "https://www.mfds.go.kr/brd/m_207/list.do?page=27",
+          "title": "식품의약품안전처>법령/자료>법령정보>제개정고시등 | 식품의약품안전처 Insert title here",
+          "bytes": 220323,
+          "sha256": "488b7fe596bc7c18f50ac1aea828af7ea0c53d75a00e53a00e8592303c32fe59"
+        },
+        {
+          "page": 28,
+          "file": "ko-amended-notifications/page-0028.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_207/list.do?page=28",
+          "final_url": "https://www.mfds.go.kr/brd/m_207/list.do?page=28",
+          "title": "식품의약품안전처>법령/자료>법령정보>제개정고시등 | 식품의약품안전처 Insert title here",
+          "bytes": 216755,
+          "sha256": "601a64e097ce89767ee0ea6db45943d4cfca4df62fd9a4274de00a75f463bb7f"
+        },
+        {
+          "page": 29,
+          "file": "ko-amended-notifications/page-0029.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_207/list.do?page=29",
+          "final_url": "https://www.mfds.go.kr/brd/m_207/list.do?page=29",
+          "title": "식품의약품안전처>법령/자료>법령정보>제개정고시등 | 식품의약품안전처 Insert title here",
+          "bytes": 218991,
+          "sha256": "febfc48a7e05f356dc1516ac8c9cec30aa036369f55cc805a2c4588e039a7c62"
+        },
+        {
+          "page": 30,
+          "file": "ko-amended-notifications/page-0030.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_207/list.do?page=30",
+          "final_url": "https://www.mfds.go.kr/brd/m_207/list.do?page=30",
+          "title": "식품의약품안전처>법령/자료>법령정보>제개정고시등 | 식품의약품안전처 Insert title here",
+          "bytes": 217005,
+          "sha256": "7c74306b76cb00a47d740561f57993eaabd288a5251ca41b366110260aced5a1"
+        },
+        {
+          "page": 31,
+          "file": "ko-amended-notifications/page-0031.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_207/list.do?page=31",
+          "final_url": "https://www.mfds.go.kr/brd/m_207/list.do?page=31",
+          "title": "식품의약품안전처>법령/자료>법령정보>제개정고시등 | 식품의약품안전처 Insert title here",
+          "bytes": 221447,
+          "sha256": "c5986b2eff377ad5b8900739f04badc2976e86d0bce71a763f2bc4cb755eaff4"
+        },
+        {
+          "page": 32,
+          "file": "ko-amended-notifications/page-0032.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_207/list.do?page=32",
+          "final_url": "https://www.mfds.go.kr/brd/m_207/list.do?page=32",
+          "title": "식품의약품안전처>법령/자료>법령정보>제개정고시등 | 식품의약품안전처 Insert title here",
+          "bytes": 213231,
+          "sha256": "c71eb558ad2bb5295c93abd19edc9c065b8c64f96b5f2da724c9b30d76ccc8a6"
+        },
+        {
+          "page": 33,
+          "file": "ko-amended-notifications/page-0033.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_207/list.do?page=33",
+          "final_url": "https://www.mfds.go.kr/brd/m_207/list.do?page=33",
+          "title": "식품의약품안전처>법령/자료>법령정보>제개정고시등 | 식품의약품안전처 Insert title here",
+          "bytes": 214583,
+          "sha256": "808812f8a142d25d39fa1271fbdcc3edad29c6c959d7e5de483c37b2931e455e"
+        },
+        {
+          "page": 34,
+          "file": "ko-amended-notifications/page-0034.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_207/list.do?page=34",
+          "final_url": "https://www.mfds.go.kr/brd/m_207/list.do?page=34",
+          "title": "식품의약품안전처>법령/자료>법령정보>제개정고시등 | 식품의약품안전처 Insert title here",
+          "bytes": 218918,
+          "sha256": "3aaedb6f97df6d15acf37af7e957dc58d1457be11f90ce3fdabbbd2cbf523247"
+        },
+        {
+          "page": 35,
+          "file": "ko-amended-notifications/page-0035.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_207/list.do?page=35",
+          "final_url": "https://www.mfds.go.kr/brd/m_207/list.do?page=35",
+          "title": "식품의약품안전처>법령/자료>법령정보>제개정고시등 | 식품의약품안전처 Insert title here",
+          "bytes": 214415,
+          "sha256": "d1525f5237ca981edcd448a5d2ac1e2f68aa22450fb14796aa56f731be5f7df1"
+        },
+        {
+          "page": 36,
+          "file": "ko-amended-notifications/page-0036.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_207/list.do?page=36",
+          "final_url": "https://www.mfds.go.kr/brd/m_207/list.do?page=36",
+          "title": "식품의약품안전처>법령/자료>법령정보>제개정고시등 | 식품의약품안전처 Insert title here",
+          "bytes": 215870,
+          "sha256": "69a63ec3ebc4840c524de99b6721e9e4abfd3ae915d55814e19a73b0aafcc45e"
+        },
+        {
+          "page": 37,
+          "file": "ko-amended-notifications/page-0037.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_207/list.do?page=37",
+          "final_url": "https://www.mfds.go.kr/brd/m_207/list.do?page=37",
+          "title": "식품의약품안전처>법령/자료>법령정보>제개정고시등 | 식품의약품안전처 Insert title here",
+          "bytes": 216859,
+          "sha256": "4ea4cfc981c9823cebd8ca275a1b623e52edab730d08305be8c8d3dddc934480"
+        },
+        {
+          "page": 38,
+          "file": "ko-amended-notifications/page-0038.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_207/list.do?page=38",
+          "final_url": "https://www.mfds.go.kr/brd/m_207/list.do?page=38",
+          "title": "식품의약품안전처>법령/자료>법령정보>제개정고시등 | 식품의약품안전처 Insert title here",
+          "bytes": 215596,
+          "sha256": "7bac8d0a1aa8156d6030293adc890cf6625a2efc99ea8796128c72ce30e08ea4"
+        },
+        {
+          "page": 39,
+          "file": "ko-amended-notifications/page-0039.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_207/list.do?page=39",
+          "final_url": "https://www.mfds.go.kr/brd/m_207/list.do?page=39",
+          "title": "식품의약품안전처>법령/자료>법령정보>제개정고시등 | 식품의약품안전처 Insert title here",
+          "bytes": 215744,
+          "sha256": "6403a29c7161114899be2105f62183611c2e0160dd77a99c8b77c550e406e588"
+        },
+        {
+          "page": 40,
+          "file": "ko-amended-notifications/page-0040.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_207/list.do?page=40",
+          "final_url": "https://www.mfds.go.kr/brd/m_207/list.do?page=40",
+          "title": "식품의약품안전처>법령/자료>법령정보>제개정고시등 | 식품의약품안전처 Insert title here",
+          "bytes": 211865,
+          "sha256": "ca07610ad01f630ff53b3e9826c4b07ac1e061259a92ceabfff29d2295addd10"
+        },
+        {
+          "page": 41,
+          "file": "ko-amended-notifications/page-0041.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_207/list.do?page=41",
+          "final_url": "https://www.mfds.go.kr/brd/m_207/list.do?page=41",
+          "title": "식품의약품안전처>법령/자료>법령정보>제개정고시등 | 식품의약품안전처 Insert title here",
+          "bytes": 208346,
+          "sha256": "adecfc3b629329c0ae6ac91807bfd56eb2217d0639e9887492be77685a7d5c53"
+        },
+        {
+          "page": 42,
+          "file": "ko-amended-notifications/page-0042.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_207/list.do?page=42",
+          "final_url": "https://www.mfds.go.kr/brd/m_207/list.do?page=42",
+          "title": "식품의약품안전처>법령/자료>법령정보>제개정고시등 | 식품의약품안전처 Insert title here",
+          "bytes": 204802,
+          "sha256": "bbf909411fcd6e9fb088abae4cea7bfb9cb40d2fd16551a02fb2932a1da8091b"
+        },
+        {
+          "page": 43,
+          "file": "ko-amended-notifications/page-0043.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_207/list.do?page=43",
+          "final_url": "https://www.mfds.go.kr/brd/m_207/list.do?page=43",
+          "title": "식품의약품안전처>법령/자료>법령정보>제개정고시등 | 식품의약품안전처 Insert title here",
+          "bytes": 211937,
+          "sha256": "0958a049b8f29afd07d27bfe75fda5e77bc679f26049e0f5609250cc2471963b"
+        },
+        {
+          "page": 44,
+          "file": "ko-amended-notifications/page-0044.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_207/list.do?page=44",
+          "final_url": "https://www.mfds.go.kr/brd/m_207/list.do?page=44",
+          "title": "식품의약품안전처>법령/자료>법령정보>제개정고시등 | 식품의약품안전처 Insert title here",
+          "bytes": 209524,
+          "sha256": "4788c1e0d395c252cc223fb5ca8f9255242c63f2e43024bfa439dcb97a72ce9a"
+        },
+        {
+          "page": 45,
+          "file": "ko-amended-notifications/page-0045.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_207/list.do?page=45",
+          "final_url": "https://www.mfds.go.kr/brd/m_207/list.do?page=45",
+          "title": "식품의약품안전처>법령/자료>법령정보>제개정고시등 | 식품의약품안전처 Insert title here",
+          "bytes": 208534,
+          "sha256": "5f46bf243ae8fdd994bed53ea6d8c7e2b89d1364ea16c8bb475419236d2cfcd8"
+        },
+        {
+          "page": 46,
+          "file": "ko-amended-notifications/page-0046.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_207/list.do?page=46",
+          "final_url": "https://www.mfds.go.kr/brd/m_207/list.do?page=46",
+          "title": "식품의약품안전처>법령/자료>법령정보>제개정고시등 | 식품의약품안전처 Insert title here",
+          "bytes": 210633,
+          "sha256": "35fb7f320df9c521dd79de02bbf5cd3739720eeda3ab932ab3a40941a1b9ef15"
+        },
+        {
+          "page": 47,
+          "file": "ko-amended-notifications/page-0047.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_207/list.do?page=47",
+          "final_url": "https://www.mfds.go.kr/brd/m_207/list.do?page=47",
+          "title": "식품의약품안전처>법령/자료>법령정보>제개정고시등 | 식품의약품안전처 Insert title here",
+          "bytes": 210736,
+          "sha256": "18ffb24ed0344b78427898df08223c849948f2ae8c8c312b4e0292743c01d235"
+        },
+        {
+          "page": 48,
+          "file": "ko-amended-notifications/page-0048.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_207/list.do?page=48",
+          "final_url": "https://www.mfds.go.kr/brd/m_207/list.do?page=48",
+          "title": "식품의약품안전처>법령/자료>법령정보>제개정고시등 | 식품의약품안전처 Insert title here",
+          "bytes": 210866,
+          "sha256": "6285bda04f6912f4486f56e32cd3f1344dab4e7ec2ca22dcaa17cb6ab1cb386b"
+        },
+        {
+          "page": 49,
+          "file": "ko-amended-notifications/page-0049.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_207/list.do?page=49",
+          "final_url": "https://www.mfds.go.kr/brd/m_207/list.do?page=49",
+          "title": "식품의약품안전처>법령/자료>법령정보>제개정고시등 | 식품의약품안전처 Insert title here",
+          "bytes": 210524,
+          "sha256": "6a2e1363c31c5e1876ab25455270c4e2fecb3da3a69c05a5e60a0b888d643961"
+        },
+        {
+          "page": 50,
+          "file": "ko-amended-notifications/page-0050.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_207/list.do?page=50",
+          "final_url": "https://www.mfds.go.kr/brd/m_207/list.do?page=50",
+          "title": "식품의약품안전처>법령/자료>법령정보>제개정고시등 | 식품의약품안전처 Insert title here",
+          "bytes": 207235,
+          "sha256": "97a973fb7c6bcf5e59ec384446faf1da61780547432d261e4f09b91ff441d2ed"
+        },
+        {
+          "page": 51,
+          "file": "ko-amended-notifications/page-0051.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_207/list.do?page=51",
+          "final_url": "https://www.mfds.go.kr/brd/m_207/list.do?page=51",
+          "title": "식품의약품안전처>법령/자료>법령정보>제개정고시등 | 식품의약품안전처 Insert title here",
+          "bytes": 214095,
+          "sha256": "0a30374ac372b945afec30fcbd33a552b000b1472e68b25114f3e4a90ef134eb"
+        },
+        {
+          "page": 52,
+          "file": "ko-amended-notifications/page-0052.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_207/list.do?page=52",
+          "final_url": "https://www.mfds.go.kr/brd/m_207/list.do?page=52",
+          "title": "식품의약품안전처>법령/자료>법령정보>제개정고시등 | 식품의약품안전처 Insert title here",
+          "bytes": 209703,
+          "sha256": "0a4d00aeca1699d9b2efc6c58dbdad046815b4d33a4453da271cfac559311c20"
+        },
+        {
+          "page": 53,
+          "file": "ko-amended-notifications/page-0053.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_207/list.do?page=53",
+          "final_url": "https://www.mfds.go.kr/brd/m_207/list.do?page=53",
+          "title": "식품의약품안전처>법령/자료>법령정보>제개정고시등 | 식품의약품안전처 Insert title here",
+          "bytes": 206011,
+          "sha256": "2c75c279c4f139d24e529bf04c895af36190681c12af33a112c6c58b689f63ce"
+        },
+        {
+          "page": 54,
+          "file": "ko-amended-notifications/page-0054.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_207/list.do?page=54",
+          "final_url": "https://www.mfds.go.kr/brd/m_207/list.do?page=54",
+          "title": "식품의약품안전처>법령/자료>법령정보>제개정고시등 | 식품의약품안전처 Insert title here",
+          "bytes": 207180,
+          "sha256": "4c07bdc94d90093640e44a5eadf6cea3d3d5e04cda9a55dbe855a1038f7ada34"
+        },
+        {
+          "page": 55,
+          "file": "ko-amended-notifications/page-0055.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_207/list.do?page=55",
+          "final_url": "https://www.mfds.go.kr/brd/m_207/list.do?page=55",
+          "title": "식품의약품안전처>법령/자료>법령정보>제개정고시등 | 식품의약품안전처 Insert title here",
+          "bytes": 205037,
+          "sha256": "1882bd782b74ed8ea92ed518c49ed75ca50337a15fdc6029a7f554e479471a61"
+        },
+        {
+          "page": 56,
+          "file": "ko-amended-notifications/page-0056.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_207/list.do?page=56",
+          "final_url": "https://www.mfds.go.kr/brd/m_207/list.do?page=56",
+          "title": "식품의약품안전처>법령/자료>법령정보>제개정고시등 | 식품의약품안전처 Insert title here",
+          "bytes": 203835,
+          "sha256": "a0dbd5261882d4b8468fe1a8184e22218d4844103e7ec6c14cfd4672fc3c9639"
+        },
+        {
+          "page": 57,
+          "file": "ko-amended-notifications/page-0057.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_207/list.do?page=57",
+          "final_url": "https://www.mfds.go.kr/brd/m_207/list.do?page=57",
+          "title": "식품의약품안전처>법령/자료>법령정보>제개정고시등 | 식품의약품안전처 Insert title here",
+          "bytes": 205937,
+          "sha256": "77e629006814810b6116a53ffed3fc884ca087bb612f3959290a3c5de627b7ff"
+        },
+        {
+          "page": 58,
+          "file": "ko-amended-notifications/page-0058.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_207/list.do?page=58",
+          "final_url": "https://www.mfds.go.kr/brd/m_207/list.do?page=58",
+          "title": "식품의약품안전처>법령/자료>법령정보>제개정고시등 | 식품의약품안전처 Insert title here",
+          "bytes": 204688,
+          "sha256": "340be36ec6573a589efb61c901ddbc7531839051ea627796752223413a1a8497"
+        },
+        {
+          "page": 59,
+          "file": "ko-amended-notifications/page-0059.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_207/list.do?page=59",
+          "final_url": "https://www.mfds.go.kr/brd/m_207/list.do?page=59",
+          "title": "식품의약품안전처>법령/자료>법령정보>제개정고시등 | 식품의약품안전처 Insert title here",
+          "bytes": 205906,
+          "sha256": "b3d7a61c74acad3109869c83212045cd6faed91e16e005a51978ad7ecc21c4b9"
+        },
+        {
+          "page": 60,
+          "file": "ko-amended-notifications/page-0060.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_207/list.do?page=60",
+          "final_url": "https://www.mfds.go.kr/brd/m_207/list.do?page=60",
+          "title": "식품의약품안전처>법령/자료>법령정보>제개정고시등 | 식품의약품안전처 Insert title here",
+          "bytes": 203586,
+          "sha256": "38e7116aae8334690b13ed43d7d6f83542288a8019f198c8f2e978b705f08a45"
         }
       ],
       "errors": [],
@@ -706,7 +2470,7 @@
           "final_url": "https://www.mfds.go.kr/brd/m_209/list.do",
           "title": "식품의약품안전처>법령/자료>법령정보>입법/행정예고 | 식품의약품안전처 Insert title here",
           "bytes": 232308,
-          "sha256": "5bce0d9d6c28d6db50a6e6345a79a048889d19b3d32aec935ce82460327909eb"
+          "sha256": "88de527b616e77511bae4ca78944d4a8574831549fe19266ae42e06169c338e2"
         },
         {
           "page": 2,
@@ -715,7 +2479,7 @@
           "final_url": "https://www.mfds.go.kr/brd/m_209/list.do?page=2",
           "title": "식품의약품안전처>법령/자료>법령정보>입법/행정예고 | 식품의약품안전처 Insert title here",
           "bytes": 243569,
-          "sha256": "70bbafb692acdb991505e70aa9055b2a1449105a4361526cd8ef4543458a6fb6"
+          "sha256": "9a894d88569e5a07681bf36bfbcae4b4790a798a000fc323237a6180b276487d"
         },
         {
           "page": 3,
@@ -724,7 +2488,7 @@
           "final_url": "https://www.mfds.go.kr/brd/m_209/list.do?page=3",
           "title": "식품의약품안전처>법령/자료>법령정보>입법/행정예고 | 식품의약품안전처 Insert title here",
           "bytes": 234990,
-          "sha256": "2d1a373cefb76da7b46e377739fc22f6663310c46552d47b574fc1fa9c97f3e8"
+          "sha256": "73cb564fea210d3de54da6851a56e6cd8650fc3abd142e7f3e8214e57fe7fda3"
         },
         {
           "page": 4,
@@ -733,7 +2497,7 @@
           "final_url": "https://www.mfds.go.kr/brd/m_209/list.do?page=4",
           "title": "식품의약품안전처>법령/자료>법령정보>입법/행정예고 | 식품의약품안전처 Insert title here",
           "bytes": 236377,
-          "sha256": "4e44f808d4e5542f75089653d4c2487c6f6104bd8ed81407015f9b0a06220c50"
+          "sha256": "f5bbeaf0c6cde994e98035777be67705142077fc8236fb5dbf340be6636b5185"
         },
         {
           "page": 5,
@@ -742,7 +2506,502 @@
           "final_url": "https://www.mfds.go.kr/brd/m_209/list.do?page=5",
           "title": "식품의약품안전처>법령/자료>법령정보>입법/행정예고 | 식품의약품안전처 Insert title here",
           "bytes": 232318,
-          "sha256": "ee1d27f83551347dcbcdd1deef89e004246006f7df5aaa8c28565c8837365d64"
+          "sha256": "d3463378414b5a0b5a93d30561b6d3ba42790dd918717614c019bbda74719dcf"
+        },
+        {
+          "page": 6,
+          "file": "ko-draft-notices/page-0006.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_209/list.do?page=6",
+          "final_url": "https://www.mfds.go.kr/brd/m_209/list.do?page=6",
+          "title": "식품의약품안전처>법령/자료>법령정보>입법/행정예고 | 식품의약품안전처 Insert title here",
+          "bytes": 228674,
+          "sha256": "0e9a62282ef458ca11fbb9a513175d0dfdc644d6e1c17344d25e027fc3a08d00"
+        },
+        {
+          "page": 7,
+          "file": "ko-draft-notices/page-0007.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_209/list.do?page=7",
+          "final_url": "https://www.mfds.go.kr/brd/m_209/list.do?page=7",
+          "title": "식품의약품안전처>법령/자료>법령정보>입법/행정예고 | 식품의약품안전처 Insert title here",
+          "bytes": 241923,
+          "sha256": "827cc73c47efb29c2f0ac9ae59619d5cf0dbc47341430b8d2e09ab7185353601"
+        },
+        {
+          "page": 8,
+          "file": "ko-draft-notices/page-0008.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_209/list.do?page=8",
+          "final_url": "https://www.mfds.go.kr/brd/m_209/list.do?page=8",
+          "title": "식품의약품안전처>법령/자료>법령정보>입법/행정예고 | 식품의약품안전처 Insert title here",
+          "bytes": 239849,
+          "sha256": "cf34b71f493293ce57c3e3bb905f8de2943b58d718d5c028c0c9f5182249c58d"
+        },
+        {
+          "page": 9,
+          "file": "ko-draft-notices/page-0009.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_209/list.do?page=9",
+          "final_url": "https://www.mfds.go.kr/brd/m_209/list.do?page=9",
+          "title": "식품의약품안전처>법령/자료>법령정보>입법/행정예고 | 식품의약품안전처 Insert title here",
+          "bytes": 226005,
+          "sha256": "26ac086e84ba3fa263ab411e0ee8c2f5991f4fbb7fe549686141a5c6044f39ed"
+        },
+        {
+          "page": 10,
+          "file": "ko-draft-notices/page-0010.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_209/list.do?page=10",
+          "final_url": "https://www.mfds.go.kr/brd/m_209/list.do?page=10",
+          "title": "식품의약품안전처>법령/자료>법령정보>입법/행정예고 | 식품의약품안전처 Insert title here",
+          "bytes": 230873,
+          "sha256": "54d39bd21b2add3dcbf90a4b906cc10e5015ae6a722bae4e298bda9dc4174407"
+        },
+        {
+          "page": 11,
+          "file": "ko-draft-notices/page-0011.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_209/list.do?page=11",
+          "final_url": "https://www.mfds.go.kr/brd/m_209/list.do?page=11",
+          "title": "식품의약품안전처>법령/자료>법령정보>입법/행정예고 | 식품의약품안전처 Insert title here",
+          "bytes": 236860,
+          "sha256": "fb96d63d937813583570bb76c234198288b0b04498a953050e3109c03c2db4e2"
+        },
+        {
+          "page": 12,
+          "file": "ko-draft-notices/page-0012.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_209/list.do?page=12",
+          "final_url": "https://www.mfds.go.kr/brd/m_209/list.do?page=12",
+          "title": "식품의약품안전처>법령/자료>법령정보>입법/행정예고 | 식품의약품안전처 Insert title here",
+          "bytes": 228994,
+          "sha256": "27e1380b6741b4e15e579f894cc58df556de6111d2e0cad958a7a7933d164cd1"
+        },
+        {
+          "page": 13,
+          "file": "ko-draft-notices/page-0013.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_209/list.do?page=13",
+          "final_url": "https://www.mfds.go.kr/brd/m_209/list.do?page=13",
+          "title": "식품의약품안전처>법령/자료>법령정보>입법/행정예고 | 식품의약품안전처 Insert title here",
+          "bytes": 227591,
+          "sha256": "3b7c1d909dd20ec6ee977ebc7a8120b4d33f1bb735cecdfb7b197db5ea24d3cd"
+        },
+        {
+          "page": 14,
+          "file": "ko-draft-notices/page-0014.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_209/list.do?page=14",
+          "final_url": "https://www.mfds.go.kr/brd/m_209/list.do?page=14",
+          "title": "식품의약품안전처>법령/자료>법령정보>입법/행정예고 | 식품의약품안전처 Insert title here",
+          "bytes": 232157,
+          "sha256": "a9ac694390b3100e06603d7e227c9930ce3b549e5e69aa91cf28f9270e60bb50"
+        },
+        {
+          "page": 15,
+          "file": "ko-draft-notices/page-0015.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_209/list.do?page=15",
+          "final_url": "https://www.mfds.go.kr/brd/m_209/list.do?page=15",
+          "title": "식품의약품안전처>법령/자료>법령정보>입법/행정예고 | 식품의약품안전처 Insert title here",
+          "bytes": 264752,
+          "sha256": "4efc51835fb702b05d6b6697ac227dbb32afcb07c0402cec116db30aa1868adf"
+        },
+        {
+          "page": 16,
+          "file": "ko-draft-notices/page-0016.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_209/list.do?page=16",
+          "final_url": "https://www.mfds.go.kr/brd/m_209/list.do?page=16",
+          "title": "식품의약품안전처>법령/자료>법령정보>입법/행정예고 | 식품의약품안전처 Insert title here",
+          "bytes": 235426,
+          "sha256": "87cecddef23ecdfe3759424821eb80aa42ad8239e4fee2fe6166a360184156f9"
+        },
+        {
+          "page": 17,
+          "file": "ko-draft-notices/page-0017.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_209/list.do?page=17",
+          "final_url": "https://www.mfds.go.kr/brd/m_209/list.do?page=17",
+          "title": "식품의약품안전처>법령/자료>법령정보>입법/행정예고 | 식품의약품안전처 Insert title here",
+          "bytes": 227577,
+          "sha256": "bf7b548c8355aa353f2bf51aaf1fe568432be686efcabee7ed2d0e4472a46da3"
+        },
+        {
+          "page": 18,
+          "file": "ko-draft-notices/page-0018.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_209/list.do?page=18",
+          "final_url": "https://www.mfds.go.kr/brd/m_209/list.do?page=18",
+          "title": "식품의약품안전처>법령/자료>법령정보>입법/행정예고 | 식품의약품안전처 Insert title here",
+          "bytes": 222716,
+          "sha256": "3343c8a6e3e47c546b365085603832613e6bd1da2fae2ff128a021f8ae9f6efd"
+        },
+        {
+          "page": 19,
+          "file": "ko-draft-notices/page-0019.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_209/list.do?page=19",
+          "final_url": "https://www.mfds.go.kr/brd/m_209/list.do?page=19",
+          "title": "식품의약품안전처>법령/자료>법령정보>입법/행정예고 | 식품의약품안전처 Insert title here",
+          "bytes": 229081,
+          "sha256": "878799cafedd93312405d220f1ecc7ddd977642fe25d67395a1e209a7889ca20"
+        },
+        {
+          "page": 20,
+          "file": "ko-draft-notices/page-0020.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_209/list.do?page=20",
+          "final_url": "https://www.mfds.go.kr/brd/m_209/list.do?page=20",
+          "title": "식품의약품안전처>법령/자료>법령정보>입법/행정예고 | 식품의약품안전처 Insert title here",
+          "bytes": 235602,
+          "sha256": "4bd0a3082765fa68b4a8150958969a441941645baedb355b862fc8755c6a6c21"
+        },
+        {
+          "page": 21,
+          "file": "ko-draft-notices/page-0021.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_209/list.do?page=21",
+          "final_url": "https://www.mfds.go.kr/brd/m_209/list.do?page=21",
+          "title": "식품의약품안전처>법령/자료>법령정보>입법/행정예고 | 식품의약품안전처 Insert title here",
+          "bytes": 239069,
+          "sha256": "b7734c1bd5b47ea9c2e3d654702f1835a6235b0354b418d4087b861b3a42b2e5"
+        },
+        {
+          "page": 22,
+          "file": "ko-draft-notices/page-0022.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_209/list.do?page=22",
+          "final_url": "https://www.mfds.go.kr/brd/m_209/list.do?page=22",
+          "title": "식품의약품안전처>법령/자료>법령정보>입법/행정예고 | 식품의약품안전처 Insert title here",
+          "bytes": 228773,
+          "sha256": "22be8264e429be911d590bf94f4c15873301b8217a4ef6be99f978060b0241fc"
+        },
+        {
+          "page": 23,
+          "file": "ko-draft-notices/page-0023.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_209/list.do?page=23",
+          "final_url": "https://www.mfds.go.kr/brd/m_209/list.do?page=23",
+          "title": "식품의약품안전처>법령/자료>법령정보>입법/행정예고 | 식품의약품안전처 Insert title here",
+          "bytes": 229663,
+          "sha256": "7090858a94f6a3ccb6ee399cf3b19b67a42c023392264dbf8abf4eae4cd1ca44"
+        },
+        {
+          "page": 24,
+          "file": "ko-draft-notices/page-0024.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_209/list.do?page=24",
+          "final_url": "https://www.mfds.go.kr/brd/m_209/list.do?page=24",
+          "title": "식품의약품안전처>법령/자료>법령정보>입법/행정예고 | 식품의약품안전처 Insert title here",
+          "bytes": 227998,
+          "sha256": "db5f34202b489c440ee6b1900c0241cbe1e4330de08dbb4699e02b30669d0828"
+        },
+        {
+          "page": 25,
+          "file": "ko-draft-notices/page-0025.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_209/list.do?page=25",
+          "final_url": "https://www.mfds.go.kr/brd/m_209/list.do?page=25",
+          "title": "식품의약품안전처>법령/자료>법령정보>입법/행정예고 | 식품의약품안전처 Insert title here",
+          "bytes": 226863,
+          "sha256": "b02e7098f90c2e1a232e745141b21b8aa819f3984d28558abe053e2a8674e2ca"
+        },
+        {
+          "page": 26,
+          "file": "ko-draft-notices/page-0026.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_209/list.do?page=26",
+          "final_url": "https://www.mfds.go.kr/brd/m_209/list.do?page=26",
+          "title": "식품의약품안전처>법령/자료>법령정보>입법/행정예고 | 식품의약품안전처 Insert title here",
+          "bytes": 225087,
+          "sha256": "743982d304ad10ca3008ebd0ce1f3d7c00604b214b836ae86ee30682888dc6f5"
+        },
+        {
+          "page": 27,
+          "file": "ko-draft-notices/page-0027.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_209/list.do?page=27",
+          "final_url": "https://www.mfds.go.kr/brd/m_209/list.do?page=27",
+          "title": "식품의약품안전처>법령/자료>법령정보>입법/행정예고 | 식품의약품안전처 Insert title here",
+          "bytes": 228629,
+          "sha256": "02726143472f66e8f4fc2e088c7224e7ada1a22027a881014af81d6f05760409"
+        },
+        {
+          "page": 28,
+          "file": "ko-draft-notices/page-0028.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_209/list.do?page=28",
+          "final_url": "https://www.mfds.go.kr/brd/m_209/list.do?page=28",
+          "title": "식품의약품안전처>법령/자료>법령정보>입법/행정예고 | 식품의약품안전처 Insert title here",
+          "bytes": 226788,
+          "sha256": "d46a7c8bda1a1abde92a2260f8f241964ce09a5bbc9aa29f804ff0a929100193"
+        },
+        {
+          "page": 29,
+          "file": "ko-draft-notices/page-0029.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_209/list.do?page=29",
+          "final_url": "https://www.mfds.go.kr/brd/m_209/list.do?page=29",
+          "title": "식품의약품안전처>법령/자료>법령정보>입법/행정예고 | 식품의약품안전처 Insert title here",
+          "bytes": 238519,
+          "sha256": "7f75bc91cfd0e1ebeef50b9369b4060ac73a2067903617487c8c32b2e8040777"
+        },
+        {
+          "page": 30,
+          "file": "ko-draft-notices/page-0030.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_209/list.do?page=30",
+          "final_url": "https://www.mfds.go.kr/brd/m_209/list.do?page=30",
+          "title": "식품의약품안전처>법령/자료>법령정보>입법/행정예고 | 식품의약품안전처 Insert title here",
+          "bytes": 234287,
+          "sha256": "df501b19e92a41ad9054c03d42772396c1c3a1892fa58e05b548dbb78961b598"
+        },
+        {
+          "page": 31,
+          "file": "ko-draft-notices/page-0031.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_209/list.do?page=31",
+          "final_url": "https://www.mfds.go.kr/brd/m_209/list.do?page=31",
+          "title": "식품의약품안전처>법령/자료>법령정보>입법/행정예고 | 식품의약품안전처 Insert title here",
+          "bytes": 247460,
+          "sha256": "2a32c41d18e9c171121a7e41e3d3f731886d4d30342e7e8ee85b041bd1ee782e"
+        },
+        {
+          "page": 32,
+          "file": "ko-draft-notices/page-0032.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_209/list.do?page=32",
+          "final_url": "https://www.mfds.go.kr/brd/m_209/list.do?page=32",
+          "title": "식품의약품안전처>법령/자료>법령정보>입법/행정예고 | 식품의약품안전처 Insert title here",
+          "bytes": 243379,
+          "sha256": "680b23f4ebb8c3f4ff7913ffb8f6a2a0e5b7393508696144b9b4c726ffe0179b"
+        },
+        {
+          "page": 33,
+          "file": "ko-draft-notices/page-0033.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_209/list.do?page=33",
+          "final_url": "https://www.mfds.go.kr/brd/m_209/list.do?page=33",
+          "title": "식품의약품안전처>법령/자료>법령정보>입법/행정예고 | 식품의약품안전처 Insert title here",
+          "bytes": 233864,
+          "sha256": "8be17c3b760070581503b7cfd7ae8efc30eb98a47663ca3a20f0f26bdf9d1069"
+        },
+        {
+          "page": 34,
+          "file": "ko-draft-notices/page-0034.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_209/list.do?page=34",
+          "final_url": "https://www.mfds.go.kr/brd/m_209/list.do?page=34",
+          "title": "식품의약품안전처>법령/자료>법령정보>입법/행정예고 | 식품의약품안전처 Insert title here",
+          "bytes": 231991,
+          "sha256": "90f19e00784c3589f00c110ee95fa30e6203a0e8720b450813cda4756ed4b9f7"
+        },
+        {
+          "page": 35,
+          "file": "ko-draft-notices/page-0035.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_209/list.do?page=35",
+          "final_url": "https://www.mfds.go.kr/brd/m_209/list.do?page=35",
+          "title": "식품의약품안전처>법령/자료>법령정보>입법/행정예고 | 식품의약품안전처 Insert title here",
+          "bytes": 230976,
+          "sha256": "8515aa1abd6172c99a763606b8a9307ec4a1bd84c6a54db8272ff2916244c3c0"
+        },
+        {
+          "page": 36,
+          "file": "ko-draft-notices/page-0036.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_209/list.do?page=36",
+          "final_url": "https://www.mfds.go.kr/brd/m_209/list.do?page=36",
+          "title": "식품의약품안전처>법령/자료>법령정보>입법/행정예고 | 식품의약품안전처 Insert title here",
+          "bytes": 232067,
+          "sha256": "c33a52bbaa4d497124305624fc974c49029fdc3cb244f00d0385a2039ab7586d"
+        },
+        {
+          "page": 37,
+          "file": "ko-draft-notices/page-0037.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_209/list.do?page=37",
+          "final_url": "https://www.mfds.go.kr/brd/m_209/list.do?page=37",
+          "title": "식품의약품안전처>법령/자료>법령정보>입법/행정예고 | 식품의약품안전처 Insert title here",
+          "bytes": 229774,
+          "sha256": "7c5cbbb501a8e557b4e426d0371d6efa58930bd8506fd51da2cd3f62f0b9e6e4"
+        },
+        {
+          "page": 38,
+          "file": "ko-draft-notices/page-0038.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_209/list.do?page=38",
+          "final_url": "https://www.mfds.go.kr/brd/m_209/list.do?page=38",
+          "title": "식품의약품안전처>법령/자료>법령정보>입법/행정예고 | 식품의약품안전처 Insert title here",
+          "bytes": 245712,
+          "sha256": "0deee4f3fa9414eee840b317d7c71835e0e984214738037a7e78c001e7ea43ca"
+        },
+        {
+          "page": 39,
+          "file": "ko-draft-notices/page-0039.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_209/list.do?page=39",
+          "final_url": "https://www.mfds.go.kr/brd/m_209/list.do?page=39",
+          "title": "식품의약품안전처>법령/자료>법령정보>입법/행정예고 | 식품의약품안전처 Insert title here",
+          "bytes": 231944,
+          "sha256": "bbf5c546be2bc77f37737fce40e250a98445e291a85a85a12b8d77211d7004cf"
+        },
+        {
+          "page": 40,
+          "file": "ko-draft-notices/page-0040.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_209/list.do?page=40",
+          "final_url": "https://www.mfds.go.kr/brd/m_209/list.do?page=40",
+          "title": "식품의약품안전처>법령/자료>법령정보>입법/행정예고 | 식품의약품안전처 Insert title here",
+          "bytes": 231782,
+          "sha256": "2304fa964887d3b23e94f507c3c5e0205168c908be6a3637314826d0f62a329b"
+        },
+        {
+          "page": 41,
+          "file": "ko-draft-notices/page-0041.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_209/list.do?page=41",
+          "final_url": "https://www.mfds.go.kr/brd/m_209/list.do?page=41",
+          "title": "식품의약품안전처>법령/자료>법령정보>입법/행정예고 | 식품의약품안전처 Insert title here",
+          "bytes": 229638,
+          "sha256": "08ffc81ef7a432d3fd20f7a4750bf59821be7c29ebbcffe437b1398391183121"
+        },
+        {
+          "page": 42,
+          "file": "ko-draft-notices/page-0042.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_209/list.do?page=42",
+          "final_url": "https://www.mfds.go.kr/brd/m_209/list.do?page=42",
+          "title": "식품의약품안전처>법령/자료>법령정보>입법/행정예고 | 식품의약품안전처 Insert title here",
+          "bytes": 237493,
+          "sha256": "57f8b9d7e89823b0c629d7cc82c4d95ba464001cb245e8d7af349269689d4ca7"
+        },
+        {
+          "page": 43,
+          "file": "ko-draft-notices/page-0043.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_209/list.do?page=43",
+          "final_url": "https://www.mfds.go.kr/brd/m_209/list.do?page=43",
+          "title": "식품의약품안전처>법령/자료>법령정보>입법/행정예고 | 식품의약품안전처 Insert title here",
+          "bytes": 229981,
+          "sha256": "b4d83de96a8782a263fbedad624df06520fd3184d384470c4961773487d4d402"
+        },
+        {
+          "page": 44,
+          "file": "ko-draft-notices/page-0044.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_209/list.do?page=44",
+          "final_url": "https://www.mfds.go.kr/brd/m_209/list.do?page=44",
+          "title": "식품의약품안전처>법령/자료>법령정보>입법/행정예고 | 식품의약품안전처 Insert title here",
+          "bytes": 234320,
+          "sha256": "66132badca5b973e2762045d26ca26df45c2a506e820dcb9ee8ab9b9e04a433f"
+        },
+        {
+          "page": 45,
+          "file": "ko-draft-notices/page-0045.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_209/list.do?page=45",
+          "final_url": "https://www.mfds.go.kr/brd/m_209/list.do?page=45",
+          "title": "식품의약품안전처>법령/자료>법령정보>입법/행정예고 | 식품의약품안전처 Insert title here",
+          "bytes": 235544,
+          "sha256": "ce2d1fc36c5f9c029d9d596cc26948fad11c953adc6dfc47e9dae25038547cc6"
+        },
+        {
+          "page": 46,
+          "file": "ko-draft-notices/page-0046.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_209/list.do?page=46",
+          "final_url": "https://www.mfds.go.kr/brd/m_209/list.do?page=46",
+          "title": "식품의약품안전처>법령/자료>법령정보>입법/행정예고 | 식품의약품안전처 Insert title here",
+          "bytes": 233471,
+          "sha256": "c86920faf0997237ce287b22472800f962086bf15510f4fff5c41c18d8962c17"
+        },
+        {
+          "page": 47,
+          "file": "ko-draft-notices/page-0047.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_209/list.do?page=47",
+          "final_url": "https://www.mfds.go.kr/brd/m_209/list.do?page=47",
+          "title": "식품의약품안전처>법령/자료>법령정보>입법/행정예고 | 식품의약품안전처 Insert title here",
+          "bytes": 236731,
+          "sha256": "2848bd2b153d95c1e7029942adf55f72a9b24bba9654a4cde1c6be3a9dd68e52"
+        },
+        {
+          "page": 48,
+          "file": "ko-draft-notices/page-0048.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_209/list.do?page=48",
+          "final_url": "https://www.mfds.go.kr/brd/m_209/list.do?page=48",
+          "title": "식품의약품안전처>법령/자료>법령정보>입법/행정예고 | 식품의약품안전처 Insert title here",
+          "bytes": 228857,
+          "sha256": "1e221266cd57e4d746ba7d5609e0fdad5837e9eda99013bb4a0a2624acd8f800"
+        },
+        {
+          "page": 49,
+          "file": "ko-draft-notices/page-0049.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_209/list.do?page=49",
+          "final_url": "https://www.mfds.go.kr/brd/m_209/list.do?page=49",
+          "title": "식품의약품안전처>법령/자료>법령정보>입법/행정예고 | 식품의약품안전처 Insert title here",
+          "bytes": 224928,
+          "sha256": "5d7b277b3b13e61242b4f75be8cd4331a072adb01477669bb4442a187146cf43"
+        },
+        {
+          "page": 50,
+          "file": "ko-draft-notices/page-0050.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_209/list.do?page=50",
+          "final_url": "https://www.mfds.go.kr/brd/m_209/list.do?page=50",
+          "title": "식품의약품안전처>법령/자료>법령정보>입법/행정예고 | 식품의약품안전처 Insert title here",
+          "bytes": 227052,
+          "sha256": "3a7d42ce72fc001204e6caa366daf79fa3d39d3ff7cb40b26cfef9d5c386748d"
+        },
+        {
+          "page": 51,
+          "file": "ko-draft-notices/page-0051.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_209/list.do?page=51",
+          "final_url": "https://www.mfds.go.kr/brd/m_209/list.do?page=51",
+          "title": "식품의약품안전처>법령/자료>법령정보>입법/행정예고 | 식품의약품안전처 Insert title here",
+          "bytes": 227869,
+          "sha256": "30d7bf6d8fde67c4c15781fd356a12762ab2f1bd33387d777b1ac855c47d9be3"
+        },
+        {
+          "page": 52,
+          "file": "ko-draft-notices/page-0052.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_209/list.do?page=52",
+          "final_url": "https://www.mfds.go.kr/brd/m_209/list.do?page=52",
+          "title": "식품의약품안전처>법령/자료>법령정보>입법/행정예고 | 식품의약품안전처 Insert title here",
+          "bytes": 229925,
+          "sha256": "333df77ad6f845488f488a6ed61af7ef0519fb71416bc8bad32d63d788b2160d"
+        },
+        {
+          "page": 53,
+          "file": "ko-draft-notices/page-0053.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_209/list.do?page=53",
+          "final_url": "https://www.mfds.go.kr/brd/m_209/list.do?page=53",
+          "title": "식품의약품안전처>법령/자료>법령정보>입법/행정예고 | 식품의약품안전처 Insert title here",
+          "bytes": 239910,
+          "sha256": "acbeec1a888d590e6fe37b551c4df96741d8569db0daf3864b62045297174a87"
+        },
+        {
+          "page": 54,
+          "file": "ko-draft-notices/page-0054.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_209/list.do?page=54",
+          "final_url": "https://www.mfds.go.kr/brd/m_209/list.do?page=54",
+          "title": "식품의약품안전처>법령/자료>법령정보>입법/행정예고 | 식품의약품안전처 Insert title here",
+          "bytes": 238142,
+          "sha256": "21adf72bf4f536f617a68ca062ad8b3cd8f88d38b0bd453d6e51b2de14b4024f"
+        },
+        {
+          "page": 55,
+          "file": "ko-draft-notices/page-0055.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_209/list.do?page=55",
+          "final_url": "https://www.mfds.go.kr/brd/m_209/list.do?page=55",
+          "title": "식품의약품안전처>법령/자료>법령정보>입법/행정예고 | 식품의약품안전처 Insert title here",
+          "bytes": 238994,
+          "sha256": "9955e5b48d93cccac5b87afe67557e6f1e49acca2c2c4289ddd41263091d1021"
+        },
+        {
+          "page": 56,
+          "file": "ko-draft-notices/page-0056.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_209/list.do?page=56",
+          "final_url": "https://www.mfds.go.kr/brd/m_209/list.do?page=56",
+          "title": "식품의약품안전처>법령/자료>법령정보>입법/행정예고 | 식품의약품안전처 Insert title here",
+          "bytes": 225567,
+          "sha256": "45626a4f3b96d240e9272ddc9115d604ebf1b4fc51c2ba3416124b809e035413"
+        },
+        {
+          "page": 57,
+          "file": "ko-draft-notices/page-0057.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_209/list.do?page=57",
+          "final_url": "https://www.mfds.go.kr/brd/m_209/list.do?page=57",
+          "title": "식품의약품안전처>법령/자료>법령정보>입법/행정예고 | 식품의약품안전처 Insert title here",
+          "bytes": 225973,
+          "sha256": "f3531bde87307be09b4fd98925418b8339a4156b3d8e244f4a37960da13e0813"
+        },
+        {
+          "page": 58,
+          "file": "ko-draft-notices/page-0058.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_209/list.do?page=58",
+          "final_url": "https://www.mfds.go.kr/brd/m_209/list.do?page=58",
+          "title": "식품의약품안전처>법령/자료>법령정보>입법/행정예고 | 식품의약품안전처 Insert title here",
+          "bytes": 226391,
+          "sha256": "0a03f196a5fc996790cef1229dd69d762d40d7062e9e6cd26c5a07346de07307"
+        },
+        {
+          "page": 59,
+          "file": "ko-draft-notices/page-0059.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_209/list.do?page=59",
+          "final_url": "https://www.mfds.go.kr/brd/m_209/list.do?page=59",
+          "title": "식품의약품안전처>법령/자료>법령정보>입법/행정예고 | 식품의약품안전처 Insert title here",
+          "bytes": 229652,
+          "sha256": "002975416e7d48fd8e087ed3a644a77947313726988d130d50604c766b5b8ad1"
+        },
+        {
+          "page": 60,
+          "file": "ko-draft-notices/page-0060.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_209/list.do?page=60",
+          "final_url": "https://www.mfds.go.kr/brd/m_209/list.do?page=60",
+          "title": "식품의약품안전처>법령/자료>법령정보>입법/행정예고 | 식품의약품안전처 Insert title here",
+          "bytes": 224688,
+          "sha256": "f63564cca662238db63df62198cd1b8d854e5a4254c4a06e847c55b72dcf4689"
         }
       ],
       "errors": [],
@@ -763,7 +3022,7 @@
           "final_url": "https://www.mfds.go.kr/brd/m_1059/list.do",
           "title": "식품의약품안전처>법령/자료>법령정보>공무원지침서/민원인안내서>공무원지침서 | 식품의약품안전처 Insert title here",
           "bytes": 210635,
-          "sha256": "fd1a6a347ddd6b13c337821c7f4394b159c4ad1ce2c0fc9459e4a98542df676f"
+          "sha256": "d2afa3df7def586e002c3ea4de798bd8e02b8072256bb97dc6ed93d46b36a7cc"
         },
         {
           "page": 2,
@@ -772,7 +3031,7 @@
           "final_url": "https://www.mfds.go.kr/brd/m_1059/list.do?page=2",
           "title": "식품의약품안전처>법령/자료>법령정보>공무원지침서/민원인안내서>공무원지침서 | 식품의약품안전처 Insert title here",
           "bytes": 210623,
-          "sha256": "6b94dd05341dbbedb59a595df34c0ae6303b32306a707e0f167a45b8478d7543"
+          "sha256": "987c92fc888d85a7d7ec836f65aec0a86eb6c6dfe63a05cb7e89a621b768608a"
         },
         {
           "page": 3,
@@ -781,7 +3040,7 @@
           "final_url": "https://www.mfds.go.kr/brd/m_1059/list.do?page=3",
           "title": "식품의약품안전처>법령/자료>법령정보>공무원지침서/민원인안내서>공무원지침서 | 식품의약품안전처 Insert title here",
           "bytes": 210438,
-          "sha256": "9e84866e7c97550e4dec393e8f3ee01cc5de8441d266ec0a0b4fd18d2fc2f78f"
+          "sha256": "8c8c63a064da24c8b9145881a3212923f6d71d00030bc0d56ff66c70f42609ad"
         },
         {
           "page": 4,
@@ -790,7 +3049,7 @@
           "final_url": "https://www.mfds.go.kr/brd/m_1059/list.do?page=4",
           "title": "식품의약품안전처>법령/자료>법령정보>공무원지침서/민원인안내서>공무원지침서 | 식품의약품안전처 Insert title here",
           "bytes": 210445,
-          "sha256": "3500258ea0a63c0f1a52bc9859b0abdef7b03748e6213126b82f4b1beb9fc12b"
+          "sha256": "7a27997000ced62a2c293c012976dba765c92392717d400e77951d4ff0e0e7f5"
         },
         {
           "page": 5,
@@ -799,13 +3058,211 @@
           "final_url": "https://www.mfds.go.kr/brd/m_1059/list.do?page=5",
           "title": "식품의약품안전처>법령/자료>법령정보>공무원지침서/민원인안내서>공무원지침서 | 식품의약품안전처 Insert title here",
           "bytes": 213446,
-          "sha256": "b3db602fc5a4f538e0533393dc6023352ef51da197217893838bbc66d77a0a0a"
+          "sha256": "975041f9af6024ede1c551ef7bce472df596e137dff3d3ecc13911fff16299ba"
+        },
+        {
+          "page": 6,
+          "file": "ko-official-guidance/page-0006.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_1059/list.do?page=6",
+          "final_url": "https://www.mfds.go.kr/brd/m_1059/list.do?page=6",
+          "title": "식품의약품안전처>법령/자료>법령정보>공무원지침서/민원인안내서>공무원지침서 | 식품의약품안전처 Insert title here",
+          "bytes": 210624,
+          "sha256": "7217270fcb818581f16cacb9bbf76b5570b26eb6b0f4eb5ab3daecbcc2b3bf6f"
+        },
+        {
+          "page": 7,
+          "file": "ko-official-guidance/page-0007.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_1059/list.do?page=7",
+          "final_url": "https://www.mfds.go.kr/brd/m_1059/list.do?page=7",
+          "title": "식품의약품안전처>법령/자료>법령정보>공무원지침서/민원인안내서>공무원지침서 | 식품의약품안전처 Insert title here",
+          "bytes": 210400,
+          "sha256": "3be6dbc4bc7202b11361be70a18f7394461e3716c7d5dd00e7d84c4e25a45fac"
+        },
+        {
+          "page": 8,
+          "file": "ko-official-guidance/page-0008.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_1059/list.do?page=8",
+          "final_url": "https://www.mfds.go.kr/brd/m_1059/list.do?page=8",
+          "title": "식품의약품안전처>법령/자료>법령정보>공무원지침서/민원인안내서>공무원지침서 | 식품의약품안전처 Insert title here",
+          "bytes": 210366,
+          "sha256": "862dc56de1f45f89afd222223e6f4c2fac9c1e55da2de859662faec5a0de066a"
+        },
+        {
+          "page": 9,
+          "file": "ko-official-guidance/page-0009.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_1059/list.do?page=9",
+          "final_url": "https://www.mfds.go.kr/brd/m_1059/list.do?page=9",
+          "title": "식품의약품안전처>법령/자료>법령정보>공무원지침서/민원인안내서>공무원지침서 | 식품의약품안전처 Insert title here",
+          "bytes": 210427,
+          "sha256": "368f7a624a4092a83f5aeb50ffc9aa60f4e12802baf238144997aeb156e413ef"
+        },
+        {
+          "page": 10,
+          "file": "ko-official-guidance/page-0010.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_1059/list.do?page=10",
+          "final_url": "https://www.mfds.go.kr/brd/m_1059/list.do?page=10",
+          "title": "식품의약품안전처>법령/자료>법령정보>공무원지침서/민원인안내서>공무원지침서 | 식품의약품안전처 Insert title here",
+          "bytes": 210530,
+          "sha256": "fe1d07e5dc3eb85930993266a71451718b359beb68a62411e4641ddaf6c737ff"
+        },
+        {
+          "page": 11,
+          "file": "ko-official-guidance/page-0011.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_1059/list.do?page=11",
+          "final_url": "https://www.mfds.go.kr/brd/m_1059/list.do?page=11",
+          "title": "식품의약품안전처>법령/자료>법령정보>공무원지침서/민원인안내서>공무원지침서 | 식품의약품안전처 Insert title here",
+          "bytes": 210863,
+          "sha256": "264f41044d77a58b5b9436f1a7d7abb52ecb4b8bd0690cdb645825b1073cbe27"
+        },
+        {
+          "page": 12,
+          "file": "ko-official-guidance/page-0012.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_1059/list.do?page=12",
+          "final_url": "https://www.mfds.go.kr/brd/m_1059/list.do?page=12",
+          "title": "식품의약품안전처>법령/자료>법령정보>공무원지침서/민원인안내서>공무원지침서 | 식품의약품안전처 Insert title here",
+          "bytes": 210765,
+          "sha256": "1e85539f06b67ec547702366c1856bb5939e3b4aa568b7f888e614d38de88b0f"
+        },
+        {
+          "page": 13,
+          "file": "ko-official-guidance/page-0013.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_1059/list.do?page=13",
+          "final_url": "https://www.mfds.go.kr/brd/m_1059/list.do?page=13",
+          "title": "식품의약품안전처>법령/자료>법령정보>공무원지침서/민원인안내서>공무원지침서 | 식품의약품안전처 Insert title here",
+          "bytes": 210398,
+          "sha256": "beaf35af993cc4f26a375180354a5c7f7de2c04a82545383a6cbdc100434048d"
+        },
+        {
+          "page": 14,
+          "file": "ko-official-guidance/page-0014.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_1059/list.do?page=14",
+          "final_url": "https://www.mfds.go.kr/brd/m_1059/list.do?page=14",
+          "title": "식품의약품안전처>법령/자료>법령정보>공무원지침서/민원인안내서>공무원지침서 | 식품의약품안전처 Insert title here",
+          "bytes": 210388,
+          "sha256": "07de5c97b604df6239c93103c36e8e341a399387a78851427464bc3023c6773e"
+        },
+        {
+          "page": 15,
+          "file": "ko-official-guidance/page-0015.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_1059/list.do?page=15",
+          "final_url": "https://www.mfds.go.kr/brd/m_1059/list.do?page=15",
+          "title": "식품의약품안전처>법령/자료>법령정보>공무원지침서/민원인안내서>공무원지침서 | 식품의약품안전처 Insert title here",
+          "bytes": 210647,
+          "sha256": "c532de1da53efb903f3ca07bbb15a5c28f29972454ec97414d3bb3d84e0e044c"
+        },
+        {
+          "page": 16,
+          "file": "ko-official-guidance/page-0016.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_1059/list.do?page=16",
+          "final_url": "https://www.mfds.go.kr/brd/m_1059/list.do?page=16",
+          "title": "식품의약품안전처>법령/자료>법령정보>공무원지침서/민원인안내서>공무원지침서 | 식품의약품안전처 Insert title here",
+          "bytes": 209780,
+          "sha256": "18b703c267858fceb08ad266cd80718965ec9c51a7013d033ade96eb187b0e88"
+        },
+        {
+          "page": 17,
+          "file": "ko-official-guidance/page-0017.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_1059/list.do?page=17",
+          "final_url": "https://www.mfds.go.kr/brd/m_1059/list.do?page=17",
+          "title": "식품의약품안전처>법령/자료>법령정보>공무원지침서/민원인안내서>공무원지침서 | 식품의약품안전처 Insert title here",
+          "bytes": 210846,
+          "sha256": "47943250406d5328bb00bb5fe718796deb8011d177be1162a0621acdbe4a989d"
+        },
+        {
+          "page": 18,
+          "file": "ko-official-guidance/page-0018.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_1059/list.do?page=18",
+          "final_url": "https://www.mfds.go.kr/brd/m_1059/list.do?page=18",
+          "title": "식품의약품안전처>법령/자료>법령정보>공무원지침서/민원인안내서>공무원지침서 | 식품의약품안전처 Insert title here",
+          "bytes": 210010,
+          "sha256": "c600f8e95938442d48231a98de3a2b931d990739ee44881e1e4a2d12a7cb4068"
+        },
+        {
+          "page": 19,
+          "file": "ko-official-guidance/page-0019.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_1059/list.do?page=19",
+          "final_url": "https://www.mfds.go.kr/brd/m_1059/list.do?page=19",
+          "title": "식품의약품안전처>법령/자료>법령정보>공무원지침서/민원인안내서>공무원지침서 | 식품의약품안전처 Insert title here",
+          "bytes": 210127,
+          "sha256": "9cc96821c4242b8e8bbe16ee7dcabb5ef381a1d68e3b69dc40e4021f0d06ff42"
+        },
+        {
+          "page": 20,
+          "file": "ko-official-guidance/page-0020.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_1059/list.do?page=20",
+          "final_url": "https://www.mfds.go.kr/brd/m_1059/list.do?page=20",
+          "title": "식품의약품안전처>법령/자료>법령정보>공무원지침서/민원인안내서>공무원지침서 | 식품의약품안전처 Insert title here",
+          "bytes": 209993,
+          "sha256": "8958d824fd8a59abd3ffe68bc23153ec33d47dd7849aa3da22b21f396ce8ca4e"
+        },
+        {
+          "page": 21,
+          "file": "ko-official-guidance/page-0021.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_1059/list.do?page=21",
+          "final_url": "https://www.mfds.go.kr/brd/m_1059/list.do?page=21",
+          "title": "식품의약품안전처>법령/자료>법령정보>공무원지침서/민원인안내서>공무원지침서 | 식품의약품안전처 Insert title here",
+          "bytes": 209523,
+          "sha256": "3b67814fb6f726f9d63802f6102a0083b204149e13d57e04364bf2c3d491b53a"
+        },
+        {
+          "page": 22,
+          "file": "ko-official-guidance/page-0022.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_1059/list.do?page=22",
+          "final_url": "https://www.mfds.go.kr/brd/m_1059/list.do?page=22",
+          "title": "식품의약품안전처>법령/자료>법령정보>공무원지침서/민원인안내서>공무원지침서 | 식품의약품안전처 Insert title here",
+          "bytes": 209191,
+          "sha256": "36c129a3091201484523e0661a770ed68f5f07f18747f05cdd365a32fe9d0788"
+        },
+        {
+          "page": 23,
+          "file": "ko-official-guidance/page-0023.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_1059/list.do?page=23",
+          "final_url": "https://www.mfds.go.kr/brd/m_1059/list.do?page=23",
+          "title": "식품의약품안전처>법령/자료>법령정보>공무원지침서/민원인안내서>공무원지침서 | 식품의약품안전처 Insert title here",
+          "bytes": 210390,
+          "sha256": "4d6586e277ffb4a1e53842a597590cf607f16f7c534ba638589082eb8a2f6557"
+        },
+        {
+          "page": 24,
+          "file": "ko-official-guidance/page-0024.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_1059/list.do?page=24",
+          "final_url": "https://www.mfds.go.kr/brd/m_1059/list.do?page=24",
+          "title": "식품의약품안전처>법령/자료>법령정보>공무원지침서/민원인안내서>공무원지침서 | 식품의약품안전처 Insert title here",
+          "bytes": 211597,
+          "sha256": "ac5fec7f2b9725b270f884f3c2e20ff6b996b3e6de27e25806412fed82b1a480"
+        },
+        {
+          "page": 25,
+          "file": "ko-official-guidance/page-0025.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_1059/list.do?page=25",
+          "final_url": "https://www.mfds.go.kr/brd/m_1059/list.do?page=25",
+          "title": "식품의약품안전처>법령/자료>법령정보>공무원지침서/민원인안내서>공무원지침서 | 식품의약품안전처 Insert title here",
+          "bytes": 210539,
+          "sha256": "715ae4fe57a2150df503a63c1b6cc2ce0e8f20ffae48835b16a3a0a9ce25b760"
+        },
+        {
+          "page": 26,
+          "file": "ko-official-guidance/page-0026.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_1059/list.do?page=26",
+          "final_url": "https://www.mfds.go.kr/brd/m_1059/list.do?page=26",
+          "title": "식품의약품안전처>법령/자료>법령정보>공무원지침서/민원인안내서>공무원지침서 | 식품의약품안전처 Insert title here",
+          "bytes": 209140,
+          "sha256": "b6ef77344850fc2530673b6db9b9370d519777ff3b1421dcbb71cb9295668b0c"
+        },
+        {
+          "page": 27,
+          "file": "ko-official-guidance/page-0027.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_1059/list.do?page=27",
+          "final_url": "https://www.mfds.go.kr/brd/m_1059/list.do?page=27",
+          "title": "식품의약품안전처>법령/자료>법령정보>공무원지침서/민원인안내서>공무원지침서 | 식품의약품안전처 Insert title here",
+          "bytes": 196809,
+          "sha256": "a8d0a42d5e91ae97e9e182ba984a9807a06f22849620f97053b537f2581f4810"
         }
       ],
       "errors": [],
       "total_catalogue_pages": 27,
       "total_listed": 264,
-      "complete": false
+      "complete": true
     },
     "ko-industry-guidance": {
       "label": "Public and industry guidance",
@@ -820,7 +3277,7 @@
           "final_url": "https://www.mfds.go.kr/brd/m_1060/list.do",
           "title": "식품의약품안전처>법령/자료>법령정보>공무원지침서/민원인안내서>민원인안내서 | 식품의약품안전처 Insert title here",
           "bytes": 211901,
-          "sha256": "dd2ed18b14816c2ab19f9f0f9b72c9fae6dbdb3ac70c5ec9149e2513b7a5bf56"
+          "sha256": "999b17b19325767bb9749ac38c120ac6c915fbad44be694062d8135e0dfe834f"
         },
         {
           "page": 2,
@@ -829,7 +3286,7 @@
           "final_url": "https://www.mfds.go.kr/brd/m_1060/list.do?page=2",
           "title": "식품의약품안전처>법령/자료>법령정보>공무원지침서/민원인안내서>민원인안내서 | 식품의약품안전처 Insert title here",
           "bytes": 211773,
-          "sha256": "13b4d04be6529dcda0facee37a3bef4f77a02b293804e914c7e6a798f366d8f1"
+          "sha256": "648e36da4c89f082c1efbc946d57e420a5ecafee2072877c20198fd422bd054f"
         },
         {
           "page": 3,
@@ -838,7 +3295,7 @@
           "final_url": "https://www.mfds.go.kr/brd/m_1060/list.do?page=3",
           "title": "식품의약품안전처>법령/자료>법령정보>공무원지침서/민원인안내서>민원인안내서 | 식품의약품안전처 Insert title here",
           "bytes": 212468,
-          "sha256": "9ddb58ee6adcaeaf3fe4faaa872a7481dfcaa57961cbe011d967ca5361781a8b"
+          "sha256": "853d201105076abb3f4daefec18a21ac7a36074280e5b57f6c4c3c8225aca87b"
         },
         {
           "page": 4,
@@ -847,7 +3304,7 @@
           "final_url": "https://www.mfds.go.kr/brd/m_1060/list.do?page=4",
           "title": "식품의약품안전처>법령/자료>법령정보>공무원지침서/민원인안내서>민원인안내서 | 식품의약품안전처 Insert title here",
           "bytes": 211969,
-          "sha256": "84d4e0c91be47ef22e6427303043e797c5c0ad7980d22d11a4449e790fdfa007"
+          "sha256": "fff085929cf4b4a7fd3abb6ab0c53d101e26652f9bce61f5d947ed53078e7764"
         },
         {
           "page": 5,
@@ -856,7 +3313,502 @@
           "final_url": "https://www.mfds.go.kr/brd/m_1060/list.do?page=5",
           "title": "식품의약품안전처>법령/자료>법령정보>공무원지침서/민원인안내서>민원인안내서 | 식품의약품안전처 Insert title here",
           "bytes": 212053,
-          "sha256": "2a30450b54f1f0f95f8508319ffafd9ee997f7d1e08b3254cd2303724ec01217"
+          "sha256": "8a0debf051c1af0255da2f3342f1c65cfbd980d2bacee112cb1107908b7c810f"
+        },
+        {
+          "page": 6,
+          "file": "ko-industry-guidance/page-0006.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_1060/list.do?page=6",
+          "final_url": "https://www.mfds.go.kr/brd/m_1060/list.do?page=6",
+          "title": "식품의약품안전처>법령/자료>법령정보>공무원지침서/민원인안내서>민원인안내서 | 식품의약품안전처 Insert title here",
+          "bytes": 211900,
+          "sha256": "e479a330d9e4f87d48ef87e9a13a98538031fa7c761c8f392ffc2f3613b86fc9"
+        },
+        {
+          "page": 7,
+          "file": "ko-industry-guidance/page-0007.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_1060/list.do?page=7",
+          "final_url": "https://www.mfds.go.kr/brd/m_1060/list.do?page=7",
+          "title": "식품의약품안전처>법령/자료>법령정보>공무원지침서/민원인안내서>민원인안내서 | 식품의약품안전처 Insert title here",
+          "bytes": 211903,
+          "sha256": "4d43abd1829951e94dfeb3c391b9d2e7d1d2db164cc66557652edd925b9fdd03"
+        },
+        {
+          "page": 8,
+          "file": "ko-industry-guidance/page-0008.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_1060/list.do?page=8",
+          "final_url": "https://www.mfds.go.kr/brd/m_1060/list.do?page=8",
+          "title": "식품의약품안전처>법령/자료>법령정보>공무원지침서/민원인안내서>민원인안내서 | 식품의약품안전처 Insert title here",
+          "bytes": 211747,
+          "sha256": "728c991fb062e0be147c247cabe9d925f7fcbf3cf99b8445110ff41d6816c93b"
+        },
+        {
+          "page": 9,
+          "file": "ko-industry-guidance/page-0009.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_1060/list.do?page=9",
+          "final_url": "https://www.mfds.go.kr/brd/m_1060/list.do?page=9",
+          "title": "식품의약품안전처>법령/자료>법령정보>공무원지침서/민원인안내서>민원인안내서 | 식품의약품안전처 Insert title here",
+          "bytes": 212311,
+          "sha256": "8013404abc0466782c5f4453b9ce8aae1e149550353dd945fed864cbc3eb6505"
+        },
+        {
+          "page": 10,
+          "file": "ko-industry-guidance/page-0010.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_1060/list.do?page=10",
+          "final_url": "https://www.mfds.go.kr/brd/m_1060/list.do?page=10",
+          "title": "식품의약품안전처>법령/자료>법령정보>공무원지침서/민원인안내서>민원인안내서 | 식품의약품안전처 Insert title here",
+          "bytes": 211963,
+          "sha256": "d5691019b752e02a25df3d0c77527e08477d8d10d771d945a12d6f1bcabf2188"
+        },
+        {
+          "page": 11,
+          "file": "ko-industry-guidance/page-0011.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_1060/list.do?page=11",
+          "final_url": "https://www.mfds.go.kr/brd/m_1060/list.do?page=11",
+          "title": "식품의약품안전처>법령/자료>법령정보>공무원지침서/민원인안내서>민원인안내서 | 식품의약품안전처 Insert title here",
+          "bytes": 212013,
+          "sha256": "1d71eba2f6be211bd1b52391690cc70d743b561e6ef3373f6d0fdd1b7aa766cc"
+        },
+        {
+          "page": 12,
+          "file": "ko-industry-guidance/page-0012.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_1060/list.do?page=12",
+          "final_url": "https://www.mfds.go.kr/brd/m_1060/list.do?page=12",
+          "title": "식품의약품안전처>법령/자료>법령정보>공무원지침서/민원인안내서>민원인안내서 | 식품의약품안전처 Insert title here",
+          "bytes": 212026,
+          "sha256": "4ce174505fef0f23d65f002fbee8bc93089f3ae19b1cc6aa0415adb98983befb"
+        },
+        {
+          "page": 13,
+          "file": "ko-industry-guidance/page-0013.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_1060/list.do?page=13",
+          "final_url": "https://www.mfds.go.kr/brd/m_1060/list.do?page=13",
+          "title": "식품의약품안전처>법령/자료>법령정보>공무원지침서/민원인안내서>민원인안내서 | 식품의약품안전처 Insert title here",
+          "bytes": 215079,
+          "sha256": "edf10143a4e269d87bf9d97e24ac0a5bbd893e079f147d616fe2b46839cec28a"
+        },
+        {
+          "page": 14,
+          "file": "ko-industry-guidance/page-0014.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_1060/list.do?page=14",
+          "final_url": "https://www.mfds.go.kr/brd/m_1060/list.do?page=14",
+          "title": "식품의약품안전처>법령/자료>법령정보>공무원지침서/민원인안내서>민원인안내서 | 식품의약품안전처 Insert title here",
+          "bytes": 212228,
+          "sha256": "5fe59e29fe23f276503782e3d09c8f32223a5bff4be15e4a4bf67b728199013d"
+        },
+        {
+          "page": 15,
+          "file": "ko-industry-guidance/page-0015.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_1060/list.do?page=15",
+          "final_url": "https://www.mfds.go.kr/brd/m_1060/list.do?page=15",
+          "title": "식품의약품안전처>법령/자료>법령정보>공무원지침서/민원인안내서>민원인안내서 | 식품의약품안전처 Insert title here",
+          "bytes": 212245,
+          "sha256": "0eef7f3b434508a49c3fcee9785f84d39e089fb73ee469243bf9c2ed8df3f5ae"
+        },
+        {
+          "page": 16,
+          "file": "ko-industry-guidance/page-0016.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_1060/list.do?page=16",
+          "final_url": "https://www.mfds.go.kr/brd/m_1060/list.do?page=16",
+          "title": "식품의약품안전처>법령/자료>법령정보>공무원지침서/민원인안내서>민원인안내서 | 식품의약품안전처 Insert title here",
+          "bytes": 213865,
+          "sha256": "5dfb594d135397f7870e724bdef570cc64e660925be7e20df7d0e0c108c9868f"
+        },
+        {
+          "page": 17,
+          "file": "ko-industry-guidance/page-0017.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_1060/list.do?page=17",
+          "final_url": "https://www.mfds.go.kr/brd/m_1060/list.do?page=17",
+          "title": "식품의약품안전처>법령/자료>법령정보>공무원지침서/민원인안내서>민원인안내서 | 식품의약품안전처 Insert title here",
+          "bytes": 212073,
+          "sha256": "e86d1c6a008e544f26ff41fc62cd4f58611f0522a5b8bb03cba51fd8f6a35210"
+        },
+        {
+          "page": 18,
+          "file": "ko-industry-guidance/page-0018.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_1060/list.do?page=18",
+          "final_url": "https://www.mfds.go.kr/brd/m_1060/list.do?page=18",
+          "title": "식품의약품안전처>법령/자료>법령정보>공무원지침서/민원인안내서>민원인안내서 | 식품의약품안전처 Insert title here",
+          "bytes": 212322,
+          "sha256": "389e59f56d6eb8665bf72b3ad93a5453176a63463c63498559c7a38ff4feb0df"
+        },
+        {
+          "page": 19,
+          "file": "ko-industry-guidance/page-0019.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_1060/list.do?page=19",
+          "final_url": "https://www.mfds.go.kr/brd/m_1060/list.do?page=19",
+          "title": "식품의약품안전처>법령/자료>법령정보>공무원지침서/민원인안내서>민원인안내서 | 식품의약품안전처 Insert title here",
+          "bytes": 212717,
+          "sha256": "d05cfc12c7060cc223ac2d5d39fb7f6c696c0b6526291669ead2b9e5506acd5a"
+        },
+        {
+          "page": 20,
+          "file": "ko-industry-guidance/page-0020.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_1060/list.do?page=20",
+          "final_url": "https://www.mfds.go.kr/brd/m_1060/list.do?page=20",
+          "title": "식품의약품안전처>법령/자료>법령정보>공무원지침서/민원인안내서>민원인안내서 | 식품의약품안전처 Insert title here",
+          "bytes": 212031,
+          "sha256": "5bb0a796c33a06bb77642533a0ae36f91ecfac3093090fba58a7f927cb866a61"
+        },
+        {
+          "page": 21,
+          "file": "ko-industry-guidance/page-0021.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_1060/list.do?page=21",
+          "final_url": "https://www.mfds.go.kr/brd/m_1060/list.do?page=21",
+          "title": "식품의약품안전처>법령/자료>법령정보>공무원지침서/민원인안내서>민원인안내서 | 식품의약품안전처 Insert title here",
+          "bytes": 213256,
+          "sha256": "31dc83e568ba2dfe5554a19826fd51520e47590c4887332b5b0fa3c000d3b270"
+        },
+        {
+          "page": 22,
+          "file": "ko-industry-guidance/page-0022.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_1060/list.do?page=22",
+          "final_url": "https://www.mfds.go.kr/brd/m_1060/list.do?page=22",
+          "title": "식품의약품안전처>법령/자료>법령정보>공무원지침서/민원인안내서>민원인안내서 | 식품의약품안전처 Insert title here",
+          "bytes": 212227,
+          "sha256": "b0c2dabd23cbda533a14004ea0e71f87a7bf1a9c0e383c73f8e7fc2945ee7cd3"
+        },
+        {
+          "page": 23,
+          "file": "ko-industry-guidance/page-0023.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_1060/list.do?page=23",
+          "final_url": "https://www.mfds.go.kr/brd/m_1060/list.do?page=23",
+          "title": "식품의약품안전처>법령/자료>법령정보>공무원지침서/민원인안내서>민원인안내서 | 식품의약품안전처 Insert title here",
+          "bytes": 212020,
+          "sha256": "6424b102e6e13543d6e4a6b25889b8a67647d6ed2ff22c10f372f2b123e64625"
+        },
+        {
+          "page": 24,
+          "file": "ko-industry-guidance/page-0024.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_1060/list.do?page=24",
+          "final_url": "https://www.mfds.go.kr/brd/m_1060/list.do?page=24",
+          "title": "식품의약품안전처>법령/자료>법령정보>공무원지침서/민원인안내서>민원인안내서 | 식품의약품안전처 Insert title here",
+          "bytes": 211933,
+          "sha256": "ed75fb2dcd6bc1a82a7b15d7b83ef9fb6c3002ec6e69e3e8fede19d438329b87"
+        },
+        {
+          "page": 25,
+          "file": "ko-industry-guidance/page-0025.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_1060/list.do?page=25",
+          "final_url": "https://www.mfds.go.kr/brd/m_1060/list.do?page=25",
+          "title": "식품의약품안전처>법령/자료>법령정보>공무원지침서/민원인안내서>민원인안내서 | 식품의약품안전처 Insert title here",
+          "bytes": 212313,
+          "sha256": "e7aef21895da467f8918050d84197115db82567af1720c8636bc467c696f8a6b"
+        },
+        {
+          "page": 26,
+          "file": "ko-industry-guidance/page-0026.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_1060/list.do?page=26",
+          "final_url": "https://www.mfds.go.kr/brd/m_1060/list.do?page=26",
+          "title": "식품의약품안전처>법령/자료>법령정보>공무원지침서/민원인안내서>민원인안내서 | 식품의약품안전처 Insert title here",
+          "bytes": 215486,
+          "sha256": "9c2264380114ae028cfcb3708c1986d0e9249fc2e5436eab1eab0c8b075a8fa7"
+        },
+        {
+          "page": 27,
+          "file": "ko-industry-guidance/page-0027.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_1060/list.do?page=27",
+          "final_url": "https://www.mfds.go.kr/brd/m_1060/list.do?page=27",
+          "title": "식품의약품안전처>법령/자료>법령정보>공무원지침서/민원인안내서>민원인안내서 | 식품의약품안전처 Insert title here",
+          "bytes": 211983,
+          "sha256": "ef09a08b7dce6299087c3983dcf146e5a8227fc2a6f9ad8de9ba18b7bafee591"
+        },
+        {
+          "page": 28,
+          "file": "ko-industry-guidance/page-0028.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_1060/list.do?page=28",
+          "final_url": "https://www.mfds.go.kr/brd/m_1060/list.do?page=28",
+          "title": "식품의약품안전처>법령/자료>법령정보>공무원지침서/민원인안내서>민원인안내서 | 식품의약품안전처 Insert title here",
+          "bytes": 212691,
+          "sha256": "3c2e1f94d62b92191f5f96d59e03937da442e0124bcae8ad6cfa0d20c4cdd889"
+        },
+        {
+          "page": 29,
+          "file": "ko-industry-guidance/page-0029.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_1060/list.do?page=29",
+          "final_url": "https://www.mfds.go.kr/brd/m_1060/list.do?page=29",
+          "title": "식품의약품안전처>법령/자료>법령정보>공무원지침서/민원인안내서>민원인안내서 | 식품의약품안전처 Insert title here",
+          "bytes": 212597,
+          "sha256": "51c41b3998572a973110f0845f128e0e3dd4bca0d21d876446aa07613398dbf7"
+        },
+        {
+          "page": 30,
+          "file": "ko-industry-guidance/page-0030.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_1060/list.do?page=30",
+          "final_url": "https://www.mfds.go.kr/brd/m_1060/list.do?page=30",
+          "title": "식품의약품안전처>법령/자료>법령정보>공무원지침서/민원인안내서>민원인안내서 | 식품의약품안전처 Insert title here",
+          "bytes": 215801,
+          "sha256": "9af04b1934940736c69bc8b4b82f70afdf023d3600d707d72d997ba896884c7f"
+        },
+        {
+          "page": 31,
+          "file": "ko-industry-guidance/page-0031.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_1060/list.do?page=31",
+          "final_url": "https://www.mfds.go.kr/brd/m_1060/list.do?page=31",
+          "title": "식품의약품안전처>법령/자료>법령정보>공무원지침서/민원인안내서>민원인안내서 | 식품의약품안전처 Insert title here",
+          "bytes": 212131,
+          "sha256": "91915e32a00f1166542cdbd97bc83cab0117317b012c1ba6c04063d1dbe4a61f"
+        },
+        {
+          "page": 32,
+          "file": "ko-industry-guidance/page-0032.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_1060/list.do?page=32",
+          "final_url": "https://www.mfds.go.kr/brd/m_1060/list.do?page=32",
+          "title": "식품의약품안전처>법령/자료>법령정보>공무원지침서/민원인안내서>민원인안내서 | 식품의약품안전처 Insert title here",
+          "bytes": 211849,
+          "sha256": "563366d1f930c7d8f267c2d05a87132a18b4cd5d56726718a1b726b9b499f72b"
+        },
+        {
+          "page": 33,
+          "file": "ko-industry-guidance/page-0033.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_1060/list.do?page=33",
+          "final_url": "https://www.mfds.go.kr/brd/m_1060/list.do?page=33",
+          "title": "식품의약품안전처>법령/자료>법령정보>공무원지침서/민원인안내서>민원인안내서 | 식품의약품안전처 Insert title here",
+          "bytes": 212230,
+          "sha256": "7e83ee29eb449fa2d6f41cd88ab646abfeb2e07eab21da0353a7ab74225fd25f"
+        },
+        {
+          "page": 34,
+          "file": "ko-industry-guidance/page-0034.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_1060/list.do?page=34",
+          "final_url": "https://www.mfds.go.kr/brd/m_1060/list.do?page=34",
+          "title": "식품의약품안전처>법령/자료>법령정보>공무원지침서/민원인안내서>민원인안내서 | 식품의약품안전처 Insert title here",
+          "bytes": 211875,
+          "sha256": "e86f02438b5bda18ed1e74ee0a897788c84c4d9db8d39ec6c8f03ee5ae9919b0"
+        },
+        {
+          "page": 35,
+          "file": "ko-industry-guidance/page-0035.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_1060/list.do?page=35",
+          "final_url": "https://www.mfds.go.kr/brd/m_1060/list.do?page=35",
+          "title": "식품의약품안전처>법령/자료>법령정보>공무원지침서/민원인안내서>민원인안내서 | 식품의약품안전처 Insert title here",
+          "bytes": 212082,
+          "sha256": "0fa10b5b811e8bc6963ef6b8c91790e54b527754902034acd6df5afc4321fd95"
+        },
+        {
+          "page": 36,
+          "file": "ko-industry-guidance/page-0036.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_1060/list.do?page=36",
+          "final_url": "https://www.mfds.go.kr/brd/m_1060/list.do?page=36",
+          "title": "식품의약품안전처>법령/자료>법령정보>공무원지침서/민원인안내서>민원인안내서 | 식품의약품안전처 Insert title here",
+          "bytes": 212207,
+          "sha256": "5d4608d68e29a7c05ff3519b711401aa2a2079c9bad5a567b0f7ca6404d2857f"
+        },
+        {
+          "page": 37,
+          "file": "ko-industry-guidance/page-0037.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_1060/list.do?page=37",
+          "final_url": "https://www.mfds.go.kr/brd/m_1060/list.do?page=37",
+          "title": "식품의약품안전처>법령/자료>법령정보>공무원지침서/민원인안내서>민원인안내서 | 식품의약품안전처 Insert title here",
+          "bytes": 212163,
+          "sha256": "499f0a4f3586c296a0f685b3dc0c6351d516844a8d3fa1870190444e2f621eb5"
+        },
+        {
+          "page": 38,
+          "file": "ko-industry-guidance/page-0038.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_1060/list.do?page=38",
+          "final_url": "https://www.mfds.go.kr/brd/m_1060/list.do?page=38",
+          "title": "식품의약품안전처>법령/자료>법령정보>공무원지침서/민원인안내서>민원인안내서 | 식품의약품안전처 Insert title here",
+          "bytes": 211936,
+          "sha256": "f7e2260df92f3df2941d2bec83791df2b6c340985912fa1a705650e4eab15efc"
+        },
+        {
+          "page": 39,
+          "file": "ko-industry-guidance/page-0039.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_1060/list.do?page=39",
+          "final_url": "https://www.mfds.go.kr/brd/m_1060/list.do?page=39",
+          "title": "식품의약품안전처>법령/자료>법령정보>공무원지침서/민원인안내서>민원인안내서 | 식품의약품안전처 Insert title here",
+          "bytes": 211958,
+          "sha256": "f3290a376a92bbae0adda2902795fa758c0c17221a030027dcba27661c1c1913"
+        },
+        {
+          "page": 40,
+          "file": "ko-industry-guidance/page-0040.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_1060/list.do?page=40",
+          "final_url": "https://www.mfds.go.kr/brd/m_1060/list.do?page=40",
+          "title": "식품의약품안전처>법령/자료>법령정보>공무원지침서/민원인안내서>민원인안내서 | 식품의약품안전처 Insert title here",
+          "bytes": 213069,
+          "sha256": "ca69737cfbcbb2de55d85b7f4e860458bf5570c2cdedf78faac53fd99e82f059"
+        },
+        {
+          "page": 41,
+          "file": "ko-industry-guidance/page-0041.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_1060/list.do?page=41",
+          "final_url": "https://www.mfds.go.kr/brd/m_1060/list.do?page=41",
+          "title": "식품의약품안전처>법령/자료>법령정보>공무원지침서/민원인안내서>민원인안내서 | 식품의약품안전처 Insert title here",
+          "bytes": 212884,
+          "sha256": "ed3a43a987920d05ca0916b079e4ebdce5f81e2282af3a7ec3bd78340ab2d824"
+        },
+        {
+          "page": 42,
+          "file": "ko-industry-guidance/page-0042.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_1060/list.do?page=42",
+          "final_url": "https://www.mfds.go.kr/brd/m_1060/list.do?page=42",
+          "title": "식품의약품안전처>법령/자료>법령정보>공무원지침서/민원인안내서>민원인안내서 | 식품의약품안전처 Insert title here",
+          "bytes": 211689,
+          "sha256": "830b51c66e14c684c21840afb706f88b72bdd88796d853b76fc2af9a755a1676"
+        },
+        {
+          "page": 43,
+          "file": "ko-industry-guidance/page-0043.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_1060/list.do?page=43",
+          "final_url": "https://www.mfds.go.kr/brd/m_1060/list.do?page=43",
+          "title": "식품의약품안전처>법령/자료>법령정보>공무원지침서/민원인안내서>민원인안내서 | 식품의약품안전처 Insert title here",
+          "bytes": 212000,
+          "sha256": "df72d8df800838e9c46e5385d06c12f08603f31f012865e4e6d950e96ad97794"
+        },
+        {
+          "page": 44,
+          "file": "ko-industry-guidance/page-0044.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_1060/list.do?page=44",
+          "final_url": "https://www.mfds.go.kr/brd/m_1060/list.do?page=44",
+          "title": "식품의약품안전처>법령/자료>법령정보>공무원지침서/민원인안내서>민원인안내서 | 식품의약품안전처 Insert title here",
+          "bytes": 212043,
+          "sha256": "337f0ca3e9f428cdf93651ba262f1ae98f21296e9b74c59bdaa3d782cdcc0ef2"
+        },
+        {
+          "page": 45,
+          "file": "ko-industry-guidance/page-0045.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_1060/list.do?page=45",
+          "final_url": "https://www.mfds.go.kr/brd/m_1060/list.do?page=45",
+          "title": "식품의약품안전처>법령/자료>법령정보>공무원지침서/민원인안내서>민원인안내서 | 식품의약품안전처 Insert title here",
+          "bytes": 212930,
+          "sha256": "7fef223ad92124b5512f4839c1f7287ae315ed3342d71836b4e28fd51c1d7b3e"
+        },
+        {
+          "page": 46,
+          "file": "ko-industry-guidance/page-0046.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_1060/list.do?page=46",
+          "final_url": "https://www.mfds.go.kr/brd/m_1060/list.do?page=46",
+          "title": "식품의약품안전처>법령/자료>법령정보>공무원지침서/민원인안내서>민원인안내서 | 식품의약품안전처 Insert title here",
+          "bytes": 212128,
+          "sha256": "b5cedc9eba32e945026fb888160aeef1bf31c520b41c958219233ce07fc13fce"
+        },
+        {
+          "page": 47,
+          "file": "ko-industry-guidance/page-0047.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_1060/list.do?page=47",
+          "final_url": "https://www.mfds.go.kr/brd/m_1060/list.do?page=47",
+          "title": "식품의약품안전처>법령/자료>법령정보>공무원지침서/민원인안내서>민원인안내서 | 식품의약품안전처 Insert title here",
+          "bytes": 212258,
+          "sha256": "2010fa888636d5b4c4eae4c49259e4573d2e36113174ce92df20e221a17ea892"
+        },
+        {
+          "page": 48,
+          "file": "ko-industry-guidance/page-0048.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_1060/list.do?page=48",
+          "final_url": "https://www.mfds.go.kr/brd/m_1060/list.do?page=48",
+          "title": "식품의약품안전처>법령/자료>법령정보>공무원지침서/민원인안내서>민원인안내서 | 식품의약품안전처 Insert title here",
+          "bytes": 211317,
+          "sha256": "f1b34a6b07d5bfe74cb640bc747ba8ed52c8d526419a6bff65632f5736145343"
+        },
+        {
+          "page": 49,
+          "file": "ko-industry-guidance/page-0049.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_1060/list.do?page=49",
+          "final_url": "https://www.mfds.go.kr/brd/m_1060/list.do?page=49",
+          "title": "식품의약품안전처>법령/자료>법령정보>공무원지침서/민원인안내서>민원인안내서 | 식품의약품안전처 Insert title here",
+          "bytes": 211920,
+          "sha256": "bef857ee7b6e4f044889cfe04ef8cce723a8010c62397befe6cc56ba515ba66b"
+        },
+        {
+          "page": 50,
+          "file": "ko-industry-guidance/page-0050.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_1060/list.do?page=50",
+          "final_url": "https://www.mfds.go.kr/brd/m_1060/list.do?page=50",
+          "title": "식품의약품안전처>법령/자료>법령정보>공무원지침서/민원인안내서>민원인안내서 | 식품의약품안전처 Insert title here",
+          "bytes": 211007,
+          "sha256": "ffae6cad169a06ce30d20c7030e8be6cab9c384a75a1f305382fdedec86764b7"
+        },
+        {
+          "page": 51,
+          "file": "ko-industry-guidance/page-0051.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_1060/list.do?page=51",
+          "final_url": "https://www.mfds.go.kr/brd/m_1060/list.do?page=51",
+          "title": "식품의약품안전처>법령/자료>법령정보>공무원지침서/민원인안내서>민원인안내서 | 식품의약품안전처 Insert title here",
+          "bytes": 211112,
+          "sha256": "2a16cf8e4330b632b0bda7b4cfd132d2091c0014369b2a25ed50cbbc334bc431"
+        },
+        {
+          "page": 52,
+          "file": "ko-industry-guidance/page-0052.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_1060/list.do?page=52",
+          "final_url": "https://www.mfds.go.kr/brd/m_1060/list.do?page=52",
+          "title": "식품의약품안전처>법령/자료>법령정보>공무원지침서/민원인안내서>민원인안내서 | 식품의약품안전처 Insert title here",
+          "bytes": 211292,
+          "sha256": "8cdf65828362a4ad1144f8af9c6fd0292e384fdade468f8c655e9aba58628944"
+        },
+        {
+          "page": 53,
+          "file": "ko-industry-guidance/page-0053.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_1060/list.do?page=53",
+          "final_url": "https://www.mfds.go.kr/brd/m_1060/list.do?page=53",
+          "title": "식품의약품안전처>법령/자료>법령정보>공무원지침서/민원인안내서>민원인안내서 | 식품의약품안전처 Insert title here",
+          "bytes": 214746,
+          "sha256": "b31abe1054127e8fee48c770e1364cfe3ac536c87c40b256566bf70f1c5474d8"
+        },
+        {
+          "page": 54,
+          "file": "ko-industry-guidance/page-0054.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_1060/list.do?page=54",
+          "final_url": "https://www.mfds.go.kr/brd/m_1060/list.do?page=54",
+          "title": "식품의약품안전처>법령/자료>법령정보>공무원지침서/민원인안내서>민원인안내서 | 식품의약품안전처 Insert title here",
+          "bytes": 211454,
+          "sha256": "1ea36eef3071cf6b9868981866a26a8a60be6043020acaf331e75b3269459ec6"
+        },
+        {
+          "page": 55,
+          "file": "ko-industry-guidance/page-0055.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_1060/list.do?page=55",
+          "final_url": "https://www.mfds.go.kr/brd/m_1060/list.do?page=55",
+          "title": "식품의약품안전처>법령/자료>법령정보>공무원지침서/민원인안내서>민원인안내서 | 식품의약품안전처 Insert title here",
+          "bytes": 211275,
+          "sha256": "0866aa0b99ab531c0e71117f76afbe88994c5dca8742c77dbc5cfe9eb911be58"
+        },
+        {
+          "page": 56,
+          "file": "ko-industry-guidance/page-0056.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_1060/list.do?page=56",
+          "final_url": "https://www.mfds.go.kr/brd/m_1060/list.do?page=56",
+          "title": "식품의약품안전처>법령/자료>법령정보>공무원지침서/민원인안내서>민원인안내서 | 식품의약품안전처 Insert title here",
+          "bytes": 210850,
+          "sha256": "d9e1cdf84f38bfe6c870040662c0ca061f21d1b4c1610e294045101b53813584"
+        },
+        {
+          "page": 57,
+          "file": "ko-industry-guidance/page-0057.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_1060/list.do?page=57",
+          "final_url": "https://www.mfds.go.kr/brd/m_1060/list.do?page=57",
+          "title": "식품의약품안전처>법령/자료>법령정보>공무원지침서/민원인안내서>민원인안내서 | 식품의약품안전처 Insert title here",
+          "bytes": 214321,
+          "sha256": "53608c444526d9ccebaba9f0f742208b01f79cf307113f03738c178a71d3402b"
+        },
+        {
+          "page": 58,
+          "file": "ko-industry-guidance/page-0058.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_1060/list.do?page=58",
+          "final_url": "https://www.mfds.go.kr/brd/m_1060/list.do?page=58",
+          "title": "식품의약품안전처>법령/자료>법령정보>공무원지침서/민원인안내서>민원인안내서 | 식품의약품안전처 Insert title here",
+          "bytes": 210609,
+          "sha256": "53d53d867e8905bab482bce59826eb61a64b3f828950f26d2e04426db52ddaa5"
+        },
+        {
+          "page": 59,
+          "file": "ko-industry-guidance/page-0059.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_1060/list.do?page=59",
+          "final_url": "https://www.mfds.go.kr/brd/m_1060/list.do?page=59",
+          "title": "식품의약품안전처>법령/자료>법령정보>공무원지침서/민원인안내서>민원인안내서 | 식품의약품안전처 Insert title here",
+          "bytes": 211558,
+          "sha256": "6cf336c8bde6af0f02ff2cfec54b44bc2addea39ac084591278e7b214bd4b633"
+        },
+        {
+          "page": 60,
+          "file": "ko-industry-guidance/page-0060.html",
+          "requested_url": "https://www.mfds.go.kr/brd/m_1060/list.do?page=60",
+          "final_url": "https://www.mfds.go.kr/brd/m_1060/list.do?page=60",
+          "title": "식품의약품안전처>법령/자료>법령정보>공무원지침서/민원인안내서>민원인안내서 | 식품의약품안전처 Insert title here",
+          "bytes": 211464,
+          "sha256": "60dc95b4db5bbb25833bfb8e6a5648d291280b1d39057b41ea1db238d2fdf4ad"
         }
       ],
       "errors": [],
@@ -877,7 +3829,7 @@
           "final_url": "https://www.mfds.go.kr/brd/m_1087/list.do",
           "title": "식품의약품안전처>법령/자료>법령정보>법률 제·개정 현황 | 식품의약품안전처 Insert title here",
           "bytes": 212546,
-          "sha256": "39c1907679f2c96b44525f97d5ccc90590265a79f8e701bac3824a802b9665d2"
+          "sha256": "1c5d8192964ed34a781ae98219bca2d8b8000733e0a9b48e982c347f72daa1e6"
         },
         {
           "page": 2,
@@ -886,7 +3838,7 @@
           "final_url": "https://www.mfds.go.kr/brd/m_1087/list.do?page=2",
           "title": "식품의약품안전처>법령/자료>법령정보>법률 제·개정 현황 | 식품의약품안전처 Insert title here",
           "bytes": 212484,
-          "sha256": "00449a94e350d5cf4add1343abcbcb14abf9b2288d56795b57f5bc1f9e59354a"
+          "sha256": "8669cc8c40da6b5f705cf34003e2e147300d5ac1e758cbe58bec0ac70b61f005"
         },
         {
           "page": 3,
@@ -895,7 +3847,7 @@
           "final_url": "https://www.mfds.go.kr/brd/m_1087/list.do?page=3",
           "title": "식품의약품안전처>법령/자료>법령정보>법률 제·개정 현황 | 식품의약품안전처 Insert title here",
           "bytes": 190254,
-          "sha256": "237a91e9d000cefe22555962e1e442c5b4628def6ddf30272e27983efcf9db52"
+          "sha256": "3d8a88c6cefe971e7a9228f8881188d8361f2befbcfb840380cd55cbf81d3ea4"
         }
       ],
       "errors": [],
@@ -904,6 +3856,6 @@
       "complete": true
     }
   },
-  "saved": 72,
+  "saved": 400,
   "complete": false
 }
