@@ -1,0 +1,63 @@
+name: TGA integrated download and catalogue update
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Save validated XML feeds and launch database publication
+        type: boolean
+        default: false
+  schedule:
+    - cron: '10 02 * * *'
+permissions:
+  contents: write
+  actions: write
+concurrency:
+  group: standards-selector-fda-update
+  queue: max
+jobs:
+  download:
+    if: github.repository == 'MartinCKing/Standards-Selector' && github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || vars.TGA_AUTO_PUBLISH == 'true')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Download and validate all four TGA RSS feeds
+        run: python automation/TGA_Download_Hosted.py --output "$RUNNER_TEMP/tga-capture"
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: tga-hosted-capture
+          path: ${{ runner.temp }}/tga-capture/
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Save complete feed set to main
+        if: inputs.publish == true || (github.event_name == 'schedule' && vars.TGA_AUTO_PUBLISH == 'true')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          ready="$RUNNER_TEMP/tga-capture/ready/automation/tga-feeds"
+          for name in guidance.xml international.xml compositional.xml legislation.xml; do
+            test -s "$ready/$name"
+          done
+          mkdir -p automation/tga-feeds
+          cp -a "$ready/." automation/tga-feeds/
+          git add -- automation/tga-feeds/
+          if git diff --cached --quiet; then echo 'Feeds unchanged'; exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          auth=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
+          echo "::add-mask::$auth"
+          git commit -m 'Refresh validated TGA feeds'
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" push origin HEAD:refs/heads/main
+      - name: Launch TGA database update after feeds saved
+        if: inputs.publish == true || (github.event_name == 'schedule' && vars.TGA_AUTO_PUBLISH == 'true')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run tga-catalogue.yml --repo "$GITHUB_REPOSITORY" --ref main -f use_local_feeds=true -f publish=true
