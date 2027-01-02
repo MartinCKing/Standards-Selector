@@ -1,0 +1,663 @@
+{
+  "report": {
+    "eligible": true,
+    "changed": 64,
+    "adapter_id": "3ed41fb9f52bde6a5f0420c7c93dc0353c35f4ab332cb03a4d6863ca415b7f67",
+    "sources": [
+      {
+        "name": "EDQM",
+        "source": "Guidance_EDQM.csv",
+        "catalogue": "https://freepub.edqm.eu/publications/",
+        "mode": "local-preview",
+        "existing": 71,
+        "found": 68,
+        "sha256": "aff13bda6d2812996c0bd664f05d68295bc7fb68b75862061e7b1cc4040c86b2",
+        "new": 12,
+        "updated": 52,
+        "removed": 0,
+        "unchanged": 3,
+        "review": 1,
+        "final_count": 83,
+        "status": "validated"
+      }
+    ]
+  },
+  "changes": [
+    {
+      "change": "updated link",
+      "id": 12001,
+      "candidate": {
+        "id": "AUTOPUB_14",
+        "title": "Organ shortage: current status and strategies for improvement of organ donation",
+        "link": "https://freepub.edqm.eu/publications/AUTOPUB_14/detail/"
+      },
+      "old_link": "https://freepub.edqm.eu/publications/7/detail"
+    },
+    {
+      "change": "new",
+      "candidate": {
+        "id": "AUTOPUB_15",
+        "title": "Safety, quality and ethical matters related to the use of organs, tissues and cells of human origin. Council of Europe conventions, recommendations, resolutions and reports",
+        "link": "https://freepub.edqm.eu/publications/AUTOPUB_15/detail/"
+      }
+    },
+    {
+      "change": "updated link",
+      "id": 11987,
+      "candidate": {
+        "id": "AUTOPUB_17",
+        "title": "Guide to the quality and safety of tissues and cells for human application",
+        "link": "https://freepub.edqm.eu/publications/AUTOPUB_17/detail/"
+      },
+      "old_link": "https://freepub.edqm.eu/publications/17/detail"
+    },
+    {
+      "change": "updated link",
+      "id": 12018,
+      "candidate": {
+        "id": "AUTOPUB_18",
+        "title": "Trafficking in organs, tissues and cells and trafficking in human beings for the purpose of the removal of organs",
+        "link": "https://freepub.edqm.eu/publications/AUTOPUB_18/detail/"
+      },
+      "old_link": "https://freepub.edqm.eu/publications/22/detail"
+    },
+    {
+      "change": "updated link",
+      "id": 12010,
+      "candidate": {
+        "id": "AUTOPUB_19",
+        "title": "Safer tattooing",
+        "link": "https://freepub.edqm.eu/publications/AUTOPUB_19/detail/"
+      },
+      "old_link": "https://freepub.edqm.eu/publications/1/detail"
+    },
+    {
+      "change": "updated link",
+      "id": 12009,
+      "candidate": {
+        "id": "AUTOPUB_20",
+        "title": "Safe cosmetics for young children",
+        "link": "https://freepub.edqm.eu/publications/AUTOPUB_20/detail/"
+      },
+      "old_link": "https://freepub.edqm.eu/publications/36/detail"
+    },
+    {
+      "change": "updated link",
+      "id": 12006,
+      "candidate": {
+        "id": "AUTOPUB_22",
+        "title": "Quality indicators for monitoring the clinical use of blood in Europe",
+        "link": "https://freepub.edqm.eu/publications/AUTOPUB_22/detail/"
+      },
+      "old_link": "https://freepub.edqm.eu/publications/23/detail"
+    },
+    {
+      "change": "updated link",
+      "id": 11999,
+      "candidate": {
+        "id": "AUTOPUB_23",
+        "title": "Optimal use of clotting factors and immunoglobulins",
+        "link": "https://freepub.edqm.eu/publications/AUTOPUB_23/detail/"
+      },
+      "old_link": "https://freepub.edqm.eu/publications/9/detail"
+    },
+    {
+      "change": "updated link",
+      "id": 12019,
+      "candidate": {
+        "id": "AUTOPUB_24",
+        "title": "Trends and observations on the collection, testing and use of blood and blood components in Europe",
+        "link": "https://freepub.edqm.eu/publications/AUTOPUB_24/detail/"
+      },
+      "old_link": "https://freepub.edqm.eu/publications/3/detail"
+    },
+    {
+      "change": "updated link",
+      "id": 12015,
+      "candidate": {
+        "id": "AUTOPUB_25",
+        "title": "The EDQM Pharmaceutical Care Quality Indicators Project",
+        "link": "https://freepub.edqm.eu/publications/AUTOPUB_25/detail/"
+      },
+      "old_link": "https://freepub.edqm.eu/publications/5/detail"
+    },
+    {
+      "change": "updated link",
+      "id": 12004,
+      "candidate": {
+        "id": "AUTOPUB_26",
+        "title": "Pharmaceutical care: Where do we stand? Where should we go?",
+        "link": "https://freepub.edqm.eu/publications/AUTOPUB_26/detail/"
+      },
+      "old_link": "https://freepub.edqm.eu/publications/19/detail"
+    },
+    {
+      "change": "updated link",
+      "id": 12003,
+      "candidate": {
+        "id": "AUTOPUB_27",
+        "title": "Pharmaceutical care: Policies and practices for a safer, more responsible and cost-effective health system",
+        "link": "https://freepub.edqm.eu/publications/AUTOPUB_27/detail/"
+      },
+      "old_link": "https://freepub.edqm.eu/publications/14/detail"
+    },
+    {
+      "change": "updated link",
+      "id": 11983,
+      "candidate": {
+        "id": "AUTOPUB_28",
+        "title": "Guidance for root-cause analysis of non-satisfactory external quality assessment results",
+        "link": "https://freepub.edqm.eu/publications/AUTOPUB_28/detail/"
+      },
+      "old_link": "https://freepub.edqm.eu/publications/25/detail"
+    },
+    {
+      "change": "updated link",
+      "id": 11968,
+      "candidate": {
+        "id": "AUTOPUB_30",
+        "title": "Automated dose dispensing (ADD)",
+        "link": "https://freepub.edqm.eu/publications/AUTOPUB_30/detail/"
+      },
+      "old_link": "https://freepub.edqm.eu/publications/26/detail"
+    },
+    {
+      "change": "updated link",
+      "id": 11978,
+      "candidate": {
+        "id": "AUTOPUB_31",
+        "title": "Donation of oocytes",
+        "link": "https://freepub.edqm.eu/publications/AUTOPUB_31/detail/"
+      },
+      "old_link": "https://freepub.edqm.eu/publications/27/detail"
+    },
+    {
+      "change": "updated link",
+      "id": 11993,
+      "candidate": {
+        "id": "AUTOPUB_32",
+        "title": "Network of National Focal Points on Transplant-related Crimes: 2nd workshop",
+        "link": "https://freepub.edqm.eu/publications/AUTOPUB_32/detail/"
+      },
+      "old_link": "https://freepub.edqm.eu/publications/2/detail"
+    },
+    {
+      "change": "updated link",
+      "id": 12012,
+      "candidate": {
+        "id": "AUTOPUB_33",
+        "title": "Sharing best practices: quality risk management, change control, validation and qualification in blood establishments",
+        "link": "https://freepub.edqm.eu/publications/AUTOPUB_33/detail/"
+      },
+      "old_link": "https://freepub.edqm.eu/publications/33/detail"
+    },
+    {
+      "change": "updated link",
+      "id": 12007,
+      "candidate": {
+        "id": "AUTOPUB_34",
+        "title": "Quality Management for Blood Establishments: 1st European training course",
+        "link": "https://freepub.edqm.eu/publications/AUTOPUB_34/detail/"
+      },
+      "old_link": "https://freepub.edqm.eu/publications/31/detail"
+    },
+    {
+      "change": "updated link",
+      "id": 12013,
+      "candidate": {
+        "id": "AUTOPUB_35",
+        "title": "Statistical Process Control (SPC) for Blood Establishments: 1st European training course",
+        "link": "https://freepub.edqm.eu/publications/AUTOPUB_35/detail/"
+      },
+      "old_link": "https://freepub.edqm.eu/publications/32/detail"
+    },
+    {
+      "change": "updated link",
+      "id": 11989,
+      "candidate": {
+        "id": "AUTOPUB_37",
+        "title": "Medicrime vs Volcano",
+        "link": "https://freepub.edqm.eu/publications/AUTOPUB_37/detail/"
+      },
+      "old_link": "https://freepub.edqm.eu/publications/18/detail"
+    },
+    {
+      "change": "updated link",
+      "id": 11973,
+      "candidate": {
+        "id": "AUTOPUB_40",
+        "title": "Counterfeiting of Medical Products & Similar Crimes (‘Medicrime’): A Strategic Approach",
+        "link": "https://freepub.edqm.eu/publications/AUTOPUB_40/detail/"
+      },
+      "old_link": "https://freepub.edqm.eu/publications/28/detail"
+    },
+    {
+      "change": "updated link",
+      "id": 11972,
+      "candidate": {
+        "id": "AUTOPUB_41",
+        "title": "Counterfeit Medicines: Facts and practical advice",
+        "link": "https://freepub.edqm.eu/publications/AUTOPUB_41/detail/"
+      },
+      "old_link": "https://freepub.edqm.eu/publications/24/detail"
+    },
+    {
+      "change": "updated link",
+      "id": 11971,
+      "candidate": {
+        "id": "AUTOPUB_42",
+        "title": "Counterfeit Medical Products & Similar Crimes: Risk communication",
+        "link": "https://freepub.edqm.eu/publications/AUTOPUB_42/detail/"
+      },
+      "old_link": "https://freepub.edqm.eu/publications/6/detail"
+    },
+    {
+      "change": "updated link",
+      "id": 11977,
+      "candidate": {
+        "id": "AUTOPUB_51",
+        "title": "Determination of polar N-nitrosamines in cosmetic products",
+        "link": "https://freepub.edqm.eu/publications/AUTOPUB_51/detail/"
+      },
+      "old_link": "https://freepub.edqm.eu/publications/11/detail"
+    },
+    {
+      "change": "updated link",
+      "id": 11995,
+      "candidate": {
+        "id": "NT-archive",
+        "title": "Newsletter Transplant (archive)",
+        "link": "https://freepub.edqm.eu/publications/NT-archive/detail/"
+      },
+      "old_link": "https://freepub.edqm.eu/publications/48/detail"
+    },
+    {
+      "change": "new",
+      "candidate": {
+        "id": "PUBL-15",
+        "title": "Guidelines on the best practices for the traceability of medicines in hospital settings",
+        "link": "https://freepub.edqm.eu/publications/PUBL-15/detail/"
+      }
+    },
+    {
+      "change": "new",
+      "candidate": {
+        "id": "PUBL-39_EN",
+        "title": "Increasing and improving plasma collection in Europe",
+        "link": "https://freepub.edqm.eu/publications/PUBL-39_EN/detail/"
+      }
+    },
+    {
+      "change": "new",
+      "candidate": {
+        "id": "PUBL-46",
+        "title": "Can We Have European Anti-D Plasma Collection Programmes?",
+        "link": "https://freepub.edqm.eu/publications/PUBL-46/detail/"
+      }
+    },
+    {
+      "change": "new",
+      "candidate": {
+        "id": "PUBL-49",
+        "title": "Guideline for CM/Rec(2024)3 on reporting of disappearances of medicines",
+        "link": "https://freepub.edqm.eu/publications/PUBL-49/detail/"
+      }
+    },
+    {
+      "change": "new",
+      "candidate": {
+        "id": "PUBL-6",
+        "title": "Herbal food supplements. Leaflet for consumers. Understanding herbal food supplements",
+        "link": "https://freepub.edqm.eu/publications/PUBL-6/detail/"
+      }
+    },
+    {
+      "change": "new",
+      "candidate": {
+        "id": "PUBL-7",
+        "title": "Herbal food supplements. Guide for healthcare professionals",
+        "link": "https://freepub.edqm.eu/publications/PUBL-7/detail/"
+      }
+    },
+    {
+      "change": "new",
+      "candidate": {
+        "id": "PUBL-77",
+        "title": "Genetic testing in medically assisted reproduction",
+        "link": "https://freepub.edqm.eu/publications/PUBL-77/detail/"
+      }
+    },
+    {
+      "change": "updated link",
+      "id": 12002,
+      "candidate": {
+        "id": "PUBSD-115",
+        "title": "Paper and board used in food contact materials and articles",
+        "link": "https://freepub.edqm.eu/publications/PUBSD-115/detail/"
+      },
+      "old_link": "https://freepub.edqm.eu/publications/44/detail"
+    },
+    {
+      "change": "updated link",
+      "id": 11991,
+      "candidate": {
+        "id": "PUBSD-128",
+        "title": "Metals and alloys used in food contact materials and articles",
+        "link": "https://freepub.edqm.eu/publications/PUBSD-128/detail/"
+      },
+      "old_link": "https://freepub.edqm.eu/publications/61/detail"
+    },
+    {
+      "change": "updated link",
+      "id": 11998,
+      "candidate": {
+        "id": "PUBSD-133",
+        "title": "Optimal treatment of haemophilia",
+        "link": "https://freepub.edqm.eu/publications/PUBSD-133/detail/"
+      },
+      "old_link": "https://freepub.edqm.eu/publications/53/detail"
+    },
+    {
+      "change": "updated link",
+      "id": 12005,
+      "candidate": {
+        "id": "PUBSD-151",
+        "title": "Plasma Management Symposium",
+        "link": "https://freepub.edqm.eu/publications/PUBSD-151/detail/"
+      },
+      "old_link": "https://freepub.edqm.eu/publications/43/detail"
+    },
+    {
+      "change": "updated link",
+      "id": 11981,
+      "candidate": {
+        "id": "PUBSD-157",
+        "title": "Fertility preservation: A guide for people facing an illness or life events that may affect their fertility",
+        "link": "https://freepub.edqm.eu/publications/PUBSD-157/detail/"
+      },
+      "old_link": "https://freepub.edqm.eu/publications/45/detail"
+    },
+    {
+      "change": "updated link",
+      "id": 11990,
+      "candidate": {
+        "id": "PUBSD-159",
+        "title": "Metal release from enamelware",
+        "link": "https://freepub.edqm.eu/publications/PUBSD-159/detail/"
+      },
+      "old_link": "https://freepub.edqm.eu/publications/47/detail"
+    },
+    {
+      "change": "updated link",
+      "id": 11982,
+      "candidate": {
+        "id": "PUBSD-161",
+        "title": "Food contact materials and articles – substances migrating from printing inks to food or food simulants",
+        "link": "https://freepub.edqm.eu/publications/PUBSD-161/detail/"
+      },
+      "old_link": "https://freepub.edqm.eu/publications/46/detail"
+    },
+    {
+      "change": "updated link",
+      "id": 11996,
+      "candidate": {
+        "id": "PUBSD-168",
+        "title": "Novel in vitro model as alternative to in vivo toxoid vaccines testing: Clostridium septicum vaccine as proof of concept",
+        "link": "https://freepub.edqm.eu/publications/PUBSD-168/detail/"
+      },
+      "old_link": "https://freepub.edqm.eu/publications/50/detail"
+    },
+    {
+      "change": "updated link",
+      "id": 12021,
+      "candidate": {
+        "id": "PUBSD-173",
+        "title": "Understanding post-mortem blood testing practices for tissue donation",
+        "link": "https://freepub.edqm.eu/publications/PUBSD-173/detail/"
+      },
+      "old_link": "https://freepub.edqm.eu/publications/49/detail"
+    },
+    {
+      "change": "updated link",
+      "id": 11969,
+      "candidate": {
+        "id": "PUBSD-174",
+        "title": "Blood Supply Contingency and Emergency Plan (B-SCEP) Project",
+        "link": "https://freepub.edqm.eu/publications/PUBSD-174/detail/"
+      },
+      "old_link": "https://freepub.edqm.eu/publications/51/detail"
+    },
+    {
+      "change": "updated link",
+      "id": 12017,
+      "candidate": {
+        "id": "PUBSD-184",
+        "title": "Tissue donation. Everything you need to know",
+        "link": "https://freepub.edqm.eu/publications/PUBSD-184/detail/"
+      },
+      "old_link": "https://freepub.edqm.eu/publications/52/detail"
+    },
+    {
+      "change": "updated link",
+      "id": 11992,
+      "candidate": {
+        "id": "PUBSD-186",
+        "title": "MiRCA: EDQM Microbiological Risk of Contamination Assessment tool",
+        "link": "https://freepub.edqm.eu/publications/PUBSD-186/detail/"
+      },
+      "old_link": "https://freepub.edqm.eu/publications/54/detail"
+    },
+    {
+      "change": "updated link",
+      "id": 11963,
+      "candidate": {
+        "id": "PUBSD-197",
+        "title": "Guide to the quality and safety of organs for transplantation",
+        "link": "https://freepub.edqm.eu/publications/PUBSD-197/detail/"
+      },
+      "old_link": "https://freepub.edqm.eu/publications/84/detail"
+    },
+    {
+      "change": "updated link",
+      "id": 12016,
+      "candidate": {
+        "id": "PUBSD-212",
+        "title": "The implementation of pharmaceutical care in daily practice in SEEHN member states. Survey report",
+        "link": "https://freepub.edqm.eu/publications/PUBSD-212/detail/"
+      },
+      "old_link": "https://freepub.edqm.eu/publications/59/detail"
+    },
+    {
+      "change": "new",
+      "candidate": {
+        "id": "PUBSD-218",
+        "title": "EuroGTP II",
+        "link": "https://freepub.edqm.eu/publications/PUBSD-218/detail/"
+      }
+    },
+    {
+      "change": "updated link",
+      "id": 11997,
+      "candidate": {
+        "id": "PUBSD-22",
+        "title": "Open minds, free minds: No easy prey for counterfeit medicines and similarly dangerous medicines",
+        "link": "https://freepub.edqm.eu/publications/PUBSD-22/detail/"
+      },
+      "old_link": "https://freepub.edqm.eu/publications/13/detail"
+    },
+    {
+      "change": "updated link",
+      "id": 12023,
+      "candidate": {
+        "id": "PUBSD-221",
+        "title": "Variant Creutzfeldt–Jakob disease: deferral criteria for blood donors in European countries",
+        "link": "https://freepub.edqm.eu/publications/PUBSD-221/detail/"
+      },
+      "old_link": "https://freepub.edqm.eu/publications/55/detail"
+    },
+    {
+      "change": "updated link",
+      "id": 11970,
+      "candidate": {
+        "id": "PUBSD-230",
+        "title": "Corneal transplants − All you need to know",
+        "link": "https://freepub.edqm.eu/publications/PUBSD-230/detail/"
+      },
+      "old_link": "https://freepub.edqm.eu/publications/57/detail"
+    },
+    {
+      "change": "updated link",
+      "id": 11985,
+      "candidate": {
+        "id": "PUBSD-231",
+        "title": "Guidance to disseminate the deliverables related to pharmaceuticals and pharmaceutical care",
+        "link": "https://freepub.edqm.eu/publications/PUBSD-231/detail/"
+      },
+      "old_link": "https://freepub.edqm.eu/publications/60/detail"
+    },
+    {
+      "change": "updated link",
+      "id": 11988,
+      "candidate": {
+        "id": "PUBSD-244",
+        "title": "Guidelines on Medication Review",
+        "link": "https://freepub.edqm.eu/publications/PUBSD-244/detail/"
+      },
+      "old_link": "https://freepub.edqm.eu/publications/62/detail"
+    },
+    {
+      "change": "new",
+      "candidate": {
+        "id": "PUBSD-252",
+        "title": "“Add-ons” in medically assisted reproduction treatments",
+        "link": "https://freepub.edqm.eu/publications/PUBSD-252/detail/"
+      }
+    },
+    {
+      "change": "new",
+      "candidate": {
+        "id": "PUBSD-269",
+        "title": "EDQM Blood Conference. Innovation in blood establishment processes. Abstract book",
+        "link": "https://freepub.edqm.eu/publications/PUBSD-269/detail/"
+      }
+    },
+    {
+      "change": "new",
+      "candidate": {
+        "id": "PUBSD-275",
+        "title": "Cork materials and articles for contact with food. A technical guide for manufacturers and regulators",
+        "link": "https://freepub.edqm.eu/publications/PUBSD-275/detail/"
+      }
+    },
+    {
+      "change": "review; existing retained",
+      "candidate": {
+        "id": "PUBSD-280",
+        "title": "The collection, supply and use of blood and blood components in Europe",
+        "link": "https://freepub.edqm.eu/publications/PUBSD-280/detail/"
+      },
+      "existing": [
+        {
+          "id": 11960,
+          "title": "The collection, supply and use of blood and blood components in Europe. 2017, 2018 and 2019 report. Revised Edition 2025",
+          "link": "https://freepub.edqm.eu/publications/PUBSD-280/detail"
+        },
+        {
+          "id": 11961,
+          "title": "The collection,supply and use of blood and blood components in Europe 2020-2023 report",
+          "link": "https://freepub.edqm.eu/publications/PUBSD-280/detail"
+        }
+      ]
+    },
+    {
+      "change": "updated link",
+      "id": 11976,
+      "candidate": {
+        "id": "PUBSD-85",
+        "title": "Determination of hydrogen peroxide in cosmetic products",
+        "link": "https://freepub.edqm.eu/publications/PUBSD-85/detail/"
+      },
+      "old_link": "https://freepub.edqm.eu/publications/41/detail"
+    },
+    {
+      "change": "updated link",
+      "id": 12022,
+      "candidate": {
+        "id": "PUBSD-86",
+        "title": "Validation of alternative/3Rs methods for the in-process quality control of Clostridium septicum vaccines",
+        "link": "https://freepub.edqm.eu/publications/PUBSD-86/detail/"
+      },
+      "old_link": "https://freepub.edqm.eu/publications/40/detail"
+    },
+    {
+      "change": "updated link",
+      "id": 11994,
+      "candidate": {
+        "id": "PUBSD-87",
+        "title": "Newsletter Transplant – latest edition",
+        "link": "https://freepub.edqm.eu/publications/PUBSD-87/detail/"
+      },
+      "old_link": "https://freepub.edqm.eu/publications/42/detail"
+    },
+    {
+      "change": "updated link",
+      "id": 12014,
+      "candidate": {
+        "id": "PUBSD-90",
+        "title": "The collection, testing and use of blood and blood components in Europe",
+        "link": "https://freepub.edqm.eu/publications/PUBSD-90/detail/"
+      },
+      "old_link": "https://freepub.edqm.eu/publications/21/detail"
+    },
+    {
+      "change": "updated link",
+      "id": 11975,
+      "candidate": {
+        "id": "PUBSD-91",
+        "title": "Determination of free formaldehyde in cosmetic products",
+        "link": "https://freepub.edqm.eu/publications/PUBSD-91/detail/"
+      },
+      "old_link": "https://freepub.edqm.eu/publications/4/detail"
+    },
+    {
+      "change": "updated link",
+      "id": 11984,
+      "candidate": {
+        "id": "PUBSD-92",
+        "title": "Guidance on essential oils in cosmetic products",
+        "link": "https://freepub.edqm.eu/publications/PUBSD-92/detail/"
+      },
+      "old_link": "https://freepub.edqm.eu/publications/30/detail"
+    },
+    {
+      "change": "updated link",
+      "id": 11980,
+      "candidate": {
+        "id": "PUBSD-93",
+        "title": "Exercise your way to better post-transplant health",
+        "link": "https://freepub.edqm.eu/publications/PUBSD-93/detail/"
+      },
+      "old_link": "https://freepub.edqm.eu/publications/16/detail"
+    },
+    {
+      "change": "updated link",
+      "id": 12020,
+      "candidate": {
+        "id": "PUBSD-94",
+        "title": "Umbilical cord blood banking: a guide for parents",
+        "link": "https://freepub.edqm.eu/publications/PUBSD-94/detail/"
+      },
+      "old_link": "https://freepub.edqm.eu/publications/34/detail"
+    },
+    {
+      "change": "updated link",
+      "id": 12000,
+      "candidate": {
+        "id": "PUBSD-96",
+        "title": "Optimal use of clotting factors and platelets",
+        "link": "https://freepub.edqm.eu/publications/PUBSD-96/detail/"
+      },
+      "old_link": "https://freepub.edqm.eu/publications/12/detail"
+    }
+  ]
+}
