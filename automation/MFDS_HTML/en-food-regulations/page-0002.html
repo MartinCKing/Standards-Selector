@@ -1,0 +1,2046 @@
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+	
+		
+		
+	
+	
+	
+	
+
+	
+	
+		
+		
+	
+	
+	
+
+	
+	
+	
+		
+		
+	
+	
+
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+	<meta http-equiv="X-UA-Compatible" content="IE=Edge" />
+    <title>Ministry of Food and Drug Safety&gt;Our Works&gt;Food&gt;Regulations | Ministry of Food and Drug Safety</title>
+    <meta http-equiv="X-UA-Compatible" content="IE=Edge">
+    <meta name="viewport" content="user-scalable=yes, initial-scale=1.0, maximum-scale=3.0, minimum-scale=1.0, width=device-width">
+    <meta name="format-detection" content="telephone=no">
+    <meta name="author" content="식품의약품안전처">
+    <meta name="keywords" content="식품의약품안전처">
+    <meta name="description" content="식품의약품안전처 희망의 새시대">
+    <link href="/images/mfds192x192.png" rel="shortcut icon">
+    <link href="/images/mfds57x57.png" rel="shortcut icon">
+    <link rel="apple-touch-icon-precomposed" sizes="192x192" href="/images/mfds192x192.png">
+    <link rel="apple-touch-icon-precomposed" sizes="144x144" href="/images/mfds144x144.png">
+    <link rel="apple-touch-icon-precomposed" sizes="114x114" href="/images/mfds114x114.png">
+    <link rel="apple-touch-icon-precomposed" sizes="72x72" href="/images/mfds72x72.png">
+    <link rel="apple-touch-icon-precomposed" href="/images/mfds57x57.png">
+    <!-- 기존 스타일&자바스크립트 -->
+    <script src="/js/www/webfont.js" async="async"></script>
+    <link rel="stylesheet" href="/css/english/base.css">
+    <link rel="stylesheet" href="/css/english/board.css?ver=3">
+    <link rel="stylesheet" href="/css/english/layout.css">
+    <link rel="stylesheet" href="/css/english/inc.css?ver=2">
+    <link rel="stylesheet" href="/css/english/content.css?ver=2">
+    <link rel="stylesheet" href="/js/www/jquery-ui.min.css">
+    <link rel="stylesheet" href="/css/english/webfont_ko.css" media="all">
+    <script src="/js/www/jquery-3.7.1.min.js"></script>
+    <script src="/js/www/jquery-browser-shim.js"></script>
+    <script src="/js/www/jquery-migrate-3.6.0.min.js"></script>
+    <script src="/js/www/jquery-ui.min.js"></script>
+    <script src="/js/www/jquery.rwdImageMaps.min.js"></script>
+    <script src="/js/eng/common.js"></script>
+    <script src="/js/www/board.js"></script>
+    <link rel="stylesheet" href="/js/www/jquery.scrollbar.css">
+    <link rel="stylesheet" href="/css/english/result_search.css">
+    <script src="/js/www/jquery.scrollbar.js"></script>
+	<script src="/js/www/jquery.bxslider.min.js"></script>
+    <!-- new 스타일 -->
+    <link rel="stylesheet" href="/css/import.css">
+    <link rel="stylesheet" href="/css/swiper.css">
+    <link rel="stylesheet" href="/css/sub.css?ver=1">
+    <script src="/js/lib.js"></script>
+    <script src="/js/swiper.min.js"></script>
+
+<!-- 검색엔진용 -->
+<script type="text/javascript" src="/js/search/searchEn.js" ></script>
+<script type="text/javascript" src="/js/search/ark/arkEn.js" ></script>
+<script type="text/javascript" src="/js/search/ark/beta.fix.js" ></script>
+<script type="text/javascript">
+//<![CDATA[
+	function webtoon_popup() {
+	    var left = (screen.width/2)-(700/2);
+		var top = (screen.height/2)-(600/2);
+		window.open("/mfds/pop/pop_webtoon_1.jsp","웹툰",'titlebar=0,toolbar=0,width='+700+',height='+850+',left='+left+',top='+70+', scrollbars=yes, resizable=1');
+    }
+
+	$(document).ready(function(){
+		$("#gnavi").attr("tabindex","-1");
+		if(getCookie("mykeywordUse")=="on"||getCookie("mykeywordUse")==null){
+			$("#search_ls_alert").hide();
+			$("#mykeyword").show();
+			$('#header .search_l_hisoff').text('Off Function');
+		}else if(getCookie("mykeywordUse")=="off"){
+			$("#mykeyword").hide();
+			$("#search_ls_alert").show();
+			$('#header .search_l_hisoff').text('On Function');
+		}
+
+		var query = jQuery('#query');
+		var keyword = query.val();
+		var totalCount = jQuery('#totalCount');
+		var totCount = totalCount.val();
+		var coll_id="tea_eng";
+
+		getMyKeyword(keyword, totCount);
+
+	    jQuery.ajax({
+	        type: "POST",
+	        url: "/search/relationkeyword.do",
+	        data:{"keyword":keyword, "coll_id":coll_id},
+	        success: function(xml) {
+
+	           setRelationkeyword(xml);
+	        }
+	    });
+	});
+//]]>
+</script>
+
+	
+
+
+
+
+
+
+
+
+
+<script type="text/javascript">
+//<![CDATA[
+
+
+
+function isDateCheck(el){var pattern=/\b\d{4}[\-]\d{1,2}[\-]\d{1,2}\b/; return (pattern.test(el)) ? true : false;}
+
+function FSearch(){
+	var frm = document.mainform;
+
+	var vsrchfr = $("#srchFr").val();
+	var vsrchto = $("#srchTo").val();
+
+	if(vsrchfr!='' && !isDateCheck(vsrchfr)){
+		alert('올바른 날짜를 입력하세요.');
+		$("#srchFr").focus();
+		return false;
+	}
+	if(vsrchto!='' && !isDateCheck(vsrchto)){
+		alert('올바른 날짜를 입력하세요.');
+		$("#srchTo").focus();
+		return false;
+	}
+	if(vsrchfr!='' && vsrchto!='' && vsrchfr>vsrchto){
+		alert('시작일이 종료일보다 클수 없습니다.');
+		$("#srchFr").focus();
+		return false;
+	}
+	frm.submit();
+}
+//]]>
+</script>
+
+
+</head>
+<body>
+	<!-- s:skip -->
+	<div id="skip">
+		<ul>
+			<li><a href="#container">Go to Main Contents</a></li>
+			<li><a href="#gnavi">Go to Main Menu</a></li>
+		</ul>
+	</div>
+	<div id="wrap">
+	<!-- e:skip -->
+    <!-- s:header -->
+    <header class="header">
+      <div class="top">
+        <div class="container">
+          <ul>
+            <li><a href="/eng/index.do"><span class="material-icons">home</span></a></li>
+            <li><a href="/eng/wpge/m_8/de011043l001.do">Sitemap</a></li>
+            <li><a href="/index.do" target="_blank" title="New Window">Korean</a></li>
+          </ul>
+        </div>
+      </div>
+      <div class="container clearFix">
+        <h1 class="logo"><a href="/eng/index.do"><img src="/images/logo_slogan_eng.gif" alt="Ministry of Food and Drug Safety 국민 안심이 기준입니다 YOUR SAFETY IS OUR STANDARD"/></a></h1>
+        <button type="button" class="mb_menuBtn"><i class="material-icons">menu</i><span class="blind">menu Show/hide</span></button>
+        <nav class="navi" id="gnavi" tabindex="0">
+          <ul class="menu">
+			
+            <li>
+            	<a href="/eng/brd/m_61/list.do">
+            		<span>Information</span>
+            	</a>
+            	<div class="sub-navi sub1">
+		            <div class="container">
+						
+		                <div class="sub">
+			                <a href="/eng/brd/m_61/list.do" ">
+			                	News&Notice
+			                </a>
+			                <ul>
+								
+			                	<li>
+			                		<a href="/eng/brd/m_61/list.do"">
+			                			News&Notice
+			                		</a>
+			                	</li>
+			               		
+			                	<li>
+			                		<a href="/eng/brd/m_75/list.do"">
+			                			Card News
+			                		</a>
+			                	</li>
+			               		
+			                	<li>
+			                		<a href="/eng/brd/m_62/list.do"">
+			                			Photo News
+			                		</a>
+			                	</li>
+			               		
+			                </ul>
+		                </div>
+						
+		                <div class="sub">
+			                <a href="/eng/brd/m_64/list.do" ">
+			                	COVID-19
+			                </a>
+			                <ul>
+								
+			                	<li>
+			                		<a href="/eng/brd/m_64/list.do"">
+			                			Latest COVID-19 News
+			                		</a>
+			                	</li>
+			               		
+			                	<li>
+			                		<a href="/eng/brd/m_65/list.do"">
+			                			Diagnostics Devices, MFDS-regulated Mask Information
+			                		</a>
+			                	</li>
+			               		
+			                </ul>
+		                </div>
+						
+		                <div class="sub">
+			                <a href="/eng/wpge/m_71/de011044l001.do" ">
+			                	International Cooperation
+			                </a>
+			                <ul>
+								
+			                	<li>
+			                		<a href="/eng/wpge/m_71/de011044l001.do"">
+			                			Overview
+			                		</a>
+			                	</li>
+			               		
+			                	<li>
+			                		<a href="/eng/wpge/m_72/de011045l001.do"">
+			                			Bilateral Cooperation
+			                		</a>
+			                	</li>
+			               		
+			                	<li>
+			                		<a href="/eng/wpge/m_74/de011046l001.do"">
+			                			International Harmonization
+			                		</a>
+			                	</li>
+			               		
+			                	<li>
+			                		<a href="/eng/brd/m_73/list.do"">
+			                			Notification to WTO TBT and WTO SPS
+			                		</a>
+			                	</li>
+			               		
+			                </ul>
+		                </div>
+						
+		                <div class="sub">
+			                <a href="/eng/brd/m_53/list.do" ">
+			                	Information for Multicultural Family
+			                </a>
+			                <ul>
+								
+			                </ul>
+		                </div>
+						
+		                <div class="sub">
+			                <a href="/eng/brd/m_60/list.do" ">
+			                	International Risk Information
+			                </a>
+			                <ul>
+								
+			                </ul>
+		                </div>
+						
+		            </div>
+		        </div>
+            </li>
+			
+            <li>
+            	<a href="/eng/wpge/m_9/denofile.do">
+            		<span>Our Works</span>
+            	</a>
+            	<div class="sub-navi sub2">
+		            <div class="container">
+						
+		                <div class="sub">
+			                <a href="/eng/wpge/m_9/denofile.do" ">
+			                	Food
+			                </a>
+			                <ul>
+								
+			                	<li>
+			                		<a href="/eng/wpge/m_9/de011001l001.do"">
+			                			Food Safety
+			                		</a>
+			                	</li>
+			               		
+			                	<li>
+			                		<a href="/eng/wpge/m_11/de011002l001.do"">
+			                			Imported Food Safety
+			                		</a>
+			                	</li>
+			               		
+			                	<li>
+			                		<a href="/eng/wpge/m_13/de011004l001.do"">
+			                			Promoting Healthy Diets and Safe Food Consumption
+			                		</a>
+			                	</li>
+			               		
+			                	<li>
+			                		<a href="/eng/wpge/m_14/de011005l001.do"">
+			                			Food Labeling System
+			                		</a>
+			                	</li>
+			               		
+			                	<li>
+			                		<a href="/eng/brd/m_15/list.do"">
+			                			Regulations
+			                		</a>
+			                	</li>
+			               		
+			                	<li>
+			                		<a href="/eng/brd/m_16/list.do"">
+			                			Products
+			                		</a>
+			                	</li>
+			               		
+			                	<li>
+			                		<a href="https://www.foodsafetykorea.go.kr/minwon/cdoc/rxcertN_utf8/probe.do?tabno=2&menu_no=883&menu_grp=MENU_GRP26" rel="noopener noreferrer"  target="_blank" title="New Window"">
+			                			Food Certificate Verification
+			                		</a>
+			                	</li>
+			               		
+			                </ul>
+		                </div>
+						
+		                <div class="sub">
+			                <a href="/eng/wpge/m_17/denofile.do" ">
+			                	Drugs
+			                </a>
+			                <ul>
+								
+			                	<li>
+			                		<a href="/eng/wpge/m_17/de011008l001.do"">
+			                			Approval Process
+			                		</a>
+			                	</li>
+			               		
+			                	<li>
+			                		<a href="/eng/brd/m_18/list.do"">
+			                			Regulations
+			                		</a>
+			                	</li>
+			               		
+			                	<li>
+			                		<a href="/eng/brd/m_19/list.do"">
+			                			Products
+			                		</a>
+			                	</li>
+			               		
+			                	<li>
+			                		<a href="https://nedrug.mfds.go.kr/pbp/CCBSC03/certificate" rel="noopener noreferrer"  target="_blank" title="New Window"">
+			                			Drugs Certificate Verification
+			                		</a>
+			                	</li>
+			               		
+			                	<li>
+			                		<a href="/eng/brd/m_1127/list.do"">
+			                			Guideline
+			                		</a>
+			                	</li>
+			               		
+			                	<li>
+			                		<a href="/eng/wpge/m_1176/de011009l001.do"">
+			                			GIFT
+			                		</a>
+			                	</li>
+			               		
+			                	<li>
+			                		<a href="/eng/wpge/m_1222/de011010l001.do"">
+			                			Global Harmonization Center(GHC)
+			                		</a>
+			                	</li>
+			               		
+			                	<li>
+			                		<a href="/eng/brd/m_1272/list.do"">
+			                			Pharmacopoeial Discussion Group(PDG)
+			                		</a>
+			                	</li>
+			               		
+			                </ul>
+		                </div>
+						
+		                <div class="sub">
+			                <a href="/eng/wpge/m_22/de011012l001.do" ">
+			                	Bio&Cosmetics
+			                </a>
+			                <ul>
+								
+			                	<li>
+			                		<a href="/eng/wpge/m_22/de011012l001.do"">
+			                			Approval Process
+			                		</a>
+			                	</li>
+			               		
+			                	<li>
+			                		<a href="/eng/brd/m_27/list.do"">
+			                			Regulations
+			                		</a>
+			                	</li>
+			               		
+			                	<li>
+			                		<a href="/eng/brd/m_30/list.do"">
+			                			Manufactures
+			                		</a>
+			                	</li>
+			               		
+			                	<li>
+			                		<a href="/eng/wpge/m_37/de011024l001.do"">
+			                			Biosimilar
+			                		</a>
+			                	</li>
+			               		
+			                	<li>
+			                		<a href="https://nedrug.mfds.go.kr/pbp/CCBSC03/certificate" rel="noopener noreferrer"  target="_blank" title="New Window"">
+			                			Bio&Quasi-drugs Certificate Verification
+			                		</a>
+			                	</li>
+			               		
+			                </ul>
+		                </div>
+						
+		                <div class="sub">
+			                <a href="/eng/wpge/m_39/denofile.do" ">
+			                	Medical Devices
+			                </a>
+			                <ul>
+								
+			                	<li>
+			                		<a href="/eng/wpge/m_39/de011026l001.do"">
+			                			Approval Process
+			                		</a>
+			                	</li>
+			               		
+			                	<li>
+			                		<a href="/eng/brd/m_40/list.do"">
+			                			Regulations
+			                		</a>
+			                	</li>
+			               		
+			                	<li>
+			                		<a href="/eng/brd/m_41/list.do"">
+			                			Products
+			                		</a>
+			                	</li>
+			               		
+			                	<li>
+			                		<a href="https://emedi.mfds.go.kr/msismext/emd/uif/issuDocTruflsEngView.do" rel="noopener noreferrer"  target="_blank" title="New Window"">
+			                			Medical Devices Certificate Verification
+			                		</a>
+			                	</li>
+			               		
+			                	<li>
+			                		<a href="/eng/brd/m_1135/list.do"">
+			                			Innovative Medical Devices Designation
+			                		</a>
+			                	</li>
+			               		
+			                </ul>
+		                </div>
+						
+		                <div class="sub">
+			                <a href="/eng/wpge/m_55/de011038l001.do" ">
+			                	Management of Testing and Inspection Agencies
+			                </a>
+			                <ul>
+								
+			                	<li>
+			                		<a href="/eng/wpge/m_55/de011038l001.do"">
+			                			Inspection Procedures of Testing and Inspection Agencies
+			                		</a>
+			                	</li>
+			               		
+			                	<li>
+			                		<a href="/eng/wpge/m_57/de011040l001.do"">
+			                			Foreign Testing Laboratory
+			                		</a>
+			                	</li>
+			               		
+			                </ul>
+		                </div>
+						
+		            </div>
+		        </div>
+            </li>
+			
+            <li>
+            	<a href="/eng/wpge/m_43/de011030l001.do">
+            		<span>About MFDS</span>
+            	</a>
+            	<div class="sub-navi sub3">
+		            <div class="container">
+						
+		                <div class="sub">
+			                <a href="/eng/wpge/m_43/de011030l001.do" ">
+			                	History
+			                </a>
+			                <ul>
+								
+			                </ul>
+		                </div>
+						
+		                <div class="sub">
+			                <a href="/eng/wpge/m_44/de011031l001.do" ">
+			                	Minister's Message
+			                </a>
+			                <ul>
+								
+			                </ul>
+		                </div>
+						
+		                <div class="sub">
+			                <a href="/eng/wpge/m_45/de011032l001.do" ">
+			                	Former Ministers and Commissioners
+			                </a>
+			                <ul>
+								
+			                </ul>
+		                </div>
+						
+		                <div class="sub">
+			                <a href="/eng/wpge/m_47/de011033l001.do" ">
+			                	Organization
+			                </a>
+			                <ul>
+								
+			                	<li>
+			                		<a href="/eng/wpge/m_47/de011033l001.do"">
+			                			Ministry of Food and Drug Safety
+			                		</a>
+			                	</li>
+			               		
+			                	<li>
+			                		<a href="https://nifds.go.kr/en/wpge/m_10/cont_01/cont_01_04.do" rel="noopener noreferrer"  target="_blank" title="New Window"">
+			                			National Institute of Food and Drug Safety Evaluation
+			                		</a>
+			                	</li>
+			               		
+			                	<li>
+			                		<a href="/eng/wpge/m_49/de011033l003.do"">
+			                			Regional Office of Food and Drug Safety
+			                		</a>
+			                	</li>
+			               		
+			                </ul>
+		                </div>
+						
+		                <div class="sub">
+			                <a href="/eng/wpge/m_51/de011035l001.do" ">
+			                	Location
+			                </a>
+			                <ul>
+								
+			                </ul>
+		                </div>
+						
+		                <div class="sub">
+			                <a href="/eng/wpge/m_99/de011025l001.do" ">
+			                	Related Organization
+			                </a>
+			                <ul>
+								
+			                	<li>
+			                		<a href="/eng/wpge/m_20/de011011l001.do"">
+			                			Drugs
+			                		</a>
+			                	</li>
+			               		
+			                	<li>
+			                		<a href="/eng/wpge/m_38/de011025l001.do"">
+			                			Bio&Cosmetics
+			                		</a>
+			                	</li>
+			               		
+			                	<li>
+			                		<a href="/eng/wpge/m_42/de011029l001.do"">
+			                			Medical Devices
+			                		</a>
+			                	</li>
+			               		
+			                </ul>
+		                </div>
+						
+		            </div>
+		        </div>
+            </li>
+			
+          </ul>
+        </nav>
+        <div class="rok_logo" id="mfds_logo1"><a href="https://www.mois.go.kr/eng/sub/a03/nationalSymbol/screen.do" target="_blank" title="New Window"><img src="/images/gnb_banner02.jpg" alt="Republic of Korea"></a></div>
+        <script>
+			$(document).ready(function(){
+    			var $navi = $("#gnavi .menu");
+    			$("#mfds_logo1").focusin(function() {
+						$(".sub-navi.active").stop();
+ 						$(".sub-navi.active").fadeOut(300);
+ 						$navi.find(".active").removeClass("active");
+					});
+					$("#mfds_logo2").focusin(function() {
+						$(".sub-navi.active").stop();
+						$(".sub-navi.active").fadeOut(300);
+						$navi.find(".active").removeClass("active");
+          		});
+			});
+		</script>
+        <!-- TODO :: 검색 START -->
+        <div class="searchForm">
+        <form action="/eng/search/searchEn.do" name="searchHeader" id="searchHeader" method="POST">
+          <input type="text" placeholder="search" title="search" onkeydown="return doEnter()" name="headerQuery">
+          <button type="button" class="btnSearch" onclick="javascript:doSearch2();"><span class="material-icons all_search_btn">search</span></button>
+        </form>
+        </div>
+        <button type="button" class="mb_searchBtn"><i class="material-icons all_search_btn">search</i><span class="blind">search Show/Hide</span></button>
+        <!-- TODO :: 검색 END -->
+      </div>
+    </header>
+    <!-- e:header -->
+    <!-- s:mobileSideMenu -->
+    <div class="mb_navi">
+      <button type="button" class="closeBtn"><i class="material-icons">close</i><span class="blind">닫기</span></button>
+      <h1 class="logo">
+        <a href="/eng/index.do"><img src="/images/logo_slogan_eng.gif" alt="Ministry of Food and Drug Safety 국민 안심이 기준입니다 YOUR SAFETY IS OUR STANDARD"/></a>
+      </h1>
+      <div class="mb_option clearFix">
+        <a href="https://www.mois.go.kr/eng/sub/a03/nationalSymbol/screen.do" target="_blank" class="mb_rok_logo" title="New Window"><img src="/images/gnb_banner02.jpg" alt="Republic of Korea"></a>
+        <button type="button" class="allMenu btn"><span class="va_middle all">Show full menu</span></button>
+      </div>
+      <ul>
+		
+		<li>
+			<a href="javascript:;">Information</a>
+	        <ul class="sub">
+	          	
+	          	<li>
+					<a href="/eng/brd/m_61/list.do" ">
+						News&Notice
+					</a>
+	                <ul>
+						
+	                	<li>
+	                		<a href="/eng/brd/m_61/list.do"">
+	                			News&Notice
+	                		</a>
+	                	</li>
+	               		
+	                	<li>
+	                		<a href="/eng/brd/m_75/list.do"">
+	                			Card News
+	                		</a>
+	                	</li>
+	               		
+	                	<li>
+	                		<a href="/eng/brd/m_62/list.do"">
+	                			Photo News
+	                		</a>
+	                	</li>
+	               		
+	                </ul>
+	          	</li>
+	          	
+	          	<li>
+					<a href="/eng/brd/m_64/list.do" ">
+						COVID-19
+					</a>
+	                <ul>
+						
+	                	<li>
+	                		<a href="/eng/brd/m_64/list.do"">
+	                			Latest COVID-19 News
+	                		</a>
+	                	</li>
+	               		
+	                	<li>
+	                		<a href="/eng/brd/m_65/list.do"">
+	                			Diagnostics Devices, MFDS-regulated Mask Information
+	                		</a>
+	                	</li>
+	               		
+	                </ul>
+	          	</li>
+	          	
+	          	<li>
+					<a href="/eng/wpge/m_71/de011044l001.do" ">
+						International Cooperation
+					</a>
+	                <ul>
+						
+	                	<li>
+	                		<a href="/eng/wpge/m_71/de011044l001.do"">
+	                			Overview
+	                		</a>
+	                	</li>
+	               		
+	                	<li>
+	                		<a href="/eng/wpge/m_72/de011045l001.do"">
+	                			Bilateral Cooperation
+	                		</a>
+	                	</li>
+	               		
+	                	<li>
+	                		<a href="/eng/wpge/m_74/de011046l001.do"">
+	                			International Harmonization
+	                		</a>
+	                	</li>
+	               		
+	                	<li>
+	                		<a href="/eng/brd/m_73/list.do"">
+	                			Notification to WTO TBT and WTO SPS
+	                		</a>
+	                	</li>
+	               		
+	                </ul>
+	          	</li>
+	          	
+	          	<li>
+					<a href="/eng/brd/m_53/list.do" ">
+						Information for Multicultural Family
+					</a>
+	                <ul>
+						
+	                </ul>
+	          	</li>
+	          	
+	          	<li>
+					<a href="/eng/brd/m_60/list.do" ">
+						International Risk Information
+					</a>
+	                <ul>
+						
+	                </ul>
+	          	</li>
+	          	
+	        </ul>
+		</li>
+		
+		<li>
+			<a href="javascript:;">Our Works</a>
+	        <ul class="sub">
+	          	
+	          	<li>
+					<a href="/eng/wpge/m_9/denofile.do" ">
+						Food
+					</a>
+	                <ul>
+						
+	                	<li>
+	                		<a href="/eng/wpge/m_9/de011001l001.do"">
+	                			Food Safety
+	                		</a>
+	                	</li>
+	               		
+	                	<li>
+	                		<a href="/eng/wpge/m_11/de011002l001.do"">
+	                			Imported Food Safety
+	                		</a>
+	                	</li>
+	               		
+	                	<li>
+	                		<a href="/eng/wpge/m_13/de011004l001.do"">
+	                			Promoting Healthy Diets and Safe Food Consumption
+	                		</a>
+	                	</li>
+	               		
+	                	<li>
+	                		<a href="/eng/wpge/m_14/de011005l001.do"">
+	                			Food Labeling System
+	                		</a>
+	                	</li>
+	               		
+	                	<li>
+	                		<a href="/eng/brd/m_15/list.do"">
+	                			Regulations
+	                		</a>
+	                	</li>
+	               		
+	                	<li>
+	                		<a href="/eng/brd/m_16/list.do"">
+	                			Products
+	                		</a>
+	                	</li>
+	               		
+	                	<li>
+	                		<a href="https://www.foodsafetykorea.go.kr/minwon/cdoc/rxcertN_utf8/probe.do?tabno=2&menu_no=883&menu_grp=MENU_GRP26" rel="noopener noreferrer"  target="_blank" title="New Window"">
+	                			Food Certificate Verification
+	                		</a>
+	                	</li>
+	               		
+	                </ul>
+	          	</li>
+	          	
+	          	<li>
+					<a href="/eng/wpge/m_17/denofile.do" ">
+						Drugs
+					</a>
+	                <ul>
+						
+	                	<li>
+	                		<a href="/eng/wpge/m_17/de011008l001.do"">
+	                			Approval Process
+	                		</a>
+	                	</li>
+	               		
+	                	<li>
+	                		<a href="/eng/brd/m_18/list.do"">
+	                			Regulations
+	                		</a>
+	                	</li>
+	               		
+	                	<li>
+	                		<a href="/eng/brd/m_19/list.do"">
+	                			Products
+	                		</a>
+	                	</li>
+	               		
+	                	<li>
+	                		<a href="https://nedrug.mfds.go.kr/pbp/CCBSC03/certificate" rel="noopener noreferrer"  target="_blank" title="New Window"">
+	                			Drugs Certificate Verification
+	                		</a>
+	                	</li>
+	               		
+	                	<li>
+	                		<a href="/eng/brd/m_1127/list.do"">
+	                			Guideline
+	                		</a>
+	                	</li>
+	               		
+	                	<li>
+	                		<a href="/eng/wpge/m_1176/de011009l001.do"">
+	                			GIFT
+	                		</a>
+	                	</li>
+	               		
+	                	<li>
+	                		<a href="/eng/wpge/m_1222/de011010l001.do"">
+	                			Global Harmonization Center(GHC)
+	                		</a>
+	                	</li>
+	               		
+	                	<li>
+	                		<a href="/eng/brd/m_1272/list.do"">
+	                			Pharmacopoeial Discussion Group(PDG)
+	                		</a>
+	                	</li>
+	               		
+	                </ul>
+	          	</li>
+	          	
+	          	<li>
+					<a href="/eng/wpge/m_22/de011012l001.do" ">
+						Bio&Cosmetics
+					</a>
+	                <ul>
+						
+	                	<li>
+	                		<a href="/eng/wpge/m_22/de011012l001.do"">
+	                			Approval Process
+	                		</a>
+	                	</li>
+	               		
+	                	<li>
+	                		<a href="/eng/brd/m_27/list.do"">
+	                			Regulations
+	                		</a>
+	                	</li>
+	               		
+	                	<li>
+	                		<a href="/eng/brd/m_30/list.do"">
+	                			Manufactures
+	                		</a>
+	                	</li>
+	               		
+	                	<li>
+	                		<a href="/eng/wpge/m_37/de011024l001.do"">
+	                			Biosimilar
+	                		</a>
+	                	</li>
+	               		
+	                	<li>
+	                		<a href="https://nedrug.mfds.go.kr/pbp/CCBSC03/certificate" rel="noopener noreferrer"  target="_blank" title="New Window"">
+	                			Bio&Quasi-drugs Certificate Verification
+	                		</a>
+	                	</li>
+	               		
+	                </ul>
+	          	</li>
+	          	
+	          	<li>
+					<a href="/eng/wpge/m_39/denofile.do" ">
+						Medical Devices
+					</a>
+	                <ul>
+						
+	                	<li>
+	                		<a href="/eng/wpge/m_39/de011026l001.do"">
+	                			Approval Process
+	                		</a>
+	                	</li>
+	               		
+	                	<li>
+	                		<a href="/eng/brd/m_40/list.do"">
+	                			Regulations
+	                		</a>
+	                	</li>
+	               		
+	                	<li>
+	                		<a href="/eng/brd/m_41/list.do"">
+	                			Products
+	                		</a>
+	                	</li>
+	               		
+	                	<li>
+	                		<a href="https://emedi.mfds.go.kr/msismext/emd/uif/issuDocTruflsEngView.do" rel="noopener noreferrer"  target="_blank" title="New Window"">
+	                			Medical Devices Certificate Verification
+	                		</a>
+	                	</li>
+	               		
+	                	<li>
+	                		<a href="/eng/brd/m_1135/list.do"">
+	                			Innovative Medical Devices Designation
+	                		</a>
+	                	</li>
+	               		
+	                </ul>
+	          	</li>
+	          	
+	          	<li>
+					<a href="/eng/wpge/m_55/de011038l001.do" ">
+						Management of Testing and Inspection Agencies
+					</a>
+	                <ul>
+						
+	                	<li>
+	                		<a href="/eng/wpge/m_55/de011038l001.do"">
+	                			Inspection Procedures of Testing and Inspection Agencies
+	                		</a>
+	                	</li>
+	               		
+	                	<li>
+	                		<a href="/eng/wpge/m_57/de011040l001.do"">
+	                			Foreign Testing Laboratory
+	                		</a>
+	                	</li>
+	               		
+	                </ul>
+	          	</li>
+	          	
+	        </ul>
+		</li>
+		
+		<li>
+			<a href="javascript:;">About MFDS</a>
+	        <ul class="sub">
+	          	
+	          	<li>
+					<a href="/eng/wpge/m_43/de011030l001.do" ">
+						History
+					</a>
+	                <ul>
+						
+	                </ul>
+	          	</li>
+	          	
+	          	<li>
+					<a href="/eng/wpge/m_44/de011031l001.do" ">
+						Minister's Message
+					</a>
+	                <ul>
+						
+	                </ul>
+	          	</li>
+	          	
+	          	<li>
+					<a href="/eng/wpge/m_45/de011032l001.do" ">
+						Former Ministers and Commissioners
+					</a>
+	                <ul>
+						
+	                </ul>
+	          	</li>
+	          	
+	          	<li>
+					<a href="/eng/wpge/m_47/de011033l001.do" ">
+						Organization
+					</a>
+	                <ul>
+						
+	                	<li>
+	                		<a href="/eng/wpge/m_47/de011033l001.do"">
+	                			Ministry of Food and Drug Safety
+	                		</a>
+	                	</li>
+	               		
+	                	<li>
+	                		<a href="https://nifds.go.kr/en/wpge/m_10/cont_01/cont_01_04.do" rel="noopener noreferrer"  target="_blank" title="New Window"">
+	                			National Institute of Food and Drug Safety Evaluation
+	                		</a>
+	                	</li>
+	               		
+	                	<li>
+	                		<a href="/eng/wpge/m_49/de011033l003.do"">
+	                			Regional Office of Food and Drug Safety
+	                		</a>
+	                	</li>
+	               		
+	                </ul>
+	          	</li>
+	          	
+	          	<li>
+					<a href="/eng/wpge/m_51/de011035l001.do" ">
+						Location
+					</a>
+	                <ul>
+						
+	                </ul>
+	          	</li>
+	          	
+	          	<li>
+					<a href="/eng/wpge/m_99/de011025l001.do" ">
+						Related Organization
+					</a>
+	                <ul>
+						
+	                	<li>
+	                		<a href="/eng/wpge/m_20/de011011l001.do"">
+	                			Drugs
+	                		</a>
+	                	</li>
+	               		
+	                	<li>
+	                		<a href="/eng/wpge/m_38/de011025l001.do"">
+	                			Bio&Cosmetics
+	                		</a>
+	                	</li>
+	               		
+	                	<li>
+	                		<a href="/eng/wpge/m_42/de011029l001.do"">
+	                			Medical Devices
+	                		</a>
+	                	</li>
+	               		
+	                </ul>
+	          	</li>
+	          	
+	        </ul>
+		</li>
+		
+      </ul>
+    </div>
+    <!-- e:mobileSideMenu -->
+    <!-- s:contents -->
+    <div id="contents">
+      <!-- s:sub_top -->
+      <div class="sub_top">
+        <div class="sub_navi_wrap">
+          <div class="container">
+            <ul class="sub_navi">
+				
+				
+				
+				
+              	<li class="path_home">
+                	<a href="/eng/index.do" class="home"><i class="material-icons">home</i><span class="blind">home</span></a>
+              	</li>
+
+				
+              	<li class="depth1">
+					
+						<a href="javascript:;">
+							Our Works
+							
+						</a>
+						<ul>
+							
+								
+							<li>
+								<a href="/eng/brd/m_61/list.do" onclick="fnChangeLocation(this,'7','eng');return false;" >
+									Information
+								</a>
+							</li>
+								
+							
+								
+							<li>
+								<a href="/eng/wpge/m_9/denofile.do" onclick="fnChangeLocation(this,'100','eng');return false;" >
+									Our Works
+								</a>
+							</li>
+								
+							
+								
+							<li>
+								<a href="/eng/wpge/m_43/de011030l001.do" onclick="fnChangeLocation(this,'6','eng');return false;" >
+									About MFDS
+								</a>
+							</li>
+								
+							
+								
+							
+						</ul>
+					
+				</li>
+				
+
+				
+					
+						<li class="depth2">
+							<a href="javascript:;">
+								Food
+								
+							</a>
+							<ul>
+								
+									
+								<li>
+									<a href="/eng/wpge/m_9/denofile.do" onclick="fnChangeLocation(this,'2','eng');return false;" >
+										Food
+									</a>
+								</li>
+									
+									
+								
+									
+								<li>
+									<a href="/eng/wpge/m_17/denofile.do" onclick="fnChangeLocation(this,'3','eng');return false;" >
+										Drugs
+									</a>
+								</li>
+									
+									
+								
+									
+								<li>
+									<a href="/eng/wpge/m_22/de011012l001.do" onclick="fnChangeLocation(this,'4','eng');return false;" >
+										Bio&Cosmetics
+									</a>
+								</li>
+									
+									
+								
+									
+								<li>
+									<a href="/eng/wpge/m_39/denofile.do" onclick="fnChangeLocation(this,'5','eng');return false;" >
+										Medical Devices
+									</a>
+								</li>
+									
+									
+								
+									
+								<li>
+									<a href="/eng/wpge/m_55/de011038l001.do" onclick="fnChangeLocation(this,'54','eng');return false;" >
+										Management of Testing and Inspection Agencies
+									</a>
+								</li>
+									
+									
+								
+							</ul>
+						</li>
+					
+				
+
+				
+					
+						<li class="depth3">
+							<a href="javascript:;">
+								Regulations
+								
+							</a>
+							<ul>
+								
+									
+									
+								<li>
+									<a href="/eng/wpge/m_9/de011001l001.do" >
+										Food Safety
+									</a>
+								</li>
+									
+								
+									
+									
+								<li>
+									<a href="/eng/wpge/m_11/de011002l001.do" >
+										Imported Food Safety
+									</a>
+								</li>
+									
+								
+									
+									
+								<li>
+									<a href="/eng/wpge/m_13/de011004l001.do" >
+										Promoting Healthy Diets and Safe Food Consumption
+									</a>
+								</li>
+									
+								
+									
+									
+								<li>
+									<a href="/eng/wpge/m_14/de011005l001.do" >
+										Food Labeling System
+									</a>
+								</li>
+									
+								
+									
+									
+								<li>
+									<a href="/eng/brd/m_15/list.do" >
+										Regulations
+									</a>
+								</li>
+									
+								
+									
+									
+								<li>
+									<a href="/eng/brd/m_16/list.do" >
+										Products
+									</a>
+								</li>
+									
+								
+									
+									
+								<li>
+									<a href="https://www.foodsafetykorea.go.kr/minwon/cdoc/rxcertN_utf8/probe.do?tabno=2&menu_no=883&menu_grp=MENU_GRP26"  target="_blank" rel="noopener noreferrer" >
+										Food Certificate Verification
+									</a>
+								</li>
+									
+								
+							</ul>
+						</li>
+					
+				
+            </ul>
+          </div>
+        </div>
+      </div>
+      <!-- e:sub_top -->
+
+      <!-- s:sub_contents -->
+      <section class="sub_contents">
+        <div class="container">
+        	<div class="sub_path">
+      			<a href="/eng/index.do"><span class="material-icons">home</span></a>
+      			
+      				&gt;
+	      			<span>Our Works</span>
+	      		
+	      		
+	      			&gt;
+	      			<span>Food</span>
+	      		
+	      		
+	      			&gt;
+	      			<span>Regulations</span>
+	      		
+	      	</div>
+
+      			
+			      	<title>Regulations|Food|Our Works|Ministry of Food and Drug Safety</title>
+	      		
+      			
+      			
+
+			
+          <!-- 서브내용 시작 -->
+
+
+
+
+
+
+
+
+
+
+<!-- <a id="content-begin" class="meanless" href="#container">본문 시작</a> -->
+<script>
+$(document).ready(function() {
+//	alert($('div > ul > ul > li > a > img').attr('alt'));
+//	$('div > ul > ul > li > a > img').removeAttr('alt');
+	$('div > ul > ul > li > a > img[alt="첫 페이지"]').attr('alt','First Page');
+	$('div > ul > ul > li > a > img[alt="이전 페이지"]').attr('alt','Previous Page');
+	$('div > ul > ul > li > a > img[alt="다음 페이지"]').attr('alt','Next Page');
+	$('div > ul > ul > li > a > img[alt="마지막 페이지"]').attr('alt','Last Page');
+	$('div > ul > ul > li.on ').attr('title', "Selected");
+});
+function fnOpenPopup(url,name,w,h){
+	var width = screen.availWidth ;
+	var height = screen.availHeight ;
+	var left = width/2 - w/2;
+	var top = height/2 - h/2;
+	window.open(url,name,'left=' + left+',top='+top+',width='+w+',height='+h+',scrollbars=yes, resizable=1');
+}
+
+function fnConvertDocViewer(brd_id,seq,file_seq){
+	$.ajax({
+		type : 'POST',
+		url : "/common/convertDocViewer.do;jsessionid=TXZ2aO91j7UW2TW9QMsZ3hk6Ny1b06Kqk43SaI2KbUKrLcKcjjYD39ebIzzljhV7.exthomewas2_servlet_home01",
+		data : {brd_id:brd_id,seq:seq,file_seq:file_seq,data_tp:"A"},
+		async : false,
+		success : function(data) {
+			if(data.result=="success"){
+				window.open("/docviewer/skin/doc.html?fn="+data.fn+"&rs="+data.rs,"docViewer","width=900,height=700");
+			}else{
+				alert(data.message);
+			}
+		},
+		error : function(data) {
+			alert("문서변환중 오류가 발생하였습니다.\n잠시후 다시 시도해주시기 바랍니다.");
+		}
+	});
+}
+</script>
+<div id="container">
+	<div class="ly_center_mom">
+
+		<!-- s: content title-->
+		<div class="title_guide">
+			
+			
+				<h3>Regulations&nbsp;&nbsp;&nbsp;<a href="http://law.go.kr/LSW/eng/engMain.do?eventGubun=060124" target="_blank"><font size=4 color="blue">For more information</font></a></h3>
+			
+		</div>
+		
+		
+		
+<!-- 		 -->
+		<!-- e: content title-->
+
+		<!-- s: content -->
+		<div id="content">
+			
+			<!--s:bbs-->
+			<!--s:bbs_all_top-->
+			<div class="bbs_all_top">
+
+				<div class="bbs_data_info">
+					Total <b>49</b>Articles, Present Page <b>2</b>/5
+				</div>
+
+				<!-- s:bbs_search01-->
+				<div class="bbs_search">
+					<div class="search opt_col2">
+
+						<form name="mainform" action="./list.do">
+							<input type="hidden" name="multi_itm_seq" title="Keyword Box" value="0">
+							<fieldset class="bbs_search_select">
+								<div class="ds_select_box">
+									<select name="srchTp" id="s_keyword" title="Keyword">
+										<option value="7"  selected="selected">All</option>
+										<option value="0" >Subject</option>
+										<option value="1" >Contents</option>
+									</select>
+								</div>
+							</fieldset>
+							<fieldset class="bbs_search_text">
+								<legend>검색어</legend>
+								<input type="text" value="" id="search_box" name="srchWord" title="SearchBox">
+								<button class="bbs_sbtn01">Search</button>
+							</fieldset>
+							<!-- <a href="#" class="bbs_btn_excel_down">목록다운로드</a> -->
+						</form>
+					</div>
+				</div>
+				<!--e:bbs_search01-->
+			</div>
+			<!--e:bbs_all_top-->
+			<!-- s:bbs_list01 -->
+			<div class="bbs_list01">
+				<ul>
+					
+						<li>
+							
+								<div class="num">39</div>
+							
+							<div class="center_column">
+								
+									
+									
+										<a href="./view.do?seq=72441&amp;srchFr=&amp;srchTo=&amp;srchWord=&amp;srchTp=&amp;itm_seq_1=0&amp;itm_seq_2=0&amp;multi_itm_seq=0&amp;company_cd=&amp;company_nm=&amp;page=2" class="title" title="Enforcement Rule of the Food Sanitation Act (No. 1813) Read more">
+											Enforcement Rule of the Food Sanitation Act (No. 1813)
+										</a>
+									
+								
+								
+								<div class="wcont">
+								  
+								  
+										Enforcement Rule of the Food Sanitation Act (No. 1813)
+식품위생법 시행규칙(총리령)(제01813호)
+
+Note: MFDS offers the English version as a service to an international audience. Any discrepancies or differences created in the translation are not binding and have no legal effect for compliance or enforcement purp...
+										
+									
+								</div>
+								
+									<!-- s: 첨부파일-->
+									
+										
+											<ul class="bbs_file_list">
+										
+										<li>
+											<div class="bbs_file_list_header">
+												<span>Enforcement Rule of the Food Sanitation Act (No. 1813).pdf</span>
+											</div>
+											<div class="bbs_file_list_icons">
+												<a href="./down.do?brd_id=eng0001&amp;seq=72441&amp;data_tp=A&amp;file_seq=1" class="bbs_icon_filedown">Download</a>
+												<a href="#" title="New Window" class="bbs_icon_preveiw" onclick="fnConvertDocViewer('eng0001','72441','1');return false;" >Preview</a>
+											</div>
+										</li>
+										
+											</ul>
+										
+									
+									<!-- e: 첨부파일-->
+								
+							</div>
+							
+								<div class="right_column">2024-03-05</div>
+							
+						</li>
+					
+						<li>
+							
+								<div class="num">38</div>
+							
+							<div class="center_column">
+								
+									
+									
+										<a href="./view.do?seq=72440&amp;srchFr=&amp;srchTo=&amp;srchWord=&amp;srchTp=&amp;itm_seq_1=0&amp;itm_seq_2=0&amp;multi_itm_seq=0&amp;company_cd=&amp;company_nm=&amp;page=2" class="title" title="Enforcement Rule of the Act on Labeling and Advertising of Foods (No. 1813) Read more">
+											Enforcement Rule of the Act on Labeling and Advertising of Foods (No. 1813)
+										</a>
+									
+								
+								
+								<div class="wcont">
+								  
+								  
+										Enforcement Rule of the Act on Labeling and Advertising of Foods (No. 1813)
+식품 등의 표시ㆍ광고에 관한 법률 시행규칙(총리령)(제01813호)
+
+Note: MFDS offers the English version as a service to an international audience. Any discrepancies or differences created in the translation are not binding and have no legal effect ...
+										
+									
+								</div>
+								
+									<!-- s: 첨부파일-->
+									
+										
+											<ul class="bbs_file_list">
+										
+										<li>
+											<div class="bbs_file_list_header">
+												<span>Enforcement Rule of the Act on Labeling and Advertising of Foods (No. 1813).pdf</span>
+											</div>
+											<div class="bbs_file_list_icons">
+												<a href="./down.do?brd_id=eng0001&amp;seq=72440&amp;data_tp=A&amp;file_seq=1" class="bbs_icon_filedown">Download</a>
+												<a href="#" title="New Window" class="bbs_icon_preveiw" onclick="fnConvertDocViewer('eng0001','72440','1');return false;" >Preview</a>
+											</div>
+										</li>
+										
+											</ul>
+										
+									
+									<!-- e: 첨부파일-->
+								
+							</div>
+							
+								<div class="right_column">2024-03-05</div>
+							
+						</li>
+					
+						<li>
+							
+								<div class="num">37</div>
+							
+							<div class="center_column">
+								
+									
+									
+										<a href="./view.do?seq=72439&amp;srchFr=&amp;srchTo=&amp;srchWord=&amp;srchTp=&amp;itm_seq_1=0&amp;itm_seq_2=0&amp;multi_itm_seq=0&amp;company_cd=&amp;company_nm=&amp;page=2" class="title" title="Food Additives Code(#2023-60, 2023.9.20.) Read more">
+											Food Additives Code(#2023-60, 2023.9.20.)
+										</a>
+									
+								
+								
+								<div class="wcont">
+								  
+								  
+										Food Additives Code(#2023-60, 2023.9.20.) 해당 영문버전은 참고용으로, 최신 개정사항을 반영한 고시 전문이 아닙니다.
+
+따라서, 해당 영문버전은 참고용으로만 활용하시기 바라며, 아래의 현행 「식품첨가물의 기준 및 규격」을 반드시 확인하시기 바랍니다.
+
+「식품첨가물의 기준 및 규격」(#2026-50, July 13, 2026)
+
+
+[Note] This English version does not represent the latest regulations; it is provided sole...
+										
+									
+								</div>
+								
+									<!-- s: 첨부파일-->
+									
+										
+											<ul class="bbs_file_list">
+										
+										<li>
+											<div class="bbs_file_list_header">
+												<span>Food Additives Code(2023-60, 2023.9.20)v2.pdf</span>
+											</div>
+											<div class="bbs_file_list_icons">
+												<a href="./down.do?brd_id=eng0001&amp;seq=72439&amp;data_tp=A&amp;file_seq=1" class="bbs_icon_filedown">Download</a>
+												<a href="#" title="New Window" class="bbs_icon_preveiw" onclick="fnConvertDocViewer('eng0001','72439','1');return false;" >Preview</a>
+											</div>
+										</li>
+										
+											</ul>
+										
+									
+									<!-- e: 첨부파일-->
+								
+							</div>
+							
+								<div class="right_column">2023-10-30</div>
+							
+						</li>
+					
+						<li>
+							
+								<div class="num">36</div>
+							
+							<div class="center_column">
+								
+									
+									
+										<a href="./view.do?seq=72438&amp;srchFr=&amp;srchTo=&amp;srchWord=&amp;srchTp=&amp;itm_seq_1=0&amp;itm_seq_2=0&amp;multi_itm_seq=0&amp;company_cd=&amp;company_nm=&amp;page=2" class="title" title="PLS Leafelt(regarding Veterinary drugs residues in food) Read more">
+											PLS Leafelt(regarding Veterinary drugs residues in food)
+										</a>
+									
+								
+								
+								<div class="wcont">
+								  
+								  
+										
+										Korea plans to implement PLS(Positive List System) for veterinary drugs residues in food starting from January 1, 2024.
+									
+								</div>
+								
+									<!-- s: 첨부파일-->
+									
+										
+											<ul class="bbs_file_list">
+										
+										<li>
+											<div class="bbs_file_list_header">
+												<span>PLS for veterinary drugs residues in food.pdf</span>
+											</div>
+											<div class="bbs_file_list_icons">
+												<a href="./down.do?brd_id=eng0001&amp;seq=72438&amp;data_tp=A&amp;file_seq=1" class="bbs_icon_filedown">Download</a>
+												<a href="#" title="New Window" class="bbs_icon_preveiw" onclick="fnConvertDocViewer('eng0001','72438','1');return false;" >Preview</a>
+											</div>
+										</li>
+										
+											</ul>
+										
+									
+									<!-- e: 첨부파일-->
+								
+							</div>
+							
+								<div class="right_column">2023-06-08</div>
+							
+						</li>
+					
+						<li>
+							
+								<div class="num">35</div>
+							
+							<div class="center_column">
+								
+									
+									
+										<a href="./view.do?seq=72437&amp;srchFr=&amp;srchTo=&amp;srchWord=&amp;srchTp=&amp;itm_seq_1=0&amp;itm_seq_2=0&amp;multi_itm_seq=0&amp;company_cd=&amp;company_nm=&amp;page=2" class="title" title="Food Code (No.2021-54, 2021.6.29.) Read more">
+											Food Code (No.2021-54, 2021.6.29.)
+										</a>
+									
+								
+								
+								<div class="wcont">
+								  
+								  
+										1. The translated document herein reflects the Ministry of Food and Drug Safety Notification(No.2021-54, 2021.6.29.)
+
+
+2. The translated document into English herein is a service provided for user's convenience and it shall not be construed as having official authority. Ministry of Food and Drug ...
+										
+									
+								</div>
+								
+									<!-- s: 첨부파일-->
+									
+										
+											<ul class="bbs_file_list">
+										
+										<li>
+											<div class="bbs_file_list_header">
+												<span>☆Food Code(No.2021-54).zip</span>
+											</div>
+											<div class="bbs_file_list_icons">
+												<a href="./down.do?brd_id=eng0001&amp;seq=72437&amp;data_tp=A&amp;file_seq=1" class="bbs_icon_filedown">Download</a>
+												<a href="#" title="New Window" class="bbs_icon_preveiw" onclick="fnConvertDocViewer('eng0001','72437','1');return false;" >Preview</a>
+											</div>
+										</li>
+										
+											</ul>
+										
+									
+									<!-- e: 첨부파일-->
+								
+							</div>
+							
+								<div class="right_column">2022-06-07</div>
+							
+						</li>
+					
+						<li>
+							
+								<div class="num">34</div>
+							
+							<div class="center_column">
+								
+									
+									
+										<a href="./view.do?seq=72436&amp;srchFr=&amp;srchTo=&amp;srchWord=&amp;srchTp=&amp;itm_seq_1=0&amp;itm_seq_2=0&amp;multi_itm_seq=0&amp;company_cd=&amp;company_nm=&amp;page=2" class="title" title="Food Additives Code(#2021-19, 2021.03.09.) Read more">
+											Food Additives Code(#2021-19, 2021.03.09.)
+										</a>
+									
+								
+								
+								<div class="wcont">
+								  
+								  
+										Food Additives Code(#2021-19, 2021.03.09.) 해당 영문버전은 참고용으로만 활용하시기 바라며, 현행 「식품첨가물의 기준 및 규격」을 꼭 확인하시기 바랍니다. This English version is meant purely as a documentation tool and has no legal effect. The authentic version of the code, which is written in Korean, is published on MFDS's website(Korean), theref...
+										
+									
+								</div>
+								
+									<!-- s: 첨부파일-->
+									
+										
+											<ul class="bbs_file_list">
+										
+										<li>
+											<div class="bbs_file_list_header">
+												<span>Food Additives Code(2021-19, 2021.3.9.) final.pdf</span>
+											</div>
+											<div class="bbs_file_list_icons">
+												<a href="./down.do?brd_id=eng0001&amp;seq=72436&amp;data_tp=A&amp;file_seq=1" class="bbs_icon_filedown">Download</a>
+												<a href="#" title="New Window" class="bbs_icon_preveiw" onclick="fnConvertDocViewer('eng0001','72436','1');return false;" >Preview</a>
+											</div>
+										</li>
+										
+											</ul>
+										
+									
+									<!-- e: 첨부파일-->
+								
+							</div>
+							
+								<div class="right_column">2022-02-07</div>
+							
+						</li>
+					
+						<li>
+							
+								<div class="num">33</div>
+							
+							<div class="center_column">
+								
+									
+									
+										<a href="./view.do?seq=72435&amp;srchFr=&amp;srchTo=&amp;srchWord=&amp;srchTp=&amp;itm_seq_1=0&amp;itm_seq_2=0&amp;multi_itm_seq=0&amp;company_cd=&amp;company_nm=&amp;page=2" class="title" title="Standards and Specifications for Utensils, Containers and Packages(No. 2021-76) Read more">
+											Standards and Specifications for Utensils, Containers and Packages(No. 2021-76)
+										</a>
+									
+								
+								
+								<div class="wcont">
+								  
+								  
+										This translated document reflects the Ministry of Food and Drug Safety Notification of "Standards and Specifications for Utensils, Containers and Packages"(No. 2021-76, Sep. 7 2021)
+ This English version is revised on December 31, 2021.
+ 
+ This English version is meant purely as a documentation t...
+										
+									
+								</div>
+								
+									<!-- s: 첨부파일-->
+									
+										
+											<ul class="bbs_file_list">
+										
+										<li>
+											<div class="bbs_file_list_header">
+												<span>Standards and specifications for utensils, containers and packages(Part I).pdf</span>
+											</div>
+											<div class="bbs_file_list_icons">
+												<a href="./down.do?brd_id=eng0001&amp;seq=72435&amp;data_tp=A&amp;file_seq=1" class="bbs_icon_filedown">Download</a>
+												<a href="#" title="New Window" class="bbs_icon_preveiw" onclick="fnConvertDocViewer('eng0001','72435','1');return false;" >Preview</a>
+											</div>
+										</li>
+										
+									
+										
+										<li>
+											<div class="bbs_file_list_header">
+												<span>Standards and specifications for utensils, containers and packages(Part II).pdf</span>
+											</div>
+											<div class="bbs_file_list_icons">
+												<a href="./down.do?brd_id=eng0001&amp;seq=72435&amp;data_tp=A&amp;file_seq=2" class="bbs_icon_filedown">Download</a>
+												<a href="#" title="New Window" class="bbs_icon_preveiw" onclick="fnConvertDocViewer('eng0001','72435','2');return false;" >Preview</a>
+											</div>
+										</li>
+										
+											</ul>
+										
+									
+									<!-- e: 첨부파일-->
+								
+							</div>
+							
+								<div class="right_column">2021-12-31</div>
+							
+						</li>
+					
+						<li>
+							
+								<div class="num">32</div>
+							
+							<div class="center_column">
+								
+									
+									
+										<a href="./view.do?seq=72432&amp;srchFr=&amp;srchTo=&amp;srchWord=&amp;srchTp=&amp;itm_seq_1=0&amp;itm_seq_2=0&amp;multi_itm_seq=0&amp;company_cd=&amp;company_nm=&amp;page=2" class="title" title="Food Additives Code(#2020-59, 2020.07.10.) Read more">
+											Food Additives Code(#2020-59, 2020.07.10.)
+										</a>
+									
+								
+								
+								<div class="wcont">
+								  
+								  
+										Food Additives Code(#2020-59, 2020.07.10.) 해당 영문버전은 참고용으로만 활용하시기 바라며, 현행 「식품첨가물의 기준 및 규격」을 꼭 확인하시기 바랍니다. This English version is meant purely as a documentation tool and has no legal effect. The authentic version of the code, which is written in Korean, is published on MFDS's website(Korean), theref...
+										
+									
+								</div>
+								
+									<!-- s: 첨부파일-->
+									
+										
+											<ul class="bbs_file_list">
+										
+										<li>
+											<div class="bbs_file_list_header">
+												<span>Food Additives Code(2020-59, 2020.7.10.) final.pdf</span>
+											</div>
+											<div class="bbs_file_list_icons">
+												<a href="./down.do?brd_id=eng0001&amp;seq=72432&amp;data_tp=A&amp;file_seq=1" class="bbs_icon_filedown">Download</a>
+												<a href="#" title="New Window" class="bbs_icon_preveiw" onclick="fnConvertDocViewer('eng0001','72432','1');return false;" >Preview</a>
+											</div>
+										</li>
+										
+											</ul>
+										
+									
+									<!-- e: 첨부파일-->
+								
+							</div>
+							
+								<div class="right_column">2020-08-24</div>
+							
+						</li>
+					
+						<li>
+							
+								<div class="num">31</div>
+							
+							<div class="center_column">
+								
+									
+									
+										<a href="./view.do?seq=72431&amp;srchFr=&amp;srchTo=&amp;srchWord=&amp;srchTp=&amp;itm_seq_1=0&amp;itm_seq_2=0&amp;multi_itm_seq=0&amp;company_cd=&amp;company_nm=&amp;page=2" class="title" title="Korean version of Canada's Food safety preventive control plan checklist Read more">
+											Korean version of Canada&#039;s Food safety preventive control plan checklist
+										</a>
+									
+								
+								
+								<div class="wcont">
+								  
+								  
+										1. The translated document rehein reflects Canadian Food safety preventive control plan checklist (PCP form) based on Canada's newly implemented Safe Food for Canadian Act. 
+
+2. The translated document into Korean herein is a service provided for user's convenience and it shall not be contrued as ...
+										
+									
+								</div>
+								
+									<!-- s: 첨부파일-->
+									
+										
+											<ul class="bbs_file_list">
+										
+										<li>
+											<div class="bbs_file_list_header">
+												<span>Canadian PCP form- Original.zip</span>
+											</div>
+											<div class="bbs_file_list_icons">
+												<a href="./down.do?brd_id=eng0001&amp;seq=72431&amp;data_tp=A&amp;file_seq=1" class="bbs_icon_filedown">Download</a>
+												<a href="#" title="New Window" class="bbs_icon_preveiw" onclick="fnConvertDocViewer('eng0001','72431','1');return false;" >Preview</a>
+											</div>
+										</li>
+										
+									
+										
+										<li>
+											<div class="bbs_file_list_header">
+												<span>별첨2. 식품안전 예방관리계획 체크리스트(수정).pdf</span>
+											</div>
+											<div class="bbs_file_list_icons">
+												<a href="./down.do?brd_id=eng0001&amp;seq=72431&amp;data_tp=A&amp;file_seq=2" class="bbs_icon_filedown">Download</a>
+												<a href="#" title="New Window" class="bbs_icon_preveiw" onclick="fnConvertDocViewer('eng0001','72431','2');return false;" >Preview</a>
+											</div>
+										</li>
+										
+											</ul>
+										
+									
+									<!-- e: 첨부파일-->
+								
+							</div>
+							
+								<div class="right_column">2020-07-28</div>
+							
+						</li>
+					
+						<li>
+							
+								<div class="num">30</div>
+							
+							<div class="center_column">
+								
+									
+									
+										<a href="./view.do?seq=72430&amp;srchFr=&amp;srchTo=&amp;srchWord=&amp;srchTp=&amp;itm_seq_1=0&amp;itm_seq_2=0&amp;multi_itm_seq=0&amp;company_cd=&amp;company_nm=&amp;page=2" class="title" title="Food and livestock products Safety Management Certification Standard(HACCP) [MFDS notice 2020-15] Read more">
+											Food and livestock products Safety Management Certification Standard(HACCP) [MFDS notice 2020-15]
+										</a>
+									
+								
+								
+								<div class="wcont">
+								  
+								  
+										1. The translated document herein reflects the Ministry of Food and Drug Safety Notice [2020-15].
+2. The translated document into English herein is a service provided for user's convenience and it shall not be construed as having official authority.  Ministry of Food and Drug Safety shall bear no l...
+										
+									
+								</div>
+								
+									<!-- s: 첨부파일-->
+									
+										
+											<ul class="bbs_file_list">
+										
+										<li>
+											<div class="bbs_file_list_header">
+												<span>_HACCP for Food and Livestock Products.pdf</span>
+											</div>
+											<div class="bbs_file_list_icons">
+												<a href="./down.do?brd_id=eng0001&amp;seq=72430&amp;data_tp=A&amp;file_seq=1" class="bbs_icon_filedown">Download</a>
+												<a href="#" title="New Window" class="bbs_icon_preveiw" onclick="fnConvertDocViewer('eng0001','72430','1');return false;" >Preview</a>
+											</div>
+										</li>
+										
+									
+										
+										<li>
+											<div class="bbs_file_list_header">
+												<span>korean version of    HACCP.zip</span>
+											</div>
+											<div class="bbs_file_list_icons">
+												<a href="./down.do?brd_id=eng0001&amp;seq=72430&amp;data_tp=A&amp;file_seq=3" class="bbs_icon_filedown">Download</a>
+												<a href="#" title="New Window" class="bbs_icon_preveiw" onclick="fnConvertDocViewer('eng0001','72430','3');return false;" >Preview</a>
+											</div>
+										</li>
+										
+									
+										
+										<li>
+											<div class="bbs_file_list_header">
+												<span>Appendix-Annex.zip</span>
+											</div>
+											<div class="bbs_file_list_icons">
+												<a href="./down.do?brd_id=eng0001&amp;seq=72430&amp;data_tp=A&amp;file_seq=4" class="bbs_icon_filedown">Download</a>
+												<a href="#" title="New Window" class="bbs_icon_preveiw" onclick="fnConvertDocViewer('eng0001','72430','4');return false;" >Preview</a>
+											</div>
+										</li>
+										
+											</ul>
+										
+									
+									<!-- e: 첨부파일-->
+								
+							</div>
+							
+								<div class="right_column">2020-07-28</div>
+							
+						</li>
+					
+				</ul>
+			</div>
+			<!-- e:bbs_list01 -->
+
+			
+
+			<!--s:board_page-->
+			<div class="bbs_page">
+				<ul>
+					<ul><li><a href="?page=1&amp;srchFr=&amp;srchTo=&amp;srchWord=&amp;srchTp=&amp;itm_seq_1=0&amp;itm_seq_2=0&amp;multi_itm_seq=0&amp;company_cd=&amp;company_nm=">1</a></li><li class="on"><b>2</b></li><li><a href="?page=3&amp;srchFr=&amp;srchTo=&amp;srchWord=&amp;srchTp=&amp;itm_seq_1=0&amp;itm_seq_2=0&amp;multi_itm_seq=0&amp;company_cd=&amp;company_nm=">3</a></li><li><a href="?page=4&amp;srchFr=&amp;srchTo=&amp;srchWord=&amp;srchTp=&amp;itm_seq_1=0&amp;itm_seq_2=0&amp;multi_itm_seq=0&amp;company_cd=&amp;company_nm=">4</a></li><li><a href="?page=5&amp;srchFr=&amp;srchTo=&amp;srchWord=&amp;srchTp=&amp;itm_seq_1=0&amp;itm_seq_2=0&amp;multi_itm_seq=0&amp;company_cd=&amp;company_nm=">5</a></li></ul>
+
+				</ul>
+			</div>
+			<!--e:bbs-->
+		</div>
+		<!-- e: content -->
+	</div>
+	<!-- e:ly_center_mom -->
+</div>
+<!-- e:container -->
+
+<form name="prevForm" action="./write.do" method="post">
+	<input type="hidden" name="returnType" value="basic" title="Return type"/>
+	<input type="hidden" name="returnUrl" value="" title="Go to writing Page" />
+</form>
+<iframe name="_h_blank" frameborder="0" height="0" width="0" title="No content"></iframe>
+
+
+
+
+          <!-- 서브내용 끝 -->
+        </div>
+      </section>
+      <!-- e:sub_contents -->
+    </div>
+    <!-- e:contents -->
+    <footer class="footer">
+      <div class="container">
+		<span class="footer_logo"><img src="/images/bottom_logo_02.jpg" alt="Ministry of Food and Drug Safety"></span>
+		<ul>
+     		<li>187, Osongsaengmyeong 2-ro, Osong-eup, Heungdeok-gu, Cheongju-si, Chungcheongbuk-do, Republic of Korea [28159]</li>
+     		<li class="tel">Tel : +82-43-719-1564 (for English)&nbsp;&nbsp;|&nbsp;&nbsp;1577-1255 (for Korean) <a href="https://www.epeople.go.kr/petition/pps/pps.npaid" title="new window" target="_blank" class="link">For specific questions</a></li>
+     		<li>Copyright Ministry of Food and Drug Safety. All Rights Reserved.</li>
+		</ul>
+		<span class="footer_wa">
+				<a title="New Window" href="http://www.wa.or.kr/board/list.asp?BoardID=0006" target="_blank">
+       				<img src="/images/inc/logo_wa_20261008.png" alt="Web Accessibility Mark" style="width: 150px; height: 106px" />
+       			</a>
+		</span>
+      </div>
+    </footer>
+    </div>
+    <!-- topBtn -->
+    <button type="button" class="topBtn"><i class="material-icons">keyboard_arrow_up
+    </i><span class="blind">Go to top</span></button>
+  </body>
+</html>
