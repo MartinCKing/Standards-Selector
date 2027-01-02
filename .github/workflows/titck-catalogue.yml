@@ -1,0 +1,173 @@
+name: TITCK catalogue update
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: 'Approve publication of validated TITCK records (partial coverage permitted)'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: standards-selector-fda-update
+  queue: max
+
+jobs:
+  extract:
+    if: github.repository == 'MartinCKing/Standards-Selector' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      changed: ${{ steps.prepare.outputs.changed }}
+      eligible: ${{ steps.prepare.outputs.eligible }}
+      base_sha: ${{ steps.prepare.outputs.base_sha }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: python -m pip install lxml==6.1.1
+      - name: Extract and validate offline TITCK catalogue
+        id: prepare
+        run: |
+          set -euo pipefail
+          echo "base_sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          export EXTRACT_STATUS=0
+          python automation/TITCK.py --db public.sqlite3 --reference-dir references/titck --output "$RUNNER_TEMP/catalogue" --max-pages 1 || EXTRACT_STATUS=$?
+          python - <<'PY'
+          import json, os
+          from pathlib import Path
+          out = Path(os.environ["RUNNER_TEMP"]) / "catalogue"
+          r = json.loads((out / "update-report.json").read_text())
+          sources = r.get("sources", {})
+          required = ("legislation", "guidelines", "regulations", "circulars", "directives")
+          missing = [k for k in required if not sources.get(k, {}).get("candidate_records") or sources[k].get("errors")]
+          eligible = (os.environ["EXTRACT_STATUS"] == "0" and r.get("eligible") is True and r.get("authority") == "TITCK"
+                      and r.get("found", 0) > 0 and r.get("removed") == 0
+                      and r.get("held_for_review") == 0 and not missing)
+          with open(os.environ["GITHUB_OUTPUT"], "a") as f:
+              f.write(f"eligible={str(eligible).lower()}\n")
+              f.write(f"changed={str(bool(r.get('changed'))).lower()}\n")
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as f:
+              f.write("## TITCK offline extraction\n\n")
+              for key in ("found", "existing", "changed", "removed", "held_for_review", "final_count", "partial"):
+                  f.write(f"- {key}: {r.get(key, 'not available')}\n")
+              f.write(f"- Publication eligible: {eligible}\n")
+              if missing:
+                  f.write(f"- Required snapshot validation failed: {', '.join(missing)}\n")
+              if r.get("error"):
+                  f.write(f"- Error: {r['error']}\n")
+              f.write("\n### Source coverage\n\n")
+              for slug, s in sources.items():
+                  f.write(f"- {slug}: {s.get('candidate_records', 0)} candidates; {s.get('remaining_catalogue_links', 0)} linked pages remaining\n")
+                  for e in s.get("errors", []):
+                      f.write(f"  - {e.get('error', 'Unknown error')}\n")
+              f.write("\nUncaptured sources and pagination are reported as partial coverage. No live TİTCK requests were made.\n")
+              if not eligible:
+                  f.write("\n**Publication blocked.**\n")
+              else:
+                  f.write("\nPublication requires manual dispatch with publish enabled. Review the extraction artifact before approving.\n")
+          PY
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: titck-catalogue-extraction
+          path: ${{ runner.temp }}/catalogue/
+          retention-days: 14
+          if-no-files-found: error
+      - name: Reject an unvalidated catalogue
+        if: steps.prepare.outputs.eligible != 'true'
+        run: |
+          echo "::error::TITCK catalogue validation failed. No database update."
+          exit 1
+
+  publish:
+    needs: extract
+    if: needs.extract.outputs.eligible == 'true' && needs.extract.outputs.changed == 'true' && github.event_name == 'workflow_dispatch' && inputs.publish == true
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check publication credential
+        env:
+          FDA_UPDATE_TOKEN: ${{ secrets.FDA_UPDATE_TOKEN }}
+        run: |
+          test -n "$FDA_UPDATE_TOKEN" || { echo "::error::Configure FDA_UPDATE_TOKEN with Contents read/write"; exit 1; }
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ needs.extract.outputs.base_sha }}
+          token: ${{ secrets.FDA_UPDATE_TOKEN }}
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: python -m pip install lxml==6.1.1
+      - uses: actions/download-artifact@v7
+        with:
+          name: titck-catalogue-extraction
+          path: ${{ runner.temp }}/catalogue
+      - name: Revalidate against the same base and publish
+        env:
+          BASE_SHA: ${{ needs.extract.outputs.base_sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$BASE_SHA"
+          # Rebuild from the same committed HTML and database rather than trusting a staged binary.
+          python automation/TITCK.py --db public.sqlite3 --reference-dir references/titck --output "$RUNNER_TEMP/verified" --max-pages 1
+          python - <<'PY'
+          import gzip, json, os, sqlite3
+          from contextlib import closing
+          from pathlib import Path
+
+          root = Path(os.environ["RUNNER_TEMP"])
+          original = root / "catalogue"
+          verified = root / "verified"
+          old = json.loads((original / "update-report.json").read_text())
+          new = json.loads((verified / "update-report.json").read_text())
+          for key in ("eligible", "authority", "found", "changed", "removed", "existing", "final_count", "held_for_review", "source_before", "partial"):
+              if old.get(key) != new.get(key):
+                  raise SystemExit(f"Extraction changed during verification: {key}")
+          if json.loads((original / "records.json").read_text()) != json.loads((verified / "records.json").read_text()):
+              raise SystemExit("Candidate records changed during verification")
+          if not (new["eligible"] and new["authority"] == "TITCK" and new["found"] > 0
+                  and new["changed"] > 0 and new["removed"] == 0 and new["held_for_review"] == 0):
+              raise SystemExit("Verified catalogue is not eligible")
+          for name in ("legislation", "guidelines", "regulations", "circulars", "directives"):
+              s = new["sources"].get(name, {})
+              if not s.get("candidate_records") or s.get("errors"):
+                  raise SystemExit(f"Required catalogue invalid: {name}")
+          source = "Guidance_TITCK.csv"
+          fields = "id,acronym,designation,title,abstract,link,source"
+          def connect_readonly(p):
+              return sqlite3.connect(p.resolve().as_uri() + "?mode=ro", uri=True)
+          with closing(connect_readonly(Path("public.sqlite3"))) as before, closing(connect_readonly(verified / "public.sqlite3")) as after:
+              if after.execute("PRAGMA integrity_check").fetchall() != [("ok",)]:
+                  raise SystemExit("SQLite integrity check failed")
+              unrelated = f"SELECT {fields} FROM standards WHERE source IS NULL OR lower(source)<>lower(?) ORDER BY id"
+              if before.execute(unrelated, (source,)).fetchall() != after.execute(unrelated, (source,)).fetchall():
+                  raise SystemExit("Unrelated catalogue rows changed")
+              ids_query = "SELECT id FROM standards WHERE lower(source)=lower(?)"
+              previous_ids = {r[0] for r in before.execute(ids_query, (source,))}
+              final_ids = {r[0] for r in after.execute(ids_query, (source,))}
+              if not previous_ids <= final_ids or len(final_ids) != new["final_count"]:
+                  raise SystemExit("TITCK rows were lost or count mismatched")
+              stamp = after.execute("SELECT value FROM metadata WHERE key='exported_utc'").fetchone()[0]
+              expected = {"format": 1, "exported": stamp, "rows": [list(row) for row in after.execute("SELECT id,acronym,designation,title,'',link,source FROM standards ORDER BY id")]}
+              with gzip.open(verified / "search-index.json.gz", "rt", encoding="utf-8") as f:
+                  if json.load(f) != expected:
+                      raise SystemExit("Search index does not match staged database")
+          PY
+          # Do not overwrite updates made by another workflow after extraction.
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$BASE_SHA" || { echo "::error::main changed; run the workflow again"; exit 1; }
+          cp "$RUNNER_TEMP/verified/public.sqlite3" public.sqlite3
+          cp "$RUNNER_TEMP/verified/search-index.json.gz" search-index.json.gz
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -- public.sqlite3 search-index.json.gz
+          git diff --cached --quiet && exit 0
+          git commit -m 'Automated TITCK catalogue update'
+          git push origin HEAD:refs/heads/main

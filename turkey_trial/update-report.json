@@ -1,71 +1,39 @@
 {
-  "eligible": false,
-  "changed": 0,
+  "eligible": true,
+  "changed": 72,
   "authority": "TITCK",
   "sources": {
     "legislation": {
       "root": "https://www.titck.gov.tr/mevzuat",
       "pages_attempted": 1,
-      "candidate_records": 0,
-      "filtered_occurrences": 0,
+      "candidate_records": 68,
+      "filtered_occurrences": 9,
       "remaining_catalogue_links": 0,
-      "errors": [
-        {
-          "url": "https://www.titck.gov.tr/mevzuat",
-          "error": "Missing saved reference: legislation.html"
-        },
-        {
-          "error": "No candidate regulatory records"
-        }
-      ]
+      "errors": []
     },
     "guidelines": {
       "root": "https://www.titck.gov.tr/mevzuat/liste/k%C4%B1lavuz",
       "pages_attempted": 1,
-      "candidate_records": 0,
+      "candidate_records": 10,
       "filtered_occurrences": 0,
-      "remaining_catalogue_links": 0,
-      "errors": [
-        {
-          "url": "https://www.titck.gov.tr/mevzuat/liste/k%C4%B1lavuz",
-          "error": "Missing or mismatched saved source URL: guidelines.html"
-        },
-        {
-          "error": "No candidate regulatory records"
-        }
-      ]
+      "remaining_catalogue_links": 11,
+      "errors": []
     },
     "regulations": {
       "root": "https://www.titck.gov.tr/mevzuat/liste/y%C3%B6netmelik",
       "pages_attempted": 1,
-      "candidate_records": 0,
+      "candidate_records": 10,
       "filtered_occurrences": 0,
-      "remaining_catalogue_links": 0,
-      "errors": [
-        {
-          "url": "https://www.titck.gov.tr/mevzuat/liste/y%C3%B6netmelik",
-          "error": "Missing or mismatched saved source URL: regulations.html"
-        },
-        {
-          "error": "No candidate regulatory records"
-        }
-      ]
+      "remaining_catalogue_links": 7,
+      "errors": []
     },
     "circulars": {
       "root": "https://www.titck.gov.tr/mevzuat/liste/genelge",
       "pages_attempted": 1,
-      "candidate_records": 0,
+      "candidate_records": 10,
       "filtered_occurrences": 0,
-      "remaining_catalogue_links": 0,
-      "errors": [
-        {
-          "url": "https://www.titck.gov.tr/mevzuat/liste/genelge",
-          "error": "Missing or mismatched saved source URL: circulars.html"
-        },
-        {
-          "error": "No candidate regulatory records"
-        }
-      ]
+      "remaining_catalogue_links": 2,
+      "errors": []
     },
     "laws": {
       "root": "https://www.titck.gov.tr/mevzuat/liste/kanun",
@@ -114,6 +82,14 @@
           "error": "No candidate regulatory records"
         }
       ]
+    },
+    "directives": {
+      "root": "https://www.titck.gov.tr/mevzuat/liste/y%C3%B6nerge",
+      "pages_attempted": 1,
+      "candidate_records": 10,
+      "filtered_occurrences": 0,
+      "remaining_catalogue_links": 1,
+      "errors": []
     },
     "drug-licensing": {
       "root": "https://www.titck.gov.tr/faaliyetalanlari/ilac/ilac-ruhsatlandirma",
@@ -213,5 +189,13 @@
     }
   },
   "partial": true,
-  "error": "No records; original database unchanged"
+  "removed": 0,
+  "existing": 0,
+  "final_count": 72,
+  "source_before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+  "missing_retained": [],
+  "matched_candidates": 72,
+  "held_for_review": 0,
+  "found": 72,
+  "excluded": 0
 }
