@@ -126,6 +126,7 @@ def extract(max_pages,f,out):
 NAME='EMA'
 HOSTS={'www.ema.europa.eu','ema.europa.eu'}
 LANGUAGES={'en'}
+EXISTING_URLS=set()
 BASE='https://www.ema.europa.eu'
 ROOTS={
  'scientific-guideline-pages':BASE+'/en/documents/report/scientific-guidelines-output-json-report_en.json',
@@ -148,10 +149,17 @@ def report_data(raw):
     return packet['data'],meta
 
 def as_date(v):
-    if not clean(v):return ''
+    v=clean(v)
+    if not v or v.casefold() in ('n/a','na','-','not available','null'):return ''
     d=date(v)
-    if not d:raise ValueError('Invalid listed date')
-    return d
+    if d:return d
+    for fmt in ('%d %B %Y','%d %b %Y','%B %d, %Y','%d.%m.%Y'):
+        try:return dt.datetime.strptime(v,fmt).date().isoformat()
+        except ValueError:pass
+    if re.match(r'^\d{4}-\d{2}-\d{2}T',v):
+        try:return dt.datetime.fromisoformat(v.replace('Z','+00:00')).date().isoformat()
+        except ValueError:pass
+    raise ValueError('Invalid listed date')
 
 def selected_document(item):
     link=item.get('document_url')
@@ -170,7 +178,7 @@ def selected_document(item):
 def parse_ema(raw,slug,minimum=100):
     items,meta=report_data(raw)
     if len(items)<minimum:raise ValueError('Unexpectedly small source catalogue')
-    errors=[];bad=0;filtered=0;duplicates=0;records={};counts={}
+    errors=[];bad=0;filtered=0;duplicates=0;records={};counts={};existing_outside_scope=0
     for i,item in enumerate(items):
         try:
             if not isinstance(item,dict):raise ValueError('Non-object record')
@@ -181,9 +189,12 @@ def parse_ema(raw,slug,minimum=100):
                 if not link or not urlsplit(link).path.startswith('/en/scientific-guidelines/'):
                     raise ValueError('Unexpected scientific guideline URL')
             else:
-                if not selected_document(item):
-                    filtered+=1;continue
+                in_scope=selected_document(item)
                 title=clean(item.get('name'));link=url(BASE,item.get('document_url'))
+                if not in_scope:
+                    if not link or keyurl(link) not in EXISTING_URLS:
+                        filtered+=1;continue
+                    existing_outside_scope+=1
                 section=urlsplit(link).path.split('/')[3] if link else ''
                 kind=clean(item.get('type')) or section.replace('-',' ').capitalize()
                 if not link or not urlsplit(link).path.startswith('/en/documents/'):
@@ -199,6 +210,7 @@ def parse_ema(raw,slug,minimum=100):
             if updated:bits.append('Last updated: '+updated)
             r=row(title,link,'en',kind,updated or first,note='; '.join(bits))
             r['role']='Last updated date' if updated else 'First published date'
+            r.update(first_published_date=first,last_updated_date=updated)
             if ';' in r['key']:raise ValueError('Unsupported URL identity delimiter')
             if r['key'] in records:
                 if records[r['key']]!=r:raise ValueError('Conflicting metadata for duplicate URL')
@@ -210,7 +222,12 @@ def parse_ema(raw,slug,minimum=100):
     if not records:raise ValueError('No recognised EMA guidance records')
     if len(records)<minimum:raise ValueError('Unexpectedly small eligible guidance catalogue')
     report=source_report(ROOTS[slug],records,errors,filtered=filtered)
-    report.update(total_listed=len(items),feed_timestamp=meta.get('timestamp'),invalid_occurrences=bad,duplicate_occurrences=duplicates,document_types=counts)
+    report.update(total_listed=len(items),feed_timestamp=meta.get('timestamp'),invalid_occurrences=bad,duplicate_occurrences=duplicates,document_types=counts,
+                  dated_candidates=sum(bool(r['date']) for r in records.values()),
+                  undated_candidates=sum(not r['date'] for r in records.values()),
+                  first_published_available=sum(bool(r['first_published_date']) for r in records.values()),
+                  last_updated_available=sum(bool(r['last_updated_date']) for r in records.values()),
+                  existing_outside_scope=existing_outside_scope)
     return list(records.values()),report
 
 def collect(f,max_pages):
@@ -280,7 +297,7 @@ def stage(dbpath,out,rows,skip,expected=''):
                 for r in pending:hold(r,'Ambiguous legacy title/URL; retained for review',legacy)
                 continue
             for r in pending:reserve(r,None)
-        changed=0;removed=0;warnings=[]
+        changed=0;removed=0;warnings=[];legacy_dates_enriched=0
         for r,prev in sorted(planned.values(),key=lambda pair:(pair[0]['date'],pair[0]['title'],pair[0]['key']),reverse=True):
             key=r['key'];designation=(r['date']+' | ' if r['date'] else '')+r['kind']
             abstract=f"Catalogue key: {key}; {NAME} official catalogue; Candidate metadata; Language: {r.get('language','unknown')}; Status: {r['status']};"
@@ -289,8 +306,27 @@ def stage(dbpath,out,rows,skip,expected=''):
             data=(NAME,designation,r['title'],abstract,r['link'],source)
             if prev is None:
                 db.execute('INSERT INTO standards(acronym,designation,title,abstract,link,source) VALUES(?,?,?,?,?,?)',data);changed+=1
-            elif re.search(r'Catalogue key: ([^;]+);',prev[4] or '') and tuple(prev[1:])!=data:
-                db.execute('UPDATE standards SET acronym=?,designation=?,title=?,abstract=?,link=?,source=? WHERE id=?',(*data,prev[0]));changed+=1
+            elif re.search(r'Catalogue key: ([^;]+);',prev[4] or ''):
+                if tuple(prev[1:])!=data:
+                    db.execute('UPDATE standards SET acronym=?,designation=?,title=?,abstract=?,link=?,source=? WHERE id=?',(*data,prev[0]));changed+=1
+            elif r['date'] and prev[5] and keyurl(prev[5])==keyurl(r['link']):
+                # Existing unkeyed rows: an exact official URL permits date-only enrichment.
+                # Do not replace the title, link, acronym, ID, source or existing abstract text.
+                old_ref=prev[2] or '';old_abstract=prev[4] or ''
+                marker=re.search(r'(?m)^EMA JSON dates: [^\n]*$',old_abstract)
+                prefix=re.match(r'^(\d{4}-\d{2}-\d{2})(?:\s*\|\s*|$)',old_ref)
+                if prefix and not marker:continue  # Respect an existing independently set date.
+                if marker and prefix and prefix.group(1)>r['date']:continue  # No accidental date rollback.
+                ref=old_ref[prefix.end():] if marker and prefix else old_ref
+                new_ref=r['date']+' | '+(ref or r['kind'])
+                metadata=('EMA JSON dates: '+r['role']+': '+r['date']+
+                          '; First published: '+(r.get('first_published_date') or 'not listed')+
+                          '; Last updated: '+(r.get('last_updated_date') or 'not listed')+';')
+                if marker:new_abstract=old_abstract[:marker.start()]+metadata+old_abstract[marker.end():]
+                else:new_abstract=old_abstract+('\n' if old_abstract and not old_abstract.endswith('\n') else '')+metadata
+                if new_ref!=old_ref or new_abstract!=old_abstract:
+                    db.execute('UPDATE standards SET designation=?,abstract=? WHERE id=?',(new_ref,new_abstract,prev[0]))
+                    changed+=1;legacy_dates_enriched+=1
         active=set(planned)
         warnings=[key for key in existing if key not in active]
         if skip:raise ValueError('This trial never deletes existing records')
@@ -303,10 +339,11 @@ def stage(dbpath,out,rows,skip,expected=''):
         stamp=db.execute("SELECT value FROM metadata WHERE key='exported_utc'").fetchone()[0]
         index={'format':1,'exported':stamp,'rows':[list(r) for r in db.execute("SELECT id,acronym,designation,title,'',link,source FROM standards ORDER BY id")]}
         final=db.execute('SELECT count(*) FROM standards WHERE lower(source)=lower(?)',(source,)).fetchone()[0]
+        final_dated=sum(bool(re.match(r'^\d{4}-\d{2}-\d{2}(?:\s*\||$)',r[0] or '')) for r in db.execute('SELECT designation FROM standards WHERE lower(source)=lower(?)',(source,)))
     (out/'search-index.json.gz').write_bytes(gzip.compress(json.dumps(index,ensure_ascii=False,separators=(',',':')).encode(),mtime=0))
     if json.loads(gzip.decompress((out/'search-index.json.gz').read_bytes()))!=index:raise ValueError('Index validation failed')
     if target.stat().st_size>=95_000_000 or (out/'search-index.json.gz').stat().st_size>=95_000_000:raise ValueError('Database exceeds safe GitHub limit')
-    return dict(changed=changed,removed=removed,existing=len(old),final_count=final,source_before=before,missing_retained=warnings,matched_candidates=len(planned),held_for_review=len(held))
+    return dict(changed=changed,removed=removed,existing=len(old),final_count=final,source_before=before,missing_retained=warnings,matched_candidates=len(planned),held_for_review=len(held),legacy_dates_enriched=legacy_dates_enriched,candidate_with_date=sum(bool(r['date']) for r in rows),candidate_without_date=sum(not r['date'] for r in rows),final_dated_count=final_dated)
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)
@@ -326,6 +363,9 @@ def main():
             if data.get('authority')!=NAME:raise ValueError('Wrong replay authority')
             rows,skip=data['rows'],data['excluded'];sources=data['sources']
         else:
+            with closing(sqlite3.connect(a.db.resolve().as_uri()+'?mode=ro',uri=True)) as current:
+                EXISTING_URLS.clear()
+                EXISTING_URLS.update(keyurl(r[0]) for r in current.execute("SELECT link FROM standards WHERE lower(source)=lower(?)",('Guidance_'+NAME+'.csv',)) if r[0] and allowed(r[0]))
             rows,sources=extract(a.max_pages,Fetch(),out)
             skip=[]
         report['sources']=sources
