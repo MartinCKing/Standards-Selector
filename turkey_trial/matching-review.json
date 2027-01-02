@@ -1,5 +1,0 @@
-{
-  "held_count": 0,
-  "held_candidates": [],
-  "strategy": "Exact URL/key first. Only unambiguous single-title legacy matches. Distinct official URLs retained independently."
-}

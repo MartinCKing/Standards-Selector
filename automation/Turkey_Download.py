@@ -44,13 +44,24 @@ class BrowserFetch:
             if host not in self.robots:
                 rp=RobotFileParser()
                 try:
-                    response=context.request.get('https://'+host+'/robots.txt',timeout=self.timeout*1000,max_redirects=0)
-                    if response.status in (404,410):rp.allow_all=True
-                    elif response.status==200:
+                    for attempt in range(1, 4):
+                        response=context.request.get(
+                            'https://'+host+'/robots.txt',
+                            timeout=self.timeout*1000, max_redirects=0,
+                            headers={'User-Agent': t.UA})
+                        status=response.status
+                        if status in (500, 502, 503, 504) and attempt < 3:
+                            print(f'robots.txt HTTP {status} for {host}; retry {attempt}/2', flush=True)
+                            time.sleep(3 * attempt)
+                            continue
+                        break
+                    print(f'robots.txt for {host}: HTTP {status} after {attempt} attempt(s)', flush=True)
+                    if status in (404,410):rp.allow_all=True
+                    elif status==200:
                         raw=response.body()
                         if len(raw)>250_000 or b'<html' in raw.lower():raise ValueError('Unexpected robots.txt body')
                         rp.parse(raw.decode('utf-8','replace').splitlines())
-                    else:raise ValueError('robots.txt HTTP '+str(response.status))
+                    else:raise ValueError(f'robots.txt HTTP {status} after {attempt} attempt(s)')
                 except Exception as exc:
                     self.robot_errors[host]='Cannot verify robots.txt: '+str(exc)
                     raise ValueError(self.robot_errors[host]) from exc
@@ -102,7 +113,7 @@ def main():
     refs=out/'references'/'titck';refs.mkdir(parents=True)
     from playwright.sync_api import sync_playwright
     with sync_playwright() as pw:
-        browser=pw.chromium.launch(headless=not a.show_browser)
+        browser=pw.chromium.launch(channel='msedge', headless=not a.show_browser)
         try:rows,sources=t.extract(a.max_pages,BrowserFetch(browser,refs,a.timeout),out)
         finally:browser.close()
     partial=any(x['errors'] or x['remaining_catalogue_links'] for x in sources.values())

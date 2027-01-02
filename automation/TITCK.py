@@ -76,10 +76,23 @@ class Fetch:
         origin='https://'+urlsplit(url).netloc
         if origin not in self.robots:
             robot=RobotFileParser()
-            try:raw,_=self.request(origin+'/robots.txt');robot.parse(raw.decode('utf-8','replace').splitlines())
-            except HTTPError as e:
-                if e.code not in (404,410):raise
-                robot.allow_all=True
+            for attempt in range(1, 4):
+                try:
+                    raw,_=self.request(origin+'/robots.txt')
+                    if len(raw)>250_000 or b'<html' in raw.lower():
+                        raise ValueError('Unexpected robots.txt body')
+                    robot.parse(raw.decode('utf-8','replace').splitlines())
+                    print(f'robots.txt for {origin}: HTTP 200 after {attempt} attempt(s)', flush=True)
+                    break
+                except HTTPError as e:
+                    if e.code in (404,410):
+                        robot.allow_all=True
+                        print(f'robots.txt for {origin}: HTTP {e.code}', flush=True)
+                        break
+                    if e.code not in (500,502,503,504) or attempt == 3:
+                        raise ValueError(f'Cannot verify robots.txt: HTTP {e.code} after {attempt} attempt(s)') from e
+                    print(f'robots.txt HTTP {e.code} for {origin}; retry {attempt}/2', flush=True)
+                    time.sleep(3 * attempt)
             self.robots[origin]=robot
         if not self.robots[origin].can_fetch(UA,url):raise ValueError('robots.txt disallows access')
         raw,actual=self.request(url)
