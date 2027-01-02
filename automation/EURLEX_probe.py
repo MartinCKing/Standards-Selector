@@ -43,9 +43,14 @@ class Cellar:
         self.timeout=timeout;self.out=out;self.last=0
     def query(self,name,query):
         (self.out/"queries"/(name+".rq")).write_text(query,encoding="utf-8")
-        data=urlencode({"query":query,"format":"application/sparql-results+json"}).encode()
-        request=Request(ENDPOINT,data=data,headers={"Accept":"application/sparql-results+json",
-            "Content-Type":"application/x-www-form-urlencoded","User-Agent":"Standards-Selector EU metadata preview (+https://github.com/MartinCKing/Standards-Selector)"})
+        params=urlencode({"query":query,"format":"application/sparql-results+json"})
+        headers={"Accept":"application/sparql-results+json","User-Agent":"Standards-Selector EU metadata preview (+https://github.com/MartinCKing/Standards-Selector)"}
+        # Use the same GET query format verified against the live public endpoint.
+        if len(params)<=7000:
+            request=Request(ENDPOINT+"?"+params,headers=headers)
+        else:
+            request=Request(ENDPOINT,data=params.encode(),headers={**headers,"Content-Type":"application/x-www-form-urlencoded"})
+        print(f"Query: {name} ({request.get_method()})",flush=True)
         for attempt in range(2):
             time.sleep(max(0,2-(time.monotonic()-self.last)));self.last=time.monotonic()
             try:
@@ -70,24 +75,21 @@ class Cellar:
                 if attempt:raise
                 time.sleep(5)
 
-def concepts_query():
-    terms=[t for topics in SECTORS.values() for t in topics]
+def concepts_query(terms):
+    labels=" ".join(lit(x)+"@en" for x in sorted(set(terms)))
     return PREFIX+"""
-SELECT DISTINCT ?term ?concept ?label WHERE {
- VALUES ?term { """+vals(terms)+""" }
- ?concept (skos:prefLabel|skos:altLabel) ?label .
- FILTER(LANGMATCHES(LANG(?label),"en") && LCASE(STR(?label)) = ?term)
+SELECT DISTINCT ?concept ?label WHERE {
+ VALUES ?label { """+labels+""" }
+ ?concept skos:prefLabel ?label .
  FILTER(STRSTARTS(STR(?concept),"http://eurovoc.europa.eu/") ||
         STRSTARTS(STR(?concept),"https://eurovoc.europa.eu/"))
-} ORDER BY ?term ?concept ?label
-LIMIT 5000
+} LIMIT 500
 """
 
 def base_pattern(seeds,since,desc):
-    path="?subject skos:broader* ?seed ." if desc else "BIND(?seed AS ?subject)"
+    values="VALUES ?seed { "+uris(seeds)+" }\n?subject skos:broader* ?seed ." if desc else "VALUES ?subject { "+uris(seeds)+" }"
     return """
- VALUES ?seed { """+uris(seeds)+""" }
- """+path+"""
+ """+values+"""
  ?work cdm:work_is_about_concept_eurovoc ?subject ;
        cdm:resource_legal_id_celex ?celex ;
        cdm:work_date_document ?date .
@@ -137,7 +139,7 @@ def record(row,sector):
     if not title or not date:raise ValueError("Missing required title or date")
     dt.date.fromisoformat(date[:10])
     return {"celex":celex,"title":title,"document_date":date[:10],"type":classify(celex,title),
-            "resource_type":binding(row,"type"),"in_force":binding(row,"force") or "unknown",
+            "resource_type":binding(row,"type"),"in_force":{"1":"true","0":"false","true":"true","false":"false"}.get(binding(row,"force").lower(),"unknown"),
             "work":binding(row,"work"),"link":"https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX:"+quote(celex),
             "sectors":[sector]}
 
@@ -165,21 +167,32 @@ def audit_db(dbpath,rows):
                 "eli_link_candidates":eli_hits.get(r["celex"],[])} for r in rows if r["celex"] in celex_hits or r["celex"] in eli_hits]}
 
 def run(a,client):
-    report={"mode":"read-only preview","endpoint":ENDPOINT,"since":a.since,"sample_rows_per_sector":a.sample,
+    report={"mode":"read-only preview","probe_version":2,"endpoint":ENDPOINT,"since":a.since,"sample_rows_per_sector":a.sample,
             "include_narrower_concepts":a.narrower,"counts_requested":a.count,"sectors":{},"errors":[]}
     rows={}; conflicts=[]
     try:
-        matched=client.query("eurovoc-seeds",concepts_query())
-        by_term={}
-        for r in matched:
-            term=binding(r,"term");concept=binding(r,"concept")
-            if IRI.fullmatch(concept):by_term.setdefault(term,set()).add(concept)
-        if len(matched)>=5000:report["errors"].append("Seed discovery reached result cap; review before reusing")
+        report["preflight"]={"ok":False}
+        probe=client.query("connectivity-check",'SELECT ("1" AS ?probe) WHERE {}')
+        if len(probe)!=1 or binding(probe[0],"probe")!="1":
+            raise ValueError("Unexpected connectivity check response")
+        report["preflight"]={"ok":True}
         for sector,terms in SECTORS.items():
-            seeds=set().union(*(by_term.get(t,set()) for t in terms))
-            item={"matched_terms":{t:sorted(by_term[t]) for t in terms if t in by_term},
-                  "unresolved_terms":[t for t in terms if t not in by_term],"seed_count":len(seeds),"count":None,"sample_celex_count":0,"errors":[]}
+            item={"matched_terms":{},"unresolved_terms":list(terms),"seed_count":0,
+                  "count":None,"sample_celex_count":0,"errors":[]}
             report["sectors"][sector]=item
+            by_term={}
+            try:
+                matched=client.query(sector+"-seeds",concepts_query(terms))
+                for r in matched:
+                    term=binding(r,"label").lower();concept=binding(r,"concept")
+                    if term in terms and IRI.fullmatch(concept):by_term.setdefault(term,set()).add(concept)
+                if len(matched)>=500:item["errors"].append("Seed discovery reached result cap; review before reusing")
+            except AccessRefused:raise
+            except Exception as e:
+                item["errors"].append("Seed discovery: "+str(e));continue
+            seeds=set().union(*(by_term.get(t,set()) for t in terms))
+            item.update(matched_terms={t:sorted(by_term[t]) for t in terms if t in by_term},
+                        unresolved_terms=[t for t in terms if t not in by_term],seed_count=len(seeds))
             if not seeds:
                 item["errors"].append("No matching EuroVoc terms; do not interpret as zero documents");continue
             if a.count:
@@ -226,7 +239,7 @@ def run(a,client):
     report["identity_conflicts"]=len(conflicts)
     report["complete_trial"]= (len(report["sectors"])==len(SECTORS) and not report["errors"]
        and all(not s["errors"] for s in report["sectors"].values()) and bool(result))
-    report["limitations"]=["Counts cover original acts with matching EuroVoc labels, English titles and document dates on or after --since.",
+    report["limitations"]=["Counts cover original acts with matching exact EuroVoc preferred labels, English titles and document dates on or after --since.",
       "Sector counts overlap and must not be added as a unique total.", "Unresolved labels, broader/narrower concept coverage and specialist terminology require review.",
       "Consolidated and summary relations are exploratory; production integration is not implemented.",
       "No data is written to the source database."]
