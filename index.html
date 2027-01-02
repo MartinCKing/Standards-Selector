@@ -715,6 +715,95 @@
                 margin-top: 12px;
             }
         }
+
+        /* Official publication dates are independent of the database-update filter. */
+        #selector-news-control {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            min-width: 0;
+        }
+        #selector-news-period { max-width: 100%; min-width: 0; }
+        #selector-news-dialog {
+            box-sizing: border-box;
+            width: min(820px, calc(100% - 24px));
+            max-height: 90vh;
+            max-height: 90dvh;
+            padding: 0;
+            border: 1px solid #d5e0ea;
+            border-radius: 14px;
+            background: #fff;
+            color: #192c3d;
+            font: 14px/1.45 Arial, sans-serif;
+            overflow: auto;
+            box-shadow: 0 24px 65px #0005;
+        }
+        #selector-news-dialog::backdrop { background: #071520a6; }
+        #selector-news-dialog * { box-sizing: border-box; }
+        .selector-news-head {
+            position: sticky;
+            top: 0;
+            z-index: 1;
+            padding: 15px 16px;
+            background: #123b61;
+            color: #fff;
+        }
+        .selector-news-heading {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+        }
+        #selector-news-dialog h2 { margin: 0; font: bold 20px/1.25 Arial,sans-serif; color: #fff; text-align: left; background: transparent; }
+        #selector-news-close {
+            flex: 0 0 auto;
+            padding: 8px 12px;
+            border: 1px solid #b8d3eb;
+            border-radius: 6px;
+            background: #fff;
+            color: #123b61;
+            cursor: pointer;
+            font: bold 13px Arial,sans-serif;
+        }
+        #selector-news-summary { margin: 6px 0 0; font-size: 12px; color: #e1edf6; }
+        #selector-news-list { list-style: none; padding: 0; margin: 0; }
+        #selector-news-list li {
+            display: grid;
+            grid-template-columns: 108px minmax(0, 1fr);
+            gap: 10px;
+            padding: 12px 16px;
+            border-bottom: 1px solid #dce6ef;
+        }
+        #selector-news-list time { color: #123b61; font-weight: 700; font-variant-numeric: tabular-nums; }
+        #selector-news-list .selector-news-meta { font-size: 12px; color: #506477; margin-bottom: 3px; overflow-wrap: anywhere; }
+        #selector-news-list .selector-news-title { font-weight: 600; overflow-wrap: anywhere; }
+        #selector-news-list a { color: #075ca9; text-decoration: underline; }
+        #selector-news-more { display: block; width: calc(100% - 32px); margin: 12px 16px; padding: 10px; border-radius: 6px; border: 1px solid #9cbbe0; background: #e9f3ff; color: #084c90; font-weight: bold; cursor: pointer; }
+        #selector-news-more[hidden] { display: none; }
+        #selector-news-message { padding: 12px 16px; margin: 0; }
+        @media (max-width: 650px) and (orientation: portrait) {
+            body.selector-mobile-ready .toolbar > label:has(#guidanceDropdown) {
+                flex: 1 0 100%;
+                width: 100%;
+            }
+            body.selector-mobile-ready #selector-news-control {
+                flex: 1 1 0;
+                min-width: 0;
+                flex-wrap: nowrap;
+                font-size: 12px;
+            }
+            body.selector-mobile-ready #selector-news-period {
+                flex: 1 1 0;
+                width: 0;
+                min-width: 0;
+                min-height: 36px;
+                font-size: 16px;
+            }
+            #selector-news-dialog { width: calc(100% - 14px); max-height: 94dvh; }
+            #selector-news-list li { grid-template-columns: 1fr; gap: 4px; padding: 10px 13px; }
+            #selector-news-dialog h2 { font-size: 17px; }
+            #selector-news-close { min-height: 40px; }
+        }
     </style>
 </head>
 
@@ -768,8 +857,8 @@
         <label>Group
             <select id="guidanceDropdown">
                 <option value="">All groups</option>
-                <option value="new-1d">New / updated - last 24 hours</option>
-                <option value="new-7d">New / updated - last 7 days</option>
+                <option value="new-1d">Database updates - last 24 hours</option>
+                <option value="new-7d">Database updates - last 7 days</option>
 
                 <!-- Standards catalogues -->
                 <optgroup label="Standards">
@@ -817,6 +906,7 @@
                     <option>TGA</option>
                 </optgroup>
                 <optgroup label="Regulatory authorities">
+                    <option value="EURLEX">EUR-Lex - EU legislation</option>
                     <option value="MDA">MDA - Malaysia</option>
                     <option value="NPRA">NPRA - Malaysia</option>
                     <option value="MOH-MY">MOH - Malaysia Pharmaceutical Services</option>
@@ -844,6 +934,16 @@
                     <option value="ANSM">ANSM - France</option>
                     <option value="WHO">WHO - International</option>
                 </optgroup>
+            </select>
+        </label>
+
+        <label id="selector-news-control">News
+            <select id="selector-news-period" aria-haspopup="dialog" aria-controls="selector-news-dialog">
+                <option value="">Publication dates…</option>
+                <option value="7">Last 7 days</option>
+                <option value="30">Last 30 days</option>
+                <option value="90">Last 90 days</option>
+                <option value="all">Latest publications</option>
             </select>
         </label>
 
@@ -966,6 +1066,7 @@
         </div>
         <div class="selector-help-body">
             <h3>How to use the catalogue</h3>
+            <p><strong>News:</strong> select a publication-date period to see officially dated documents in reverse chronological order. Database updates are shown separately in Group.</p>
             <p class="selector-mobile-only">Tap <strong>Search &amp; actions</strong> to search, filter or export. Swipe across the action buttons for more options, then tap <strong>Show results</strong> to return to the compact list.</p>
             <ol class="selector-help-steps">
                 <li><span class="selector-help-step" aria-hidden="true">1</span><div><strong>Search:</strong> enter a designation (e.g. ISO 14971), title keyword or abstract keyword. Use <code>*</code> where wildcard searches are supported.</div></li>
@@ -1164,5 +1265,124 @@
         if (!getPreference()) showHelp();
     })();
     </script>
+
+    <dialog id="selector-news-dialog" aria-labelledby="selector-news-title" aria-describedby="selector-news-summary">
+        <div class="selector-news-head">
+            <div class="selector-news-heading">
+                <h2 id="selector-news-title">Official publications</h2>
+                <button type="button" id="selector-news-close">Back to search</button>
+            </div>
+            <p id="selector-news-summary" role="status">Loading publication dates…</p>
+        </div>
+        <p id="selector-news-message" role="status"></p>
+        <ol id="selector-news-list"></ol>
+        <button type="button" id="selector-news-more" hidden>Show more publications</button>
+    </dialog>
+    <script>
+    (() => {
+        "use strict";
+        const picker = document.getElementById("selector-news-period");
+        const dialog = document.getElementById("selector-news-dialog");
+        const summary = document.getElementById("selector-news-summary");
+        const message = document.getElementById("selector-news-message");
+        const list = document.getElementById("selector-news-list");
+        const more = document.getElementById("selector-news-more");
+        const PAGE = 50;
+        let current = [], rendered = 0, generation = 0;
+        const labels = {"7":"News – last 7 days","30":"News – last 30 days","90":"News – last 90 days","all":"Latest official publications"};
+        function validDate(value) {
+            if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+            const date = new Date(value + "T00:00:00Z");
+            return Number.isFinite(date.getTime()) && date.toISOString().slice(0,10) === value;
+        }
+        function selectRows(data, period, now = new Date()) {
+            if (!data || data.format !== 1 || !Array.isArray(data.rows)) throw new Error("Invalid publication date index");
+            const today = now.toISOString().slice(0,10);
+            const limit = new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),now.getUTCDate()));
+            if (period !== "all") limit.setUTCDate(limit.getUTCDate() - Number(period) + 1);
+            const cutoff = period === "all" ? "" : limit.toISOString().slice(0,10);
+            return data.rows.filter(r => r && validDate(r.publication_date) && r.publication_date <= today && r.publication_date >= cutoff && typeof r.title === "string" && r.title.trim())
+                .sort((a,b) => b.publication_date.localeCompare(a.publication_date) || String(a.title).localeCompare(String(b.title)));
+        }
+        async function readNews() {
+            const response = await fetch("publication-dates.json.gz",{cache:"no-cache"});
+            if (!response.ok) throw new Error("Publication-date index is not yet available (HTTP " + response.status + ")");
+            const raw = await response.arrayBuffer();
+            if (!raw.byteLength || raw.byteLength > 25_000_000) throw new Error("Invalid publication-date index size");
+            let text;
+            const bytes = new Uint8Array(raw);
+            if (bytes[0] === 0x1f && bytes[1] === 0x8b) {
+                if (typeof DecompressionStream !== "function") throw new Error("This browser cannot decompress the publication-date index");
+                const stream = new Blob([raw]).stream().pipeThrough(new DecompressionStream("gzip"));
+                text = await new Response(stream).text();
+            } else text = new TextDecoder().decode(raw);
+            return JSON.parse(text);
+        }
+        function safeLink(value) {
+            try { const url = new URL(value); return ["https:","http:"].includes(url.protocol) ? url.href : null; } catch { return null; }
+        }
+        function appendRows() {
+            const end = Math.min(rendered+PAGE,current.length);
+            const frag = document.createDocumentFragment();
+            for (let i=rendered;i<end;i++) {
+                const row = current[i];
+                const item = document.createElement("li");
+                const date = document.createElement("time");
+                date.dateTime = row.publication_date;
+                date.textContent = row.publication_date;
+                const detail = document.createElement("div");
+                const meta = document.createElement("div");
+                meta.className = "selector-news-meta";
+                meta.textContent = [row.acronym,row.designation,row.provenance].filter(Boolean).join(" · ");
+                const url = safeLink(row.link);
+                const title = document.createElement(url ? "a" : "span");
+                title.className = "selector-news-title";
+                title.textContent = row.title;
+                if (url) { title.href=url; title.target="_blank"; title.rel="noopener noreferrer"; }
+                detail.append(meta,title); item.append(date,detail); frag.append(item);
+            }
+            list.append(frag); rendered=end; more.hidden=rendered>=current.length;
+            more.textContent="Show more publications (" + (current.length-rendered).toLocaleString() + " remaining)";
+        }
+        function closeNews() {
+            generation++;
+            if (typeof dialog.close === "function") dialog.close();
+            else { dialog.removeAttribute("open"); reset(); }
+        }
+        function reset() { picker.value=""; picker.focus({preventScroll:true}); }
+        async function openNews(period) {
+            if (!Object.hasOwn(labels,period)) return;
+            const run=++generation;
+            document.getElementById("selector-news-title").textContent=labels[period];
+            summary.textContent="Loading official publication dates…";
+            message.textContent=""; list.replaceChildren(); more.hidden=true; current=[]; rendered=0;
+            if (!dialog.open) {
+                if (typeof dialog.showModal==="function") dialog.showModal();
+                else dialog.setAttribute("open","");
+            }
+            dialog.scrollTop=0;
+            try {
+                const data=await readNews();
+                if (run!==generation || !dialog.open) return;
+                current=selectRows(data,period);
+                const snapshot = new Date(data.database_exported);
+                const stamp=Number.isFinite(snapshot.getTime()) ? snapshot.toISOString().slice(0,16).replace("T"," ")+" UTC" : "unknown";
+                summary.textContent=current.length.toLocaleString()+" dated publications · newest first · index snapshot: "+stamp;
+                if (!current.length) message.textContent="No verified publication dates in this period. Try a longer period.";
+                appendRows();
+            } catch (error) {
+                if (run!==generation || !dialog.open) return;
+                summary.textContent="Publication dates unavailable";
+                message.textContent=error.message+". Run and publish the Official publication dates workflow, then try again.";
+            }
+        }
+        picker.addEventListener("change",()=>openNews(picker.value));
+        more.addEventListener("click",appendRows);
+        document.getElementById("selector-news-close").addEventListener("click",closeNews);
+        dialog.addEventListener("close",reset);
+        dialog.addEventListener("cancel",event=>{event.preventDefault();closeNews();});
+    })();
+    </script>
+
 </body>
 </html>
