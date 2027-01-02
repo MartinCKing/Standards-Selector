@@ -1,0 +1,64 @@
+name: TITCK Turkey hosted snapshot download
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Commit validated HTML snapshots to main
+        type: boolean
+        default: false
+      max_pages:
+        description: Maximum actual catalogue pages for each source (1–20)
+        type: number
+        default: 5
+  schedule:
+    - cron: '45 03 * * *'
+permissions:
+  contents: read
+concurrency:
+  group: standards-selector-fda-update
+  queue: max
+jobs:
+  capture:
+    if: github.repository == 'MartinCKing/Standards-Selector' && github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || vars.TITCK_CAPTURE_AUTO_PUBLISH == 'true')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: python -m pip install 'lxml>=5,<7' 'playwright>=1.50,<2'
+      - run: python -m playwright install --with-deps chromium
+      - name: Capture public catalogue HTML
+        env:
+          TITCK_MAX_PAGES: ${{ inputs.max_pages || '20' }}
+        run: python automation/Turkey_Download.py --max-pages "$TITCK_MAX_PAGES" --output "$RUNNER_TEMP/titck-capture"
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: titck-capture
+          path: ${{ runner.temp }}/titck-capture/
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Commit validated HTML snapshots
+        if: (github.event_name == 'workflow_dispatch' && inputs.publish == true) || (github.event_name == 'schedule' && vars.TITCK_CAPTURE_AUTO_PUBLISH == 'true')
+        env:
+          UPDATE_TOKEN: ${{ secrets.FDA_UPDATE_TOKEN }}
+        run: |
+          set -euo pipefail
+          test -n "$UPDATE_TOKEN" || { echo 'Configure FDA_UPDATE_TOKEN with Contents read/write'; exit 1; }
+          refs="$RUNNER_TEMP/titck-capture/references/titck"
+          test -n "$(find "$refs" -name '*.html' -print -quit)"
+          mkdir -p references/titck
+          cp -a "$refs/." references/titck/
+          git add -- references/titck/
+          if git diff --cached --quiet; then echo 'No snapshot changes'; exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          auth=$(printf 'x-access-token:%s' "$UPDATE_TOKEN" | base64 -w0)
+          echo "::add-mask::$auth"
+          git commit -m 'Refresh validated TİTCK catalogue snapshots'
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" push origin HEAD:refs/heads/main

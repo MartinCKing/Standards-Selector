@@ -7,6 +7,10 @@ on:
         type: boolean
         required: true
         default: false
+      use_reference:
+        description: Read saved official HTML from references/titck (recommended)
+        type: boolean
+        default: true
       max_pages:
         description: Maximum linked catalogue pages per source (1–20)
         type: number
@@ -15,6 +19,9 @@ on:
         description: Approve bounded or incomplete coverage after reviewing preview
         type: boolean
         default: false
+  push:
+    branches: [main]
+    paths: ['references/titck/**']
 permissions:
   contents: read
 concurrency:
@@ -34,10 +41,16 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m pip install 'lxml>=5,<7'
-      - name: Fetch and stage TITCK metadata directly
+      - name: Stage TITCK metadata from saved pages
         env:
-          TITCK_MAX_PAGES: ${{ inputs.max_pages }}
-        run: python automation/TITCK.py --max-pages "$TITCK_MAX_PAGES" --db public.sqlite3 --output "$RUNNER_TEMP/titck"
+          TITCK_MAX_PAGES: ${{ inputs.max_pages || '20' }}
+          USE_REFERENCE: ${{ github.event_name == 'push' || inputs.use_reference }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          args=()
+          if [[ "$USE_REFERENCE" == true ]]; then args+=(--reference-dir references/titck); fi
+          python automation/TITCK.py --max-pages "$TITCK_MAX_PAGES" --db public.sqlite3 --output "$RUNNER_TEMP/titck" "${args[@]}"
       - uses: actions/upload-artifact@v6
         if: always()
         with:
@@ -46,10 +59,10 @@ jobs:
           retention-days: 14
           if-no-files-found: warn
       - name: Publish validated incremental TITCK update
-        if: inputs.publish == true
+        if: (github.event_name == 'workflow_dispatch' && inputs.publish == true) || (github.event_name == 'push' && vars.TITCK_AUTO_PUBLISH == 'true')
         env:
           UPDATE_TOKEN: ${{ secrets.FDA_UPDATE_TOKEN }}
-          ALLOW_PARTIAL: ${{ inputs.allow_partial == true }}
+          ALLOW_PARTIAL: ${{ (github.event_name == 'push' && vars.TITCK_ALLOW_PARTIAL == 'true') || inputs.allow_partial == true }}
         shell: bash
         run: |
           set -euo pipefail
@@ -71,7 +84,7 @@ jobs:
           for attempt in 1 2 3 4; do
             git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" fetch --no-tags origin refs/heads/main
             git checkout --detach FETCH_HEAD
-            git diff --quiet "$base" HEAD -- automation/TITCK.py .github/workflows/titck-catalogue.yml || { echo 'Adapter, workflow or references changed; rerun'; exit 1; }
+            git diff --quiet "$base" HEAD -- automation/TITCK.py .github/workflows/titck-catalogue.yml references/titck || { echo 'Adapter, workflow or references changed; rerun'; exit 1; }
             out="$RUNNER_TEMP/titck-publish-$attempt"
             python automation/TITCK.py --db public.sqlite3 --output "$out" --replay "$RUNNER_TEMP/titck/records.json" --expected-source-hash "$source_hash"
             changed=$(python -c 'import json,sys; print(json.load(open(sys.argv[1]))["changed"])' "$out/update-report.json")

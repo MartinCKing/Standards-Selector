@@ -147,6 +147,37 @@ def parse_page(raw,base,slug,root):
     if not rows and not nexts:raise ValueError('No recognizable catalogue records')
     return list(rows.values()),nexts,skipped
 
+
+def catalogue_identity(url):
+    if not allowed(url) or not catalogue_host(url):raise ValueError('Invalid TİTCK catalogue URL')
+    p=urlsplit(url)
+    path=unquote(p.path).rstrip('/')
+    for slug,root in ROOTS.items():
+        if path!=unquote(urlsplit(root).path).rstrip('/'):continue
+        if not p.query:return slug,0
+        m=re.fullmatch(r'page=([1-9]\d{0,3})',p.query)
+        if m:return slug,int(m[1])
+    raise ValueError('Not a configured TİTCK catalogue page')
+
+def reference_name(url):
+    slug,page=catalogue_identity(url)
+    return slug+(f'-p{page}' if page else '')+'.html'
+
+class ReferenceFetch:
+    def __init__(self,folder):self.folder=Path(folder)
+    def get(self,url):
+        path=self.folder/reference_name(url)
+        if not path.is_file():raise ValueError('Missing saved reference: '+path.name)
+        with path.open('rb') as f:raw=f.read(8_000_001)
+        if not 300<=len(raw)<=8_000_000:raise ValueError('Reference size invalid: '+path.name)
+        doc=html.fromstring(raw,parser=html.HTMLParser(no_network=True))
+        markers=doc.xpath('//meta[@name="titck-source-url"]/@content')
+        saved=re.search(rb'saved from url=\(\d+\)([^\s]+)',raw,re.I)
+        marker=markers[0] if len(markers)==1 else saved.group(1).decode('utf-8','replace') if not markers and saved else ''
+        if not marker or catalogue_identity(marker)!=catalogue_identity(url):
+            raise ValueError('Missing or mismatched saved source URL: '+path.name)
+        return raw,url
+
 def extract(max_pages,fetch,out):
     rows={};reports={}
     for slug,root in ROOTS.items():
@@ -264,6 +295,7 @@ def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('--db',type=Path,default=Path('public.sqlite3'))
     p.add_argument('--output',type=Path,required=True)
+    p.add_argument('--reference-dir',type=Path,help='Use validated saved catalogue HTML instead of network')
     p.add_argument('--max-pages',type=int,default=5,help='Maximum actual linked catalogue pages per source')
     p.add_argument('--replay',type=Path)
     p.add_argument('--expected-source-hash',default='')
@@ -276,10 +308,14 @@ def main():
             if data.get('authority')!=NAME:raise ValueError('Wrong replay authority')
             rows,skip=data['rows'],data['excluded'];sources=data['sources']
         else:
-            rows,sources=extract(a.max_pages,Fetch(),out)
+            rows,sources=extract(a.max_pages,ReferenceFetch(a.reference_dir) if a.reference_dir else Fetch(),out)
             skip=[]
         report['sources']=sources
         report['partial']=any(x['errors'] or x['remaining_catalogue_links'] for x in sources.values())
+        if not a.replay and a.reference_dir and (a.reference_dir/'coverage.json').is_file():
+            coverage=json.loads((a.reference_dir/'coverage.json').read_text(encoding='utf-8'))
+            report['capture_partial']=bool(coverage.get('partial',True))
+            report['partial']=report['partial'] or report['capture_partial']
         validate(rows,skip)
         dump(out/'records.json',dict(authority=NAME,rows=rows,excluded=skip,sources=sources))
         report.update(stage(a.db,out,rows,skip,a.expected_source_hash),eligible=True,found=len(rows),excluded=0)
