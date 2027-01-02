@@ -55,7 +55,7 @@ function sortMode(){return sortSelect.value;}
 
 document.body.classList.add('hide-abstract');
 function matcher(q){q=normalizeSpaces(q);if(!q)return ()=>true;if(!q.includes('*'))return v=>normalizeSpaces(v).includes(q);const pattern=new RegExp(q.split('*').map(x=>x.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('.*'),'i');return v=>pattern.test(normalizeSpaces(v));}
-const authorityGroups = new Set(["npra", "moh-my", "mahtas", "my-cpg", "mda", "mhra", "nmpa", "hpra", "pmda", "hsa", "hkmdd", "mfds", "healthcanada", "anvisa", "sfda", "cdsco", "tfda", "medsafe", "bfarm", "ansm", "who"]);
+const authorityGroups = new Set(["npra", "moh-my", "mahtas", "my-cpg", "mda", "mhra", "nmpa", "drap", "titck", "hpra", "pmda", "hsa", "hkmdd", "mfds", "healthcanada", "anvisa", "sfda", "cdsco", "tfda", "medsafe", "bfarm", "ansm", "who"]);
 function groupScore(r,g){if(!g)return 0;if(authorityGroups.has(g))return String(r[6]||'').toLowerCase()===`guidance_${g}.csv`?5:0;let name=r[6].replace(/\.csv$/i,'').toLowerCase();const bySource=name===`standards_${g}`||name===`guidance_${g}`||g==='iso'&&name==='standards_iso_2026'||g==='fdacs'&&name==='fda_consensus_standards'||g==='sopp'&&name==='fda_cber_sopps'||g==='meddev'&&name==='meddev_guidance';const score=getDropdownSourceScore({'ASD Acronym':r[1],Designation:r[2],'Title of Standard':r[3]},g);return Math.max(score,bySource?5:0);}
 function fields(){return [$('designationSearch').value,$('titleSearch').value,$('abstractSearch').value];}
 // Standards: natural reference order. Guidance: official publication/update dates newest first.
