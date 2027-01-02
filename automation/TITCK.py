@@ -4,7 +4,7 @@ from __future__ import annotations
 import argparse, datetime as dt, gzip, hashlib, json, re, sqlite3, time, unicodedata
 from pathlib import Path
 from contextlib import closing
-from urllib.parse import urljoin, urlsplit, urlunsplit
+from urllib.parse import urljoin, urlsplit, urlunsplit, quote, unquote
 from urllib.request import Request, build_opener, HTTPRedirectHandler
 from urllib.error import HTTPError
 from urllib.robotparser import RobotFileParser
@@ -14,18 +14,34 @@ NAME='TITCK'
 FIELDS="id,acronym,designation,title,abstract,link,source"
 UA="Standards-Selector metadata catalogue (+https://github.com/MartinCKing/Standards-Selector)"
 ROOTS={'legislation': 'https://www.titck.gov.tr/mevzuat', 'guidelines': 'https://www.titck.gov.tr/mevzuat/liste/k%C4%B1lavuz', 'regulations': 'https://www.titck.gov.tr/mevzuat/liste/y%C3%B6netmelik', 'circulars': 'https://www.titck.gov.tr/mevzuat/liste/genelge'}
-HOSTS={'www.titck.gov.tr', 'titck.gov.tr'}
+ROOTS.update({
+    'laws':'https://www.titck.gov.tr/mevzuat/liste/kanun',
+    'communiques':'https://www.titck.gov.tr/mevzuat/liste/tebli%C4%9F',
+    'procedures':'https://www.titck.gov.tr/mevzuat/liste/usulveesaslar',
+    'drug-licensing':'https://www.titck.gov.tr/faaliyetalanlari/ilac/ilac-ruhsatlandirma',
+    'drug-clinical-trials':'https://www.titck.gov.tr/faaliyetalanlari/ilac/klinik-arastirmalar',
+    'pharmacovigilance':'https://www.titck.gov.tr/faaliyetalanlari/ilac/farmakovijilans',
+    'device-legislation':'https://www.titck.gov.tr/faaliyetalanlari/tibbicihaz/tibbi-cihaz-mevzuati',
+    'device-clinical-trials':'https://www.titck.gov.tr/faaliyetalanlari/tibbicihaz/tibbi-cihazda-klinik-arastirmalar',
+    'cosmetics-legislation':'https://www.titck.gov.tr/faaliyetalanlari/kozmetik/kozmetik-mevzuati',
+})
+SECTOR={'drug-licensing','drug-clinical-trials','pharmacovigilance','device-legislation','device-clinical-trials','cosmetics-legislation'}
+HOSTS={'www.titck.gov.tr','titck.gov.tr'}
+LEGAL_HOSTS={'www.mevzuat.gov.tr','mevzuat.gov.tr','www.resmigazete.gov.tr','resmigazete.gov.tr'}
+def catalogue_host(u):
+    return urlsplit(u).hostname in HOSTS
+
 DATE=re.compile(r'(?<!\d)(20\d{2}|19\d{2})[-/.](\d{1,2})[-/.](\d{1,2})(?!\d)')
 def clean(x):return ' '.join(str(x or '').replace('\xa0',' ').split())
 def norm(x):return ''.join(c for c in unicodedata.normalize('NFKC',clean(x)).casefold() if c.isalnum())
 def dump(p,x):p.write_text(json.dumps(x,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
 def allowed(u):
     p=urlsplit(u)
-    return p.scheme=='https' and p.hostname in HOSTS and not p.username and not p.password and p.port in (None,443)
+    return p.scheme=='https' and p.hostname in HOSTS|LEGAL_HOSTS and not p.username and not p.password and p.port in (None,443)
 def normalized_url(base,href):
     u=urljoin(base,href)
     if not allowed(u):return ''
-    p=urlsplit(u);return urlunsplit((p.scheme,p.netloc,p.path,p.query,''))
+    p=urlsplit(u);return urlunsplit((p.scheme,p.netloc,quote(p.path,safe='/%:@!$&()*+,;=-._~'),quote(p.query,safe='%=&?/:+;,[]@!$()*-._~'),''))
 def date(s):return dt.date.fromisoformat(s).isoformat() if s else ''
 def keyurl(u):
     p=urlsplit(u)
@@ -43,15 +59,15 @@ def listed_date(a):
     return ''
 class GuardedRedirect(HTTPRedirectHandler):
     def redirect_request(self,req,fp,code,msg,headers,newurl):
-        if not allowed(newurl):raise ValueError('Unexpected redirect host')
+        if not allowed(newurl) or not catalogue_host(newurl):raise ValueError('Unexpected redirect host')
         return super().redirect_request(req,fp,code,msg,headers,newurl)
 class Fetch:
     def __init__(self):self.opener=build_opener(GuardedRedirect());self.robots={};self.last=0
     def request(self,url):
-        if not allowed(url):raise ValueError('Unexpected URL')
+        if not allowed(url) or not catalogue_host(url):raise ValueError('Unexpected URL')
         time.sleep(max(0,2.5-(time.monotonic()-self.last)));self.last=time.monotonic()
         with self.opener.open(Request(url,headers={'User-Agent':UA,'Accept':'text/html,application/xhtml+xml,text/plain'}),timeout=25) as r:
-            if not allowed(r.geturl()):raise ValueError('Unexpected redirected host')
+            if not allowed(r.geturl()) or not catalogue_host(r.geturl()):raise ValueError('Unexpected redirected host')
             data=r.read(8_000_001)
             if len(data)>8_000_000:raise ValueError('Response too large')
             return data,r.geturl()
@@ -67,9 +83,30 @@ class Fetch:
         if not self.robots[origin].can_fetch(UA,url):raise ValueError('robots.txt disallows access')
         raw,actual=self.request(url)
         if len(raw)<300:raise ValueError('Response too small')
-        if urlsplit(actual).path.rstrip('/')!=urlsplit(url).path.rstrip('/'):raise ValueError('Unexpected catalogue redirect')
+        if unquote(urlsplit(actual).path).rstrip('/')!=unquote(urlsplit(url).path).rstrip('/'):raise ValueError('Unexpected catalogue redirect')
         return raw,actual
 
+
+
+def fold_tr(t):
+    return unicodedata.normalize('NFKC',t).translate(str.maketrans('İIı','iii')).lower()
+
+def doc_type(t):
+    t=fold_tr(t)
+    if re.search(r'kılavuz|kilavuz|rehber|\bguidelines?\b|\bguidance\b',t):return 'Guidance'
+    if re.search(r'yönetmeli[ğk]|\bregulations?\b|\bregulatory decree\b',t):return 'Regulation'
+    if re.search(r'\bkanun|\blaw\b|\bact\b',t):return 'Law'
+    if 'tebliğ' in t or 'communiqué' in t:return 'Communiqué'
+    if 'genelge' in t or 'circular' in t:return 'Circular'
+    if re.search(r'usul ve esas|\bprocedures?\b|yönerge|talimat|gereklilik|requirements?',t):return 'Regulatory procedure'
+    return ''
+
+def excluded(t):
+    t=fold_tr(t)
+    return bool(re.search(r'taslak|mülga|\bdraft\b|\bwithdrawn\b|\bsuperseded\b|başvuru formu|bildirim formu|\bapplication form\b|\bnotification form\b|\bchecklist\b|kontrol listesi|sıkça sorulan',t))
+
+def language_for(label):
+    return 'en' if re.search(r'\b(regulation|guideline|guidance|law|requirements|marketing authori[sz]ation|medicinal products|medical devices|clinical trials|procedures|circular|communiqué)\b',label,re.I) and not (re.search(r'[çğıöşüİÇĞÖŞÜ]',label) or re.search(r'\b(ve|dair|ilişkin|hakkında)\b',label,re.I)) else 'tr'
 
 def parse_page(raw,base,slug,root):
     doc=html.fromstring(raw,parser=html.HTMLParser(no_network=True))
@@ -80,43 +117,36 @@ def parse_page(raw,base,slug,root):
     for a in doc.xpath('//a[@href]'):
         u=normalized_url(base,a.get('href',''))
         if not u:continue
-        p=urlsplit(u); label=clean(a.text_content()) or clean(a.get('title'))
+        p=urlsplit(u);label=clean(a.text_content()) or clean(a.get('title'))
+        if catalogue_host(u) and unquote(p.path).rstrip('/')==unquote(urlsplit(root).path).rstrip('/') and re.fullmatch(r'page=\d+',p.query):
+            nexts.add(u);continue
+        article=catalogue_host(u) and bool(re.fullmatch(r'/mevzuat/[^/]+/?',p.path,re.I)) and not p.path.startswith('/mevzuat/liste')
         d=listed_date(a)
-        if NAME=='DRAP':
-            if slug=='sros':
-                if re.fullmatch(re.escape(urlsplit(root).path.rstrip('/'))+r'/page/\d+/?',p.path):
-                    nexts.add(u);continue
-                if not a.xpath('ancestor::h1|ancestor::h2|ancestor::h3') or not re.search(r'S\.?\s*R\.?\s*O\.?|notification|regulation|rules?|amendment',label,re.I):continue
-                if '/category/' in p.path or '/tag/' in p.path:continue
-                kind='SRO / notification'
-            else:
-                if not p.path.lower().startswith('/wp-content/uploads/') or not re.search(r'\.(pdf|docx?|xlsx?)$',p.path,re.I):continue
-                if re.fullmatch(r'view|download|click here|pdf|here',label,re.I):
-                    parent=a.getparent()
-                    label=clean(re.sub(r'\b(?:view|download|click here)\b','',parent.text_content(),flags=re.I)).strip(' ():-') if parent is not None else ''
-                kind={'acts':'Act / amendment','rules':'Rule / amendment','regulations':'Regulation'}.get(slug,'Guidance')
-            language='en'
-            if re.search(r'\b(?:draft|consultation|obsolete|withdrawn|superseded|repealed)\b',label,re.I):skipped+=1;continue
+        if slug in SECTOR:
+            attachment=catalogue_host(u) and p.path.lower().startswith('/storage/') and bool(re.search(r'\.(pdf|docx?)$',p.path,re.I))
+            legal=p.hostname in LEGAL_HOSTS
+            if not (attachment or article or legal):continue
+            # Include only identifiable regulatory documents; do not crawl external hosts.
+            kind=doc_type(label)
+            if not kind or excluded(label):skipped+=1;continue
         else:
-            if p.path.rstrip('/')==urlsplit(root).path.rstrip('/') and re.fullmatch(r'page=\d+',p.query):
-                nexts.add(u);continue
-            if not re.fullmatch(r'/mevzuat/[^/]+/?',p.path,re.I) or p.path.startswith('/mevzuat/liste'):continue
+            if not article:continue
             if not re.search(r'(?:Mevzuatı\s+İncele|Detaylı\s+İncele)',label,re.I) and not a.xpath('ancestor::h2|ancestor::h3|ancestor::h4|ancestor::h5'):continue
             m=re.search(r'\b(\d{2})[./-](\d{2})[./-](\d{4})\b',label)
             if m:
                 try:d=dt.date(int(m[3]),int(m[2]),int(m[1])).isoformat();label=label[:m.start()]+label[m.end():]
                 except ValueError:pass
             label=clean(re.sub(r'Mevzuatı\s+İncele|Detaylı\s+İncele','',label,flags=re.I))
-            if slug!='legislation':label=clean(re.sub(r'^(Kılavuz|Yönetmelik|Genelge)\s+','',label,flags=re.I))
-            if re.search(r'\b(?:taslak|taslağı|mülga)\b',label,re.I):skipped+=1;continue
-            kind={'guidelines':'Guidance','regulations':'Regulation','circulars':'Circular'}.get(slug,'Legislation')
-            language='en' if re.match(r'(?i)^law on\b',label) else 'tr'
+            if slug!='legislation':label=clean(re.sub(r'^(Kılavuz|Yönetmelik|Genelge|Kanun|Tebliğ|Usul ve Esaslar)\s+','',label,flags=re.I))
+            if excluded(label):skipped+=1;continue
+            kind={'guidelines':'Guidance','regulations':'Regulation','circulars':'Circular','laws':'Law','communiques':'Communiqué','procedures':'Regulatory procedure'}.get(slug,doc_type(label) or 'Legislation')
         if len(label)<8:continue
         key=keyurl(u)
-        r=dict(key=key,title=label,link=u,date=d,kind=kind,role='Catalogue listed date',status='listed (legal status not verified)',language=language,catalogue=slug)
+        r=dict(key=key,title=label,link=u,date=d,kind=kind,role='Catalogue listed date',status='listed (legal status not verified)',language=language_for(label),catalogue=slug)
         if key not in rows or len(label)>len(rows[key]['title']):rows[key]=r
     if not rows and not nexts:raise ValueError('No recognizable catalogue records')
     return list(rows.values()),nexts,skipped
+
 def extract(max_pages,fetch,out):
     rows={};reports={}
     for slug,root in ROOTS.items():
